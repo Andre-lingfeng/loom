@@ -5,7 +5,7 @@
 #   bash deploy/install.sh                 # 交互式，会提示输入 API Key
 #   DEEPSEEK_API_KEY=sk-xxx bash deploy/install.sh   # 非交互
 #
-# 重复执行是安全的：已装的内容会跳过，代码会更新后重建。
+# 仅用于新安装。已有服务按 deploy/OPERATIONS.md 使用独立目录。
 
 set -euo pipefail
 
@@ -21,6 +21,15 @@ if [ "$(id -u)" -eq 0 ]; then
   SUDO=""
 else
   SUDO="sudo"
+fi
+
+if [ -e "$APP_DIR/.env.production" ] || [ -e "$APP_DIR/.next" ] || [ -e "$APP_DIR/.git" ]; then
+  warn "检测到已有部署或仓库，停止原地安装。请参照 deploy/OPERATIONS.md"
+  exit 1
+fi
+if command -v pm2 >/dev/null && pm2 describe loom >/dev/null 2>&1; then
+  warn "已存在 loom 进程，请按已有服务流程独立发布"
+  exit 1
 fi
 
 log "1/6 安装系统依赖"
@@ -44,9 +53,6 @@ pnpm -v
 log "4/6 拉取代码"
 if [ "${SKIP_GIT:-0}" = "1" ]; then
   echo "跳过代码拉取（使用已上传的代码）"
-elif [ -d "$APP_DIR/.git" ]; then
-  git -C "$APP_DIR" fetch --all -q
-  git -C "$APP_DIR" reset --hard origin/main -q
 else
   $SUDO mkdir -p "$APP_DIR"
   $SUDO chown "$(id -u):$(id -g)" "$APP_DIR"
@@ -87,7 +93,6 @@ pnpm install --frozen-lockfile
 pnpm build
 
 log "6/6 启动服务"
-pm2 delete loom >/dev/null 2>&1 || true
 PORT="$PORT" pm2 start pnpm --name loom -- start
 pm2 save >/dev/null
 $SUDO env PATH="$PATH" pm2 startup systemd -u "$(id -un)" --hp "$HOME" >/dev/null 2>&1 || \

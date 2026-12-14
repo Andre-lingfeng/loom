@@ -3,6 +3,8 @@
 适合：评委/导员在国内网络访问，或不想依赖 PaaS 的账号体系。
 成本：一台轻量服务器约 ¥100/年。
 
+已有线上服务请先看 [维护与回退](OPERATIONS.md)。下文的安装流程用于新主机。
+
 ## 一、准备服务器
 
 腾讯云 / 阿里云「轻量应用服务器」，配置够用即可：
@@ -10,13 +12,13 @@
 - 镜像：**Ubuntu 22.04**
 - 规格：**2 核 2G**（1G 也能跑，但构建会吃满内存）
 - 带宽：3M 起
-- 放通端口：`22`、`80`、`443`
+- Web 端口使用 80 与 443，SSH 仅限受信任的管理来源
 
 ## 二、装环境（一次性）
 
 ```bash
-# Node 20
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+# Node 22
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs git
 sudo npm i -g pnpm pm2
 
@@ -32,7 +34,7 @@ sudo apt update && sudo apt install -y caddy
 ```bash
 git clone https://github.com/Andre-lingfeng/loom.git /opt/loom
 cd /opt/loom
-pnpm install
+pnpm install --frozen-lockfile
 pnpm build
 ```
 
@@ -49,7 +51,7 @@ sudo chmod 600 /opt/loom/.env.production
 
 ```bash
 cd /opt/loom
-PORT=3000 pm2 start pnpm --name loom -- start
+pm2 start pnpm --name loom -- start -H 127.0.0.1 -p 3000
 pm2 save
 pm2 startup          # 按提示复制输出的那条命令执行，开机自启
 ```
@@ -70,14 +72,11 @@ sudo nano /etc/caddy/Caddyfile      # 把 loom.example.com 换成你的域名
 sudo systemctl reload caddy
 ```
 
-**没有域名也能用**：直接访问 `http://服务器IP:3000`，但需要放通 3000 端口，
-且没有 HTTPS。演示够用，正式提交建议绑域名。
+正式用户入口请配置可信 HTTPS。仅在本机检查时使用回环地址。
 
 ## 七、更新版本
 
-```bash
-cd /opt/loom && git pull && pnpm install && pnpm build && pm2 restart loom
-```
+在独立目录构建、验证并演练回退，参见 [维护与回退](OPERATIONS.md)。
 
 ## 常见问题
 
