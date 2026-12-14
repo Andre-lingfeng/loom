@@ -56,6 +56,9 @@ export type GapLevel = "ok" | "weak" | "missing";
 export interface GapTerm {
   term: string;
   count: number;
+  matches: number;
+  approximate: number;
+  disputed: boolean;
   sourceIds: string[];
   level: GapLevel;
 }
@@ -82,4 +85,12 @@ export interface Conflict {
   /** 用户写下的判断，未填写不允许关闭冲突 */
   note?: string;
   resolvedAt?: number;
+  history?: Judgment[];
+  evidence?: [string, string];
+}
+
+export interface Judgment {
+  resolution: ConflictResolution;
+  note: string;
+  resolvedAt: number;
 }

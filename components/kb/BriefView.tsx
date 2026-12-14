@@ -56,7 +56,7 @@ export function BriefView() {
   const briefError = useKb((s) => s.briefError);
   const generateBriefSummary = useKb((s) => s.generateBriefSummary);
   const pending = conflicts.filter((c) => c.status === "pending").length;
-  const brief = useMemo(() => buildBrief(sources), [sources]);
+  const brief = useMemo(() => buildBrief(sources.filter(s => !s.absorbedBy)), [sources]);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-6">

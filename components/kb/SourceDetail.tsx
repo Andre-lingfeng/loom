@@ -318,8 +318,7 @@ export function SourceDetail() {
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && draft.trim()) {
-                      setIntent(source.id, draft);
-                      setDraft("");
+                      if (setIntent(source.id, draft)) setDraft("");
                     }
                   }}
                   placeholder="补一句…"
@@ -328,8 +327,7 @@ export function SourceDetail() {
                 <button
                   onClick={() => {
                     if (!draft.trim()) return;
-                    setIntent(source.id, draft);
-                    setDraft("");
+                    if (setIntent(source.id, draft)) setDraft("");
                   }}
                   className="shrink-0 rounded-lg bg-white px-2 py-1 text-2xs font-medium text-black disabled:opacity-30"
                   disabled={!draft.trim()}
@@ -365,6 +363,7 @@ export function SourceDetail() {
         <div className={roomy ? "mx-auto w-full max-w-2xl" : ""}>
           <button
             onClick={() => {
+              if (!window.confirm("删除素材也会删除与它相关的判断及历史，确认继续？")) return;
               setExpanded(false);
               removeSource(source.id);
             }}

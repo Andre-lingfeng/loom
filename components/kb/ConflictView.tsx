@@ -49,17 +49,9 @@ function SideCard({ source, label }: { source?: Source; label: string }) {
   );
 }
 
-function ConflictItem({
-  conflict,
-  sources,
-}: {
-  conflict: Conflict;
-  sources: Source[];
-}) {
+function ConflictItem({ conflict, sources }: { conflict: Conflict; sources: Source[] }) {
   const resolveConflict = useKb((s) => s.resolveConflict);
-  const [choice, setChoice] = useState<ConflictResolution | null>(
-    conflict.resolution ?? null,
-  );
+  const [choice, setChoice] = useState<ConflictResolution | null>(conflict.resolution ?? null);
   const [note, setNote] = useState(conflict.note ?? "");
   const [editing, setEditing] = useState(false);
   const [analysis, setAnalysis] = useState<ConflictAnalysis | null>(null);
@@ -95,13 +87,8 @@ function ConflictItem({
       )}
     >
       <div className="mb-3 flex items-center gap-2">
-        <TriangleAlert
-          size={13}
-          className={resolved ? "text-white/30" : "text-amber-300"}
-        />
-        <span className="text-2xs text-white/45">
-          {resolved ? "已处理" : "待处理"}
-        </span>
+        <TriangleAlert size={13} className={resolved ? "text-white/30" : "text-amber-300"} />
+        <span className="text-2xs text-white/45">{resolved ? "已处理" : "待处理"}</span>
         <span className="ml-auto text-2xs text-white/25">
           {resolved && conflict.resolution
             ? RESOLUTIONS.find((item) => item.key === conflict.resolution)?.label
@@ -120,6 +107,16 @@ function ConflictItem({
       <p className="mt-3 rounded-xl bg-amber-400/[0.07] px-3 py-2 text-2xs leading-relaxed text-amber-200/70">
         模型判定：{conflict.reason}
       </p>
+
+      {conflict.evidence && (
+        <div className="mt-2 grid gap-2 text-xs leading-relaxed text-white/70 sm:grid-cols-2">
+          {conflict.evidence.map((quote, i) => (
+            <blockquote key={i} className="border-l border-white/20 pl-3">
+              素材 {i ? "B" : "A"} 原文 · {quote}
+            </blockquote>
+          ))}
+        </div>
+      )}
 
       {dialogOpen && a && b && (
         <ConflictDialog
@@ -151,9 +148,7 @@ function ConflictItem({
             </p>
           )}
 
-          {analysisError && (
-            <p className="mt-1 text-2xs text-red-300/80">{analysisError}</p>
-          )}
+          {analysisError && <p className="mt-1 text-2xs text-red-300/80">{analysisError}</p>}
 
           {analysis && (
             <div className="mt-2 rounded-xl bg-violet-400/[0.07] px-3 py-2.5">
@@ -162,19 +157,13 @@ function ConflictItem({
                   分歧实质
                 </span>
                 {analysis.difference && (
-                  <span className="text-2xs text-white/35">
-                    性质：{analysis.difference}
-                  </span>
+                  <span className="text-2xs text-white/35">性质：{analysis.difference}</span>
                 )}
                 {analysis.tokens ? (
-                  <span className="ml-auto text-2xs text-white/20">
-                    {analysis.tokens} tokens
-                  </span>
+                  <span className="ml-auto text-2xs text-white/20">{analysis.tokens} tokens</span>
                 ) : null}
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-white/75">
-                {analysis.substance}
-              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-white/75">{analysis.substance}</p>
               {analysis.question && (
                 <p className="mt-2 text-2xs leading-relaxed text-violet-200/70">
                   先问自己：{analysis.question}
@@ -205,6 +194,21 @@ function ConflictItem({
             <span className="text-white/25">你的判断：</span>
             {conflict.note}
           </p>
+          {!!conflict.history?.length && (
+            <details className="mt-3 text-xs text-white/65">
+              <summary className="cursor-pointer">改判历史（{conflict.history.length}）</summary>
+              {conflict.history
+                .slice()
+                .reverse()
+                .map((past, index) => (
+                  <p key={index} className="mt-2 border-t border-white/10 pt-2">
+                    {new Date(past.resolvedAt).toLocaleString("zh-CN")} ·{" "}
+                    {RESOLUTIONS.find((r) => r.key === past.resolution)?.label}
+                    <span className="mt-1 block">{past.note}</span>
+                  </p>
+                ))}
+            </details>
+          )}
         </div>
       ) : (
         <>
@@ -243,7 +247,7 @@ function ConflictItem({
               />
               <div className="flex items-center justify-between">
                 <span className="text-2xs text-white/25">
-                  {ready ? "已记录，可以确认" : `还差 ${Math.max(0, 6 - note.trim().length)} 个字`}
+                  {ready ? "可以确认" : `还差 ${Math.max(0, 6 - note.trim().length)} 个字`}
                 </span>
                 <div className="flex items-center gap-2">
                   {editing && (
@@ -261,8 +265,7 @@ function ConflictItem({
                   <button
                     disabled={!ready}
                     onClick={() => {
-                      resolveConflict(conflict.id, choice, note);
-                      setEditing(false);
+                      if (resolveConflict(conflict.id, choice, note)) setEditing(false);
                     }}
                     className={primary}
                   >
@@ -307,9 +310,7 @@ export function ConflictView() {
           </p>
         </div>
         <div className="shrink-0 rounded-xl bg-white/[0.05] px-3 py-1.5 text-center">
-          <div className="text-lg leading-none font-semibold tabular-nums">
-            {pending.length}
-          </div>
+          <div className="text-lg leading-none font-semibold tabular-nums">{pending.length}</div>
           <div className="mt-1 text-2xs text-white/35">待处理</div>
         </div>
       </div>
@@ -321,7 +322,7 @@ export function ConflictView() {
             <p className="mt-3 text-sm text-white/50">还没有检测到内容冲突</p>
             <p className="mt-1.5 max-w-sm text-2xs leading-relaxed text-white/25">
               {edgeSource === "cloud"
-                ? "当前这批复材里，模型没有发现互相矛盾的说法。"
+                ? "当前这批素材里，模型没有发现互相矛盾的说法。"
                 : "冲突需要模型判断语义，请先在「关联」页点「云端重算」。"}
             </p>
             {edgeSource !== "cloud" && (
@@ -333,24 +334,14 @@ export function ConflictView() {
         ) : (
           <>
             {pending.map((conflict) => (
-              <ConflictItem
-                key={conflict.id}
-                conflict={conflict}
-                sources={sources}
-              />
+              <ConflictItem key={conflict.id} conflict={conflict} sources={sources} />
             ))}
 
             {done.length > 0 && (
-              <div className="pt-3 text-2xs text-white/25">
-                已处理 {done.length} 处
-              </div>
+              <div className="pt-3 text-2xs text-white/25">已处理 {done.length} 处</div>
             )}
             {done.map((conflict) => (
-              <ConflictItem
-                key={conflict.id}
-                conflict={conflict}
-                sources={sources}
-              />
+              <ConflictItem key={conflict.id} conflict={conflict} sources={sources} />
             ))}
           </>
         )}

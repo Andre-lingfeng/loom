@@ -10,7 +10,7 @@ import type { Answer, Citation, Source } from "./types";
 export function answerQuery(question: string, sources: Source[]): Answer {
   // 冲突处理时被判定「已被取代」的素材不参与回答，让判断真正生效
   const usable = sources.filter((source) => !source.supersededBy && !source.absorbedBy);
-  const pool = usable.length > 0 ? usable : sources;
+  const pool = usable;
 
   // 稀有词：只在 1–2 条素材里出现的词，通常是专有名词（METR、Copilot）。
   // 它们往往只命中一次，却是提问的核心，不能因为「命中数不足 2」被整条丢掉。
@@ -110,8 +110,8 @@ export function answerQuery(question: string, sources: Source[]): Answer {
   const caution =
     uniqueCaution.length > 0
       ? [
-          `⚠️ 注意：下面的素材里存在已确认的分歧（${uniqueCaution.join("；")}），`,
-          "两种说法不能同时成立，请分别引用、不要合并成一个结论。",
+          `⚠️ 注意：以下材料已由你保留双方（${uniqueCaution.join("；")}），`,
+          "请比较各自的适用条件，分别引用。",
           "",
         ].join("")
       : "";

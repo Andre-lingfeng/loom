@@ -23,8 +23,9 @@ export function LibraryView() {
 
   // 已被并入其他素材的材料不单独列出，它们跟随被采纳的那一条
   const list = useMemo(() => {
-    if (!query.trim()) return [...sources].sort((a, b) => b.createdAt - a.createdAt);
-    return rank(query, sources)
+    const active = sources.filter(s => !s.absorbedBy);
+    if (!query.trim()) return active.sort((a, b) => b.createdAt - a.createdAt);
+    return rank(query, active)
       .map((item) => sources.find((source) => source.id === item.sourceId))
       .filter((source): source is Source => source !== undefined);
   }, [query, sources]);

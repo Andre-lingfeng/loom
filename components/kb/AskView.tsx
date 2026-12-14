@@ -89,6 +89,11 @@ export function AskView() {
   const setQuestion = useKb((s) => s.setQuestion);
   const submit = useKb((s) => s.submitQuestion);
   const answer = useKb((s) => s.answer);
+  const conflicts = useKb(s => s.conflicts);
+  const sources = useKb(s => s.sources);
+  const citations = new Set(answer?.citations.map(c => c.sourceId));
+  const judgments = conflicts.filter(c => c.status === "resolved" && c.note &&
+    (citations.has(c.aId) || citations.has(c.bId)));
   const select = useKb((s) => s.select);
   const answerCloud = useKb((s) => s.answerCloud);
   const answerStatus = useKb((s) => s.answerStatus);
@@ -219,8 +224,8 @@ export function AskView() {
 
             {answerCloud && !answerCloud.extra ? (
               <p className="mt-3 text-2xs leading-relaxed text-white/25">
-                本次回答全部来自库内材料，模型没有补充库外内容。
-                <span className="text-white/20">（问库里没有的东西时，这里会出现「库外补充」）</span>
+                引用编号已核对，结论仍需与原文比对。
+
               </p>
             ) : null}
 
@@ -229,8 +234,8 @@ export function AskView() {
                 {answerCloud
                   ? answerCloud.extra
                     ? "综述已拆成两段：有出处的 + 库外的"
-                    : "以上为模型综述，全部有出处"
-                  : "下面是原文片段，可直接作为证据引用"}
+                    : "点击出处核对原文"
+                  : "以上摘自素材正文，请点开出处核实上下文"}
               </span>
               <button
                 onClick={() => void generateCloudAnswer()}
@@ -253,6 +258,23 @@ export function AskView() {
 
           </div>
 
+          {judgments.length > 0 && (
+            <section aria-label="我的判断" className="rounded-xl border border-violet-400/20 bg-violet-400/5 p-4">
+              <h3 className="text-sm font-medium text-violet-200">我的判断</h3>
+              <p className="mt-1 text-xs text-white/55">以下是你写下的判断，单独保存在本机，不作为原文引用。</p>
+              {judgments.map(c => (
+                <div key={c.id} className="mt-3 space-y-2 text-xs">
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-white/85">{c.note}</p>
+                  {[c.aId, c.bId].map((id, index) => (
+                    <button key={id} onClick={() => select(id)} className="block max-w-full truncate text-violet-200/80 hover:underline">
+                      {c.resolution === "both" ? "并存" : c.resolution === (index ? "b" : "a") ? "采纳" : "反方归档"}
+                      {" · "}{sources.find(s => s.id === id)?.title}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </section>
+          )}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-2xs text-white/25">出处</span>
             {(answer?.citations ?? []).map((citation) => (

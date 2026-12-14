@@ -28,6 +28,7 @@ export interface GraphEdge {
   kind?: RelationKind;
   /** 模型给出的一句话理由 */
   reason?: string;
+  evidence?: [string, string];
 }
 
 export interface Graph {

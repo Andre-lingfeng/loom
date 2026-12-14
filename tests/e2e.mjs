@@ -1,5 +1,5 @@
 /**
- * 端到端冒烟测试：真实浏览器里跑三条关键路径。
+ * 端到端冒烟测试：真实浏览器里验证入库、判断与备份恢复。
  * 需要本地已启动服务（默认 http://127.0.0.1:3000）与 Chrome。
  *
  *   pnpm test:e2e
@@ -19,6 +19,7 @@ const CHROME =
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
     "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
     "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   ].find((candidate) => fs.existsSync(candidate));
 
@@ -163,13 +164,13 @@ async function main() {
   const libraryCount = await page.evaluate(`
     (() => {
       const buttons = [...document.querySelectorAll("button")];
-      const nav = buttons.filter(b => /知识库|收件箱|问答|缺口|冲突|文件夹|关联|简报/.test(b.textContent));
+      const nav = document.querySelectorAll("aside nav button");
       return { nav: nav.length, hasAdd: !!buttons.find(b => b.textContent.includes("添加素材")) };
     })()
   `);
   check(
     "页面渲染：导航 8 项 + 添加入口",
-    libraryCount.nav >= 8 && libraryCount.hasAdd,
+    libraryCount.nav === 8 && libraryCount.hasAdd,
     `导航 ${libraryCount.nav} 项`,
   );
 
@@ -275,6 +276,74 @@ async function main() {
     conflictView.opened && conflictView.hasResolution,
     conflictView.opened ? "" : "冲突卡片没打开",
   );
+
+  /* ---------- 4. 真实点击完成判断，刷新后再从旧格式备份合并 ---------- */
+  const clicked = await page.evaluate(`
+    (() => {
+      const pick = [...document.querySelectorAll('main button')].find(b => b.textContent.trim() === '采纳前者');
+      pick?.click();
+      return !!pick;
+    })()
+  `);
+  const hasInput = await page.waitFor("!!document.querySelector('main textarea')");
+  if (clicked && hasInput) {
+    await page.evaluate(`
+      (() => {
+        const textarea = document.querySelector('main textarea');
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(textarea, "区分实验条件后再引用");
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      })()
+    `);
+    await page.waitFor(`[...document.querySelectorAll('main button')].some(b => b.textContent.includes("记录判断并关闭") && !b.disabled)`);
+    await page.evaluate(`[...document.querySelectorAll('main button')].find(b => b.textContent.includes("记录判断并关闭"))?.click()`);
+  }
+  const saved = await page.waitFor(`JSON.parse(localStorage.getItem("loom.conflicts.v1"))[0]?.status === 'resolved'`);
+  check("写下判断并保存", !!saved);
+  if (saved) {
+    // 本用例运行于独立临时浏览器。保留同 ID 素材，移除归档字段，模拟新设备首次加载。
+    await page.evaluate(`
+      (() => {
+        const sources = JSON.parse(localStorage.getItem("loom.kb.v1"));
+        const conflicts = JSON.parse(localStorage.getItem("loom.conflicts.v1"));
+        sessionStorage.setItem("test.backup", JSON.stringify({format:"loom-backup",version:1,sources,conflicts,edges:null}));
+        for (const s of sources) {
+          delete s.absorbed;
+          delete s.absorbedBy;
+          delete s.supersededBy;
+        }
+        localStorage.setItem("loom.kb.v1", JSON.stringify(sources));
+        localStorage.removeItem("loom.conflicts.v1");
+        location.reload();
+        return true;
+      })()
+    `);
+    await page.waitFor(`!!document.querySelector('aside input[type=file]') && !!document.querySelector("main input")`);
+    await page.evaluate(`
+      (() => {
+        const input = document.querySelector('aside input[type=file]');
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([sessionStorage.getItem("test.backup")],"backup.json",{type:"application/json"}));
+        input.files = transfer.files;
+        input.dispatchEvent(new Event("change", {bubbles:true}));
+        return true;
+      })()
+    `);
+    const preview = await page.waitFor(`!!document.querySelector('aside dialog[open]')`);
+    if (preview) {
+      await page.evaluate(`[...document.querySelectorAll('aside dialog button')].find(b=>b.textContent.includes("合并导入"))?.click()`);
+    }
+    const merged = await page.waitFor(`
+      (() => {
+        const [c] = JSON.parse(localStorage.getItem('loom.conflicts.v1') ?? '[]');
+        const sources = JSON.parse(localStorage.getItem('loom.kb.v1'));
+        return c?.note === "区分实验条件后再引用"
+          && sources.find(s => s.id === c.aId)?.absorbed?.includes(c.bId)
+          && sources.find(s => s.id === c.bId)?.absorbedBy === c.aId;
+      })()
+    `);
+    check("同 ID 备份导入恢复判断和双向归档", !!merged);
+  }
 
   page.close();
 

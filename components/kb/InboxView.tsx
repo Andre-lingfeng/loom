@@ -20,8 +20,7 @@ function InboxRow({ source }: { source: Source }) {
 
   const save = () => {
     if (!value.trim()) return;
-    setIntent(source.id, value);
-    setValue("");
+    if (setIntent(source.id, value)) setValue("");
   };
 
 
@@ -85,7 +84,7 @@ function InboxRow({ source }: { source: Source }) {
 
 export function InboxView() {
   const sources = useKb((s) => s.sources);
-  const backlog = sources.filter((source) => !source.intent);
+  const backlog = sources.filter((source) => !source.intent && !source.absorbedBy);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-6">

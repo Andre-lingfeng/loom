@@ -3,101 +3,57 @@
 import { create } from "zustand";
 
 import { answerQuery } from "./answer";
-import { generateAnswer, generateBrief, splitAnswer } from "./generate";
+import { splitAnswer } from "./evidence";
+import { generateAnswer, generateBrief } from "./generate";
 import { buildGraph, type GraphEdge } from "./graph";
 import { isConfigured, loadConfig } from "./llm";
 import { suggestSources, type SuggestedSource } from "./suggest";
 import { requestRelations } from "./relations";
 import { seedSources } from "./seed";
 import { estimateTags, summarize } from "./text";
-import type {
-  Answer,
-  Conflict,
-  ConflictResolution,
-  Source,
-  SourceKind,
-  View,
-} from "./types";
+import type { Answer, Conflict, ConflictResolution, Source, SourceKind, View } from "./types";
 
-const KEY = "loom.kb.v1";
-const CONFLICT_KEY = "loom.conflicts.v1";
-const EDGE_KEY = "loom.edges.v1";
-const SEED_KEY = "loom.seedVersion";
+import { validateRecords } from "./backup";
+import { assertAcyclic, deriveConflicts, projectJudgments, revise } from "./judgments";
+import { idsKey, keys, persist, readEdges, seedVersion } from "./persistence";
+import type { Changes } from "./persistence";
+
 const AUTO_KEY = "loom.autoRecompute";
 const SHOW_RESET_KEY = "loom.showReset";
 
 // 连续添加多条时合并成一次分析
 let autoTimer: ReturnType<typeof setTimeout> | null = null;
-/** 种子数据版本：每次给演示库加内容就 +1，老浏览器下次打开会自动补齐 */
-const SEED_VERSION = 2;
+let relationRun = 0;
+let briefRun = 0;
+let answerRun = 0;
 
-interface SavedEdges {
-  edges: GraphEdge[];
-  tokens: number | null;
-  at: number;
-  /** 快照时的素材 id 集合，用于判断结果是否过期 */
-  ids: string;
+function clearOutputs() {
+  briefRun++;
+  answerRun++;
+  return {
+    answer: null,
+    answerCloud: null,
+    answerStatus: "idle" as const,
+    answerError: null,
+    briefCloud: null,
+    briefStatus: "idle" as const,
+    briefError: null,
+  };
 }
 
-const idsKey = (sources: { id: string }[]) =>
-  sources
-    .map((source) => source.id)
-    .sort()
-    .join(",");
-
-function saveEdges(sources: { id: string }[], edges: GraphEdge[], tokens: number | null) {
+function commit(changes: Changes): boolean {
+  const state = useKb.getState();
   try {
-    const payload: SavedEdges = { edges, tokens, at: Date.now(), ids: idsKey(sources) };
-    localStorage.setItem(EDGE_KEY, JSON.stringify(payload));
-  } catch {
-    /* ignore */
-  }
-}
-
-function clearSavedEdges() {
-  try {
-    localStorage.removeItem(EDGE_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
-const pairKey = (a: string, b: string) => [a, b].sort().join("|");
-
-function save(sources: Source[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(sources));
-  } catch {
-    /* 隐私模式下可能不可写，忽略即可 */
-  }
-}
-
-function saveConflicts(conflicts: Conflict[]) {
-  try {
-    localStorage.setItem(CONFLICT_KEY, JSON.stringify(conflicts));
-  } catch {
-    /* ignore */
-  }
-}
-
-/** 从云端边里提取「矛盾」关系，保留已处理过的判断 */
-function deriveConflicts(edges: GraphEdge[], previous: Conflict[]): Conflict[] {
-  const byId = new Map(previous.map((item) => [item.id, item]));
-  return edges
-    .filter((edge) => edge.kind === "contradicts")
-    .map((edge) => {
-      const id = pairKey(edge.source, edge.target);
-      const existing = byId.get(id);
-      return (
-        existing ?? {
-          id,
-          aId: edge.source,
-          bId: edge.target,
-          reason: edge.reason ?? "两条素材的说法不一致",
-          status: "pending" as const,
-        }
-      );
+    if (state.storageBlocked) throw new Error("本地数据已变更或无法读取，请刷新后再试");
+    persist(changes);
+    useKb.setState({ storageError: null });
+    return true;
+  } catch (error) {
+    useKb.setState({
+      storageError: error instanceof Error ? error.message : "写入失败，请检查浏览器权限",
     });
+    return false;
+  }
 }
 
 interface AddInput {
@@ -111,6 +67,8 @@ interface AddInput {
 
 interface KbStore {
   hydrated: boolean;
+  storageError: string | null;
+  storageBlocked: boolean;
   sources: Source[];
   view: View;
   selectedId: string | null;
@@ -159,12 +117,12 @@ interface KbStore {
   setQuestion: (question: string) => void;
   submitQuestion: () => void;
   addSource: (input: AddInput) => string;
-  setIntent: (id: string, intent: string) => void;
+  setIntent: (id: string, intent: string) => boolean;
   removeSource: (id: string) => void;
   reset: () => void;
   refreshEdges: () => Promise<void>;
   /** 处理冲突：必须给出判断，否则不关闭 */
-  resolveConflict: (id: string, resolution: ConflictResolution, note: string) => void;
+  resolveConflict: (id: string, resolution: ConflictResolution, note: string) => boolean;
   generateBriefSummary: () => Promise<void>;
   generateCloudAnswer: () => Promise<void>;
   findMissingSources: () => Promise<void>;
@@ -176,6 +134,8 @@ interface KbStore {
 
 export const useKb = create<KbStore>()((set, get) => ({
   hydrated: false,
+  storageError: null,
+  storageBlocked: false,
   sources: [],
   view: "library",
   selectedId: null,
@@ -206,90 +166,50 @@ export const useKb = create<KbStore>()((set, get) => ({
 
   hydrate: () => {
     if (get().hydrated) return;
-    let stored: Source[] | null = null;
     try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) stored = JSON.parse(raw) as Source[];
-    } catch {
-      stored = null;
-    }
-    const seeds = seedSources();
-    let sources: Source[];
-
-    if (stored && stored.length > 0) {
-      const storedVersion = Number(localStorage.getItem(SEED_KEY) ?? 0);
-      const looksSeeded = stored.some((item) => seeds.some((seed) => seed.id === item.id));
-
-      if (looksSeeded && storedVersion < SEED_VERSION) {
-        // 只补缺失的种子条目，用户自己加的、删过的一律不动
-        const have = new Set(stored.map((item) => item.id));
-        const missing = seeds.filter((item) => !have.has(item.id));
-        sources = missing.length > 0 ? [...missing, ...stored] : stored;
-        try {
-          localStorage.setItem(SEED_KEY, String(SEED_VERSION));
-        } catch {
-          /* ignore */
-        }
-      } else {
-        sources = stored;
+      const raw = localStorage.getItem(keys.sources);
+      const seeds = seedSources();
+      const data = validateRecords(
+        raw === null ? seeds : JSON.parse(raw),
+        JSON.parse(localStorage.getItem(keys.conflicts) ?? "[]"),
+      );
+      let sources = data.sources;
+      const conflicts = data.conflicts;
+      const version = Number(localStorage.getItem(keys.seed) ?? 0);
+      if (
+        raw !== null &&
+        version < seedVersion &&
+        sources.some((s) => seeds.some((seed) => seed.id === s.id))
+      ) {
+        const have = new Set(sources.map((s) => s.id));
+        sources = [...seeds.filter((seed) => !have.has(seed.id)), ...sources];
       }
-    } else {
-      sources = seeds;
-      try {
-        localStorage.setItem(SEED_KEY, String(SEED_VERSION));
-      } catch {
-        /* ignore */
-      }
-    }
-
-    let conflicts: Conflict[] = [];
-    try {
-      const raw = localStorage.getItem(CONFLICT_KEY);
-      if (raw) conflicts = JSON.parse(raw) as Conflict[];
-    } catch {
-      conflicts = [];
-    }
-
-    // 恢复上次云端分析：素材集合变了就作废，避免对着已删除的素材画线
-    let restored: SavedEdges | null = null;
-    try {
-      const raw = localStorage.getItem(EDGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as SavedEdges;
-        const alive = new Set(sources.map((source) => source.id));
-        const valid =
-          parsed.ids === idsKey(sources) &&
-          Array.isArray(parsed.edges) &&
-          parsed.edges.every((edge) => alive.has(edge.source) && alive.has(edge.target));
-        if (valid) restored = parsed;
+      sources = projectJudgments(sources, conflicts);
+      const restored = readEdges(sources);
+      const autoRecompute = localStorage.getItem(AUTO_KEY) === "1";
+      const showReset = localStorage.getItem(SHOW_RESET_KEY) === "1";
+      set({
+        sources,
+        conflicts,
+        autoRecompute,
+        showReset,
+        hydrated: true,
+        edges: restored?.edges ?? buildGraph(sources).edges,
+        edgeSource: restored ? "cloud" : "local",
+        edgeSavedAt: restored?.at ?? null,
+        edgeTokens: restored?.tokens ?? null,
+      });
+      // 旧记录中的缺失归档可由判断恢复。已主动清空的空数组不再播种。
+      if (raw !== JSON.stringify(sources) || version < seedVersion) {
+        commit({ sources, seed: seedVersion });
       }
     } catch {
-      restored = null;
+      set({
+        hydrated: true,
+        storageBlocked: true,
+        storageError: "本地数据无法读取，已停止写入。请保留本页数据并检查浏览器存储",
+      });
     }
-
-    let autoRecompute = false;
-    let showReset = false;
-    try {
-      autoRecompute = localStorage.getItem(AUTO_KEY) === "1";
-      showReset = localStorage.getItem(SHOW_RESET_KEY) === "1";
-    } catch {
-      autoRecompute = false;
-      showReset = false;
-    }
-
-    set({
-      sources,
-      conflicts,
-      autoRecompute,
-      showReset,
-      hydrated: true,
-      edges: restored?.edges ?? buildGraph(sources).edges,
-      edgeSource: restored ? "cloud" : "local",
-      edgeSavedAt: restored?.at ?? null,
-      edgeStatus: "idle",
-      edgeError: null,
-    });
-    save(sources);
   },
 
   setView: (view) => set({ view, selectedId: view === "library" ? get().selectedId : null }),
@@ -301,23 +221,38 @@ export const useKb = create<KbStore>()((set, get) => ({
     const sources = get().sources.map((source) =>
       source.id === id ? { ...source, openedAt: Date.now() } : source,
     );
-    set({ selectedId: id, sources });
-    save(sources);
+    set(commit({ sources }) ? { selectedId: id, sources } : { selectedId: id });
   },
   setQuery: (query) => set({ query }),
   setGoal: (goal) => set({ goal }),
-  setQuestion: (question) => set({ question }),
+  setQuestion: (question) => {
+    answerRun++;
+    set({
+      question,
+      answer: null,
+      answerCloud: null,
+      answerStatus: "idle",
+      answerError: null,
+      suggestions: [],
+    });
+  },
 
   submitQuestion: () => {
     const { question, sources } = get();
     if (!question.trim()) return;
-    set({ answer: answerQuery(question, sources), answerCloud: null, answerStatus: "idle", answerError: null });
+    answerRun++;
+    set({
+      answer: answerQuery(question, sources),
+      answerCloud: null,
+      answerStatus: "idle",
+      answerError: null,
+    });
   },
 
   addSource: (input) => {
     const now = Date.now();
     const source: Source = {
-      id: `s${now.toString(36)}`,
+      id: `s${now.toString(36)}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`,
       kind: input.kind,
       title: input.title.trim() || "未命名素材",
       url: input.url,
@@ -330,19 +265,19 @@ export const useKb = create<KbStore>()((set, get) => ({
       summary: summarize(input.text) || input.text.slice(0, 80),
     };
     const sources = [source, ...get().sources];
-    clearSavedEdges();
+    if (!commit({ sources, edges: null })) return "";
+    relationRun++;
     set({
+      ...clearOutputs(),
       sources,
       selectedId: source.id,
+      edgeSavedAt: null,
       edges: buildGraph(sources).edges,
       edgeSource: "local",
       edgeStatus: "idle",
       edgeError: null,
       edgeTokens: null,
-      briefCloud: null,
-      answerCloud: null,
     });
-    save(sources);
 
     // 自动重算：只在开关打开且配置了模型时触发；1.5s 内的连续添加会合并成一次
     if (get().autoRecompute && isConfigured(loadConfig())) {
@@ -360,18 +295,24 @@ export const useKb = create<KbStore>()((set, get) => ({
     const sources = get().sources.map((source) =>
       source.id === id ? { ...source, intent: intent.trim() || undefined } : source,
     );
-    set({ sources });
-    save(sources);
+    if (!commit({ sources })) return false;
+    set({ sources, ...clearOutputs() });
+    return true;
   },
 
   removeSource: (id) => {
-    const sources = get().sources.filter((source) => source.id !== id);
-    clearSavedEdges();
     const conflicts = get().conflicts.filter((c) => c.aId !== id && c.bId !== id);
-    saveConflicts(conflicts);
+    const sources = projectJudgments(
+      get().sources.filter((s) => s.id !== id),
+      conflicts,
+    );
+    if (!commit({ sources, conflicts, edges: null })) return;
+    relationRun++;
     set({
+      ...clearOutputs(),
       sources,
       conflicts,
+      edgeSavedAt: null,
       selectedId: get().selectedId === id ? null : get().selectedId,
       edges: buildGraph(sources).edges,
       edgeSource: "local",
@@ -379,35 +320,37 @@ export const useKb = create<KbStore>()((set, get) => ({
       edgeError: null,
       edgeTokens: null,
     });
-    save(sources);
   },
 
   refreshEdges: async () => {
     const { sources } = get();
     if (sources.length < 2) return;
 
+    const run = ++relationRun;
     set({ edgeStatus: "loading", edgeError: null });
     try {
       const { edges, tokens } = await requestRelations(sources);
+      if (run !== relationRun) return;
       const conflicts = deriveConflicts(edges, get().conflicts);
-      saveConflicts(conflicts);
-      saveEdges(sources, edges, tokens);
+      const at = Date.now();
+      if (!commit({ conflicts, edges: { edges, tokens, at, ids: idsKey(sources) } })) {
+        set({ edgeStatus: "error", edgeError: get().storageError });
+        return;
+      }
       set({
+        ...clearOutputs(),
         edges,
         conflicts,
         edgeSource: "cloud",
-        edgeSavedAt: Date.now(),
+        edgeSavedAt: at,
         edgeStatus: "idle",
         edgeError: null,
         edgeTokens: tokens,
       });
     } catch (error) {
-      // 失败时保留本地结果，不要把图清空
-      clearSavedEdges();
+      if (run !== relationRun) return;
+      // 网络失败不覆盖上一次成功分析或用户判断。
       set({
-        edges: buildGraph(sources).edges,
-        edgeSource: "local",
-        edgeSavedAt: null,
         edgeStatus: "error",
         edgeError: error instanceof Error ? error.message : "云端分析失败",
       });
@@ -469,7 +412,7 @@ export const useKb = create<KbStore>()((set, get) => ({
         return;
       }
 
-      get().addSource({
+      const added = get().addSource({
         kind: "url",
         title: finalTitle,
         text,
@@ -477,6 +420,10 @@ export const useKb = create<KbStore>()((set, get) => ({
         intent: candidate.reason || `为回答「${get().question}」补充的证据`,
       });
 
+      if (!added) {
+        set({ suggestAdding: null });
+        return;
+      }
       // 已入库的从列表移除，避免重复添加
       set((state) => ({
         suggestions: state.suggestions.filter((_, i) => i !== index),
@@ -488,14 +435,17 @@ export const useKb = create<KbStore>()((set, get) => ({
   },
 
   generateBriefSummary: async () => {
-    const { sources } = get();
-    if (sources.length === 0) return;
+    const sources = get().sources.filter((s) => !s.absorbedBy);
+    if (!sources.length || get().conflicts.some((c) => c.status === "pending")) return;
+    const run = ++briefRun;
 
     set({ briefStatus: "loading", briefError: null });
     try {
       const result = await generateBrief(sources);
+      if (run !== briefRun) return;
       set({ briefCloud: result, briefStatus: "idle", briefError: null });
     } catch (error) {
+      if (run !== briefRun) return;
       set({
         briefStatus: "error",
         briefError: error instanceof Error ? error.message : "生成失败",
@@ -507,6 +457,7 @@ export const useKb = create<KbStore>()((set, get) => ({
     const { answer, sources } = get();
     if (!answer) return;
 
+    const run = ++answerRun;
     const picked = answer.citations
       .map((citation) => sources.find((source) => source.id === citation.sourceId))
       .filter((source): source is Source => Boolean(source));
@@ -516,13 +467,15 @@ export const useKb = create<KbStore>()((set, get) => ({
     set({ answerStatus: "loading", answerError: null });
     try {
       const result = await generateAnswer(get().question, picked);
-      const split = splitAnswer(result.text);
+      if (run !== answerRun) return;
+      const split = splitAnswer(result.text, picked.length);
       set({
         answerCloud: { ...result, text: split.grounded, extra: split.extra },
         answerStatus: "idle",
         answerError: null,
       });
     } catch (error) {
+      if (run !== answerRun) return;
       set({
         answerStatus: "error",
         answerError: error instanceof Error ? error.message : "生成失败",
@@ -571,75 +524,33 @@ export const useKb = create<KbStore>()((set, get) => ({
   },
 
   resolveConflict: (id, resolution, note) => {
-    const trimmed = note.trim();
-    // 没写判断就不许关闭——这是「逼你输出」的硬约束
-    if (trimmed.length < 6) return;
-
-    const conflict = get().conflicts.find((item) => item.id === id);
-    if (!conflict) return;
-
-    const conflicts = get().conflicts.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            status: "resolved" as const,
-            resolution,
-            note: trimmed,
-            resolvedAt: Date.now(),
-          }
-        : item,
-    );
-
-    const { aId, bId } = conflict;
-    const pair = [aId, bId];
-
-    // 每次都从干净状态重新判定，允许「重来一次」改判
-    const sources = get().sources.map((source) => {
-      if (!pair.includes(source.id)) return source;
-
-      const cleaned = { ...source };
-      delete cleaned.supersededBy;
-      delete cleaned.absorbedBy;
-      delete cleaned.disputesWith;
-      cleaned.absorbed = (cleaned.absorbed ?? []).filter((item) => !pair.includes(item));
-      if (cleaned.absorbed.length === 0) delete cleaned.absorbed;
-
-      const partner = source.id === aId ? bId : aId;
-
-      if (resolution === "both") {
-        return { ...cleaned, disputesWith: [partner] };
-      }
-
-      // 采纳某一方：另一方被「打包并入」，而不是删除
-      const adopted = resolution === "a" ? aId : bId;
-      const absorbed = resolution === "a" ? bId : aId;
-
-      if (source.id === absorbed) {
-        return { ...cleaned, supersededBy: adopted, absorbedBy: adopted };
-      }
-
-      return { ...cleaned, absorbed: [...(cleaned.absorbed ?? []), absorbed] };
-    });
-
-    set({ conflicts, sources });
-    saveConflicts(conflicts);
-    save(sources);
+    try {
+      if (!get().conflicts.some((c) => c.id === id)) return false;
+      const conflicts = get().conflicts.map((c) =>
+        c.id === id ? revise(c, resolution, note, Date.now()) : c,
+      );
+      const sources = projectJudgments(get().sources, conflicts);
+      assertAcyclic(sources);
+      if (!commit({ sources, conflicts })) return false;
+      set({ sources, conflicts, ...clearOutputs() });
+      return true;
+    } catch (error) {
+      set({ storageError: error instanceof Error ? error.message : "判断未保存" });
+      return false;
+    }
   },
 
   reset: () => {
     const sources = seedSources();
-    clearSavedEdges();
-    try {
-      localStorage.setItem(SEED_KEY, String(SEED_VERSION));
-    } catch {
-      /* ignore */
-    }
-    saveConflicts([]);
+    if (!commit({ sources, conflicts: [], seed: seedVersion, edges: null })) return;
+    relationRun++;
+    if (autoTimer) clearTimeout(autoTimer);
     set({
+      ...clearOutputs(),
       sources,
       conflicts: [],
       selectedId: null,
-      answer: null,
+      edgeSavedAt: null,
       query: "",
       goal: "",
       edges: buildGraph(sources).edges,
@@ -648,6 +559,5 @@ export const useKb = create<KbStore>()((set, get) => ({
       edgeError: null,
       edgeTokens: null,
     });
-    save(sources);
   },
 }));

@@ -1,71 +1,82 @@
-import { keywords } from "./text";
-import type { GapReport, GapTerm, Source } from "./types";
+import { keywords } from "./text.ts";
+import type { GapReport, GapTerm, Source } from "./types.ts";
 
-/**
- * 缺口检测（MVP 无 LLM 版）：把写作目标拆成词块，逐个查库内覆盖度。
- *
- * 两个真实性保障：
- *  1. 切词用虚词/动词做分隔符，产出的是「落地现状 / 成本 / 失败率」这类短语，不是二元组碎片
- *  2. 多字词做词根回退（「落地现状」→「落地」），避免「库里明明有却说没有」
- *
- * 接模型后：把关键词换成模型拆出的「必备论点」（可做同义归并），接口不变。
- */
-export function analyzeGaps(goal: string, sources: Source[]): GapReport {
-  const terms = keywords(goal, 6);
-  const docs = sources.map((source) => ({
-    id: source.id,
-    haystack: `${source.title}\n${source.text}`.toLowerCase(),
-  }));
-
-  const match = (term: string) => {
-    const variants = new Set([term.toLowerCase()]);
-    // 词根回退：4 字以上的短语，退到前 2–3 字再试一次
-    if (term.length >= 4) {
-      variants.add(term.slice(0, 3).toLowerCase());
-      variants.add(term.slice(0, 2).toLowerCase());
-    } else if (term.length === 3) {
-      variants.add(term.slice(0, 2).toLowerCase());
+function canonicalUrl(value?: string) {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_|fbclid$|gclid$)/i.test(key)) url.searchParams.delete(key);
     }
-    return docs.filter((doc) =>
-      [...variants].some((variant) => doc.haystack.includes(variant)),
-    );
-  };
+    url.searchParams.sort();
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
 
-  const rows: GapTerm[] = terms.map((term) => {
-    const hits = match(term);
-    const count = hits.length;
+// 同一网址或完全相同的正文只计一次。分组支持跨链接的传递重复。
+function separateSources(hits: Source[]) {
+  const groups = new Map<string, string>();
+  const parent = new Map<string, string>();
+  function root(id: string) {
+    while (parent.has(id)) id = parent.get(id)!;
+    return id;
+  }
+  for (const s of hits) {
+    const text = s.text.normalize("NFKC").replace(/\s+/g, "");
+    const url = canonicalUrl(s.url);
+    for (const key of [text && "text:" + text, url && "url:" + url]) {
+      if (!key) continue;
+      const previous = groups.get(key);
+      if (previous && root(previous) !== root(s.id)) parent.set(root(s.id), root(previous));
+      groups.set(key, s.id);
+    }
+  }
+  return new Set(hits.map((s) => root(s.id))).size;
+}
+
+export function analyzeGaps(goal: string, sources: Source[]): GapReport {
+  const docs = sources
+    .filter((s) => !s.absorbedBy && !s.supersededBy)
+    .map((source) => ({
+      source,
+      text: (source.title + "\n" + source.text).toLowerCase(),
+    }));
+  const rows: GapTerm[] = keywords(goal, 6).map((term) => {
+    const key = term.toLowerCase();
+    const exact = docs.filter((d) => d.text.includes(key)).map((d) => d.source);
+    const near =
+      key.length > 2 && /[\u4e00-\u9fff]/.test(key)
+        ? docs
+            .filter((d) => !d.text.includes(key) && d.text.includes(key.slice(0, 2)))
+            .map((d) => d.source)
+        : [];
+    const count = separateSources(exact);
+    const ids = new Set(exact.map((s) => s.id));
+    const disputed = exact.some((s) => s.disputesWith?.some((id) => ids.has(id)));
     return {
       term,
       count,
-      sourceIds: hits.map((doc) => doc.id),
-      level: count >= 3 ? "ok" : count >= 1 ? "weak" : "missing",
+      matches: exact.length,
+      approximate: near.length,
+      disputed,
+      sourceIds: [...ids, ...near.map((s) => s.id)],
+      level: !count ? "missing" : count < 3 || disputed ? "weak" : "ok",
     };
   });
-
-  const ok = rows.filter((row) => row.level === "ok").length;
-  const missing = rows.filter((row) => row.level === "missing").length;
-  const weak = rows.filter((row) => row.level === "weak").length;
-
-  const coverage = rows.length === 0 ? 0 : Math.round((ok / rows.length) * 100);
-
-  let verdict: string;
-  if (rows.length === 0) {
-    verdict = "先写一句你要写的东西，我再告诉你库里缺什么。";
-  } else if (missing > 0) {
-    verdict = `还缺 ${missing} 个方向的证据（${rows
-      .filter((row) => row.level === "missing")
-      .map((row) => row.term)
-      .join("、")}），现在动笔会写空。`;
-  } else if (weak > 0) {
-    verdict = `没有空白，但有 ${weak} 处只有单一来源，论据偏薄，建议再补一条对照材料。`;
-  } else {
-    verdict = "证据齐了，可以开始写提纲了。";
-  }
-
-  return {
-    goal,
-    terms: rows.sort((a, b) => a.count - b.count),
-    coverage,
-    verdict,
-  };
+  const missing = rows.filter((r) => r.level === "missing").length;
+  const ok = rows.filter((r) => r.level === "ok").length;
+  const coverage = rows.length ? Math.round((100 * ok) / rows.length) : 0;
+  const verdict = !rows.length
+    ? "请写一个具体的目标或关键词。"
+    : missing
+      ? `有 ${missing} 个方向没有完整词组命中，请补充材料或换个说法检索。`
+      : rows.some((r) => r.disputed)
+        ? "存在保留双方的判断，请先核对各自的适用条件。"
+        : ok < rows.length
+          ? `有 ${rows.length - ok} 个方向去重后不足 3 条，请核对来源。`
+          : "每个方向至少命中 3 条去重材料，请再核对它们是否支持你的论点。";
+  return { goal, terms: rows.sort((a, b) => a.count - b.count), coverage, verdict };
 }

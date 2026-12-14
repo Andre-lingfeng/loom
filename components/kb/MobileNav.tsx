@@ -23,9 +23,9 @@ export function MobileNav() {
     active?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   }, [view]);
 
-  const backlog = sources.filter((source) => !source.intent).length;
+  const backlog = sources.filter((source) => !source.intent && !source.absorbedBy).length;
   const counts: Partial<Record<string, number>> = {
-    library: sources.length,
+    library: sources.filter(s => !s.absorbedBy).length,
     inbox: backlog,
     conflicts: conflicts.filter((c) => c.status === "pending").length,
   };

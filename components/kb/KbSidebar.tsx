@@ -28,10 +28,10 @@ export function KbSidebar({ onAdd }: { onAdd: () => void }) {
   const reset = useKb((s) => s.reset);
   const showReset = useKb((s) => s.showReset);
 
-  const backlog = sources.filter((source) => !source.intent).length;
+  const backlog = sources.filter((source) => !source.intent && !source.absorbedBy).length;
   const pendingConflicts = conflicts.filter((c) => c.status === "pending").length;
   const counts: Partial<Record<View, number>> = {
-    library: sources.length,
+    library: sources.filter(s => !s.absorbedBy).length,
     inbox: backlog,
     conflicts: pendingConflicts,
   };
@@ -78,7 +78,7 @@ export function KbSidebar({ onAdd }: { onAdd: () => void }) {
         >
           + 拖入 / 粘贴 / 链接
         </button>
-        <p className="px-1 text-2xs text-white/25">数据存在浏览器本地，不上传</p>
+        <p className="px-1 text-2xs text-white/25">素材保存在当前浏览器，使用云端分析时会发送相关内容</p>
         <Link
           href="/kb/settings"
           className="flex items-center gap-1 px-1 text-2xs text-white/45 transition-colors hover:text-white"
@@ -89,7 +89,7 @@ export function KbSidebar({ onAdd }: { onAdd: () => void }) {
         <BackupActions />
         {showReset && (
           <button
-            onClick={reset}
+            onClick={() => { if (window.confirm("恢复演示数据会清除当前素材和判断，确认继续？")) reset(); }}
             className="flex items-center gap-1 px-1 text-2xs text-white/30 transition-colors hover:text-red-300"
           >
             <RotateCcw size={11} />

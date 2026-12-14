@@ -24,9 +24,7 @@ function ItemRow({
     >
       <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-violet-300/60" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs font-medium text-white/80">
-          {source.title}
-        </span>
+        <span className="block truncate text-xs font-medium text-white/80">{source.title}</span>
         <span className="mt-0.5 line-clamp-1 block text-2xs text-white/30">
           {label ?? (source.summary || source.text.slice(0, 50))}
         </span>
@@ -51,15 +49,8 @@ export function ArchiveView() {
         items: (winner.absorbed ?? [])
           .map((id) => byId.get(id))
           .filter((item): item is Source => Boolean(item)),
-        note: conflicts.find(
-          (conflict) =>
-            conflict.status === "resolved" &&
-            conflict.resolution !== "both" &&
-            ((conflict.aId === winner.id && winner.absorbed?.includes(conflict.bId)) ||
-              (conflict.bId === winner.id && winner.absorbed?.includes(conflict.aId))),
-        )?.note,
       }));
-  }, [sources, conflicts]);
+  }, [sources]);
 
   const total = groups.reduce((sum, group) => sum + group.items.length, 0);
 
@@ -109,11 +100,6 @@ export function ArchiveView() {
                     >
                       {group.winner.title}
                     </button>
-                    {group.note && (
-                      <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-white/35">
-                        你的判断：{group.note}
-                      </p>
-                    )}
                   </div>
                   <span className="shrink-0 rounded-md bg-violet-400/15 px-1.5 py-0.5 text-2xs text-violet-200/80">
                     {group.items.length} 条并入
@@ -121,14 +107,22 @@ export function ArchiveView() {
                 </div>
 
                 <div className="border-t border-white/[0.05] bg-black/20 px-2 py-1.5">
-                  {group.items.map((item) => (
-                    <ItemRow
-                      key={item.id}
-                      source={item}
-                      label={`作为反方证据保留${item.intent ? ` · ${item.intent}` : ""}`}
-                      onOpen={() => select(item.id)}
-                    />
-                  ))}
+                  {group.items.map((item) => {
+                    const note = conflicts.find(
+                      (c) =>
+                        c.status === "resolved" &&
+                        ((c.aId === group.winner.id && c.bId === item.id && c.resolution === "a") ||
+                          (c.bId === group.winner.id && c.aId === item.id && c.resolution === "b")),
+                    )?.note;
+                    return (
+                      <ItemRow
+                        key={item.id}
+                        source={item}
+                        label={note ? `你的判断：${note}` : "作为反方证据保留"}
+                        onOpen={() => select(item.id)}
+                      />
+                    );
+                  })}
                 </div>
               </section>
             ))}

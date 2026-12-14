@@ -21,7 +21,15 @@ const TABS: { key: Tab; label: string; icon: typeof Type }[] = [
 ];
 
 export function AddSourceDialog({ onClose }: { onClose: () => void }) {
-  const addSource = useKb((s) => s.addSource);
+  const add = useKb((s) => s.addSource);
+  const addSource = (input: Parameters<typeof add>[0]) => {
+    if (!add(input)) {
+      setError(useKb.getState().storageError ?? "未保存，请重试");
+      return;
+    }
+    setView("graph");
+    onClose();
+  };
   const setView = useKb((s) => s.setView);
 
   const [tab, setTab] = useState<Tab>("text");
@@ -196,8 +204,6 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
       });
     }
 
-    setView("graph");
-    onClose();
   };
 
   return (

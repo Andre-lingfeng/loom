@@ -15,8 +15,8 @@ const LEVEL_META: Record<
   GapLevel,
   { icon: typeof Check; label: string; className: string; tone: "ok" | "warn" | "danger" }
 > = {
-  ok: { icon: Check, label: "有支撑", className: "text-emerald-400", tone: "ok" },
-  weak: { icon: AlertTriangle, label: "证据偏薄", className: "text-amber-300", tone: "warn" },
+  ok: { icon: Check, label: "多条命中", className: "text-emerald-400", tone: "ok" },
+  weak: { icon: AlertTriangle, label: "需核对", className: "text-amber-300", tone: "warn" },
   missing: { icon: X, label: "空白", className: "text-red-400", tone: "danger" },
 };
 
@@ -36,7 +36,7 @@ export function GapView() {
       <div className="mb-5">
         <h2 className="text-xl font-medium tracking-tight">写到哪儿卡住了？</h2>
         <p className="mt-1.5 text-xs leading-relaxed text-white/35">
-          写下你打算写的东西，我先告诉你库里缺哪块证据——别等写到一半才发现没材料。
+          写下目标，检查关键词命中、重复来源和有分歧的材料。
         </p>
       </div>
 
@@ -74,7 +74,7 @@ export function GapView() {
                 />
               </div>
               <span className="shrink-0 text-2xs text-white/40">
-                覆盖 {report.coverage}%
+                多条命中 {report.coverage}%
               </span>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-white/85">
@@ -96,13 +96,15 @@ export function GapView() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm text-white/85">{term.term}</span>
                       <Badge tone={meta.tone}>
-                        {meta.label} · {term.count} 条
+                        {term.disputed ? "保留双方" : meta.label} · 去重后 {term.count} 条
                       </Badge>
+                      {term.matches > term.count && <span className="text-xs text-white/55">合并了 {term.matches - term.count} 条重复材料</span>}
+                      {term.approximate > 0 && <span className="text-xs text-white/55">另有 {term.approximate} 条近似命中</span>}
                     </div>
 
                     {term.sourceIds.length > 0 ? (
                       <div className="mt-1.5 flex flex-wrap gap-1">
-                        {term.sourceIds.map((id) => {
+                        {term.sourceIds.map((id, index) => {
                           const source = sources.find((item) => item.id === id);
                           if (!source) return null;
                           return (
@@ -111,14 +113,14 @@ export function GapView() {
                               onClick={() => select(id)}
                               className="max-w-full truncate rounded-md bg-white/[0.06] px-1.5 py-0.5 text-2xs text-white/45 transition-colors hover:bg-white/10 hover:text-white"
                             >
-                              {source.title}
+                              {index >= term.matches && "近似 · "}{source.title}
                             </button>
                           );
                         })}
                       </div>
                     ) : (
                       <p className="mt-1 text-2xs text-white/25">
-                        库里没有任何材料覆盖这个词，去补一条再来
+                        没有直接命中，可尝试同义词
                       </p>
                     )}
                   </div>
@@ -128,7 +130,7 @@ export function GapView() {
           </div>
 
           <p className="px-1 text-2xs leading-relaxed text-white/20">
-            说明：MVP 用关键词覆盖度判断，能找出「完全空白」和「单一来源」。接入模型后会把目标拆成语义论点，判定更准，接口不变。
+            按标题和正文匹配。同一网址或相同正文只计一次，近似命中和反方归档不计入。至少 3 条直接命中且没有已记录分歧的词组才计入覆盖率，来源是否独立仍需核实。
           </p>
         </div>
       )}

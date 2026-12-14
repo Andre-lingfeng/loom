@@ -65,27 +65,6 @@ export function generateBrief(sources: Source[]): Promise<GenerateResult> {
   });
 }
 
-/** 回答：用检索到的素材生成带引用的回答 */
-/** 把模型输出拆成「库中依据」与「库外补充」 */
-export function splitAnswer(raw: string): { grounded: string; extra: string } {
-  const text = raw.trim();
-  const groundedMatch = text.match(/【库中依据】([\s\S]*?)(?=【库外补充】|$)/);
-  const extraMatch = text.match(/【库外补充】([\s\S]*)$/);
-
-  // 模型没按格式输出时，整段当依据，避免把内容丢掉
-  if (!groundedMatch && !extraMatch) {
-    return { grounded: text, extra: "" };
-  }
-
-  const grounded = (groundedMatch?.[1] ?? "").trim();
-  const extra = (extraMatch?.[1] ?? "").trim();
-
-  return {
-    grounded,
-    extra: /^无[。.]?$/.test(extra) ? "" : extra,
-  };
-}
-
 export function generateAnswer(
   question: string,
   picked: Source[],
@@ -97,7 +76,7 @@ export function generateAnswer(
       const otherIndex = picked.findIndex((item) => item.id === otherId);
       if (otherIndex < 0) continue;
       notes.push(
-        `[${index + 1}] 与 [${otherIndex + 1}] 存在已确认的分歧：请分别陈述双方说法，并明确指出矛盾，不要合并成一个结论。`,
+        `[${index + 1}] 与 [${otherIndex + 1}] 由用户保留双方。请比较适用条件并分别引用，不预设两者互相排斥。`,
       );
     }
   }

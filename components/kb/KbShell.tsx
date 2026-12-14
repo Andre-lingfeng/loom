@@ -6,6 +6,7 @@ import { Circle, Plus } from "lucide-react";
 
 import { useKb } from "@/lib/kb/store";
 
+import { BackupActions } from "./BackupActions";
 import { AddSourceDialog } from "./AddSourceDialog";
 import { ArchiveView } from "./ArchiveView";
 import { AskView } from "./AskView";
@@ -28,6 +29,7 @@ const GraphView = dynamic(() => import("./GraphView").then((m) => m.GraphView), 
 });
 
 export function KbShell() {
+  const storageError = useKb(s => s.storageError);
   const hydrated = useKb((s) => s.hydrated);
   const hydrate = useKb((s) => s.hydrate);
   const view = useKb((s) => s.view);
@@ -42,9 +44,16 @@ export function KbShell() {
 
   useEffect(() => {
     hydrate();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || ["loom.kb.v1", "loom.conflicts.v1", "loom.edges.v1"].includes(event.key)) {
+        useKb.setState({ storageBlocked: true, storageError: "其他标签页修改了数据。请复制未保存的草稿，刷新后继续" });
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, [hydrate]);
 
-  const backlog = sources.filter((source) => !source.intent).length;
+  const backlog = sources.filter((source) => !source.intent && !source.absorbedBy).length;
 
   return (
     <div className="aurora-root relative flex h-dvh flex-col overflow-hidden">
@@ -61,7 +70,7 @@ export function KbShell() {
         <span className="kb-ambient__grain" />
       </div>
 
-      <header className="relative z-20 flex h-16 shrink-0 items-center gap-3 px-5">
+      <header className="relative z-30 flex h-16 shrink-0 items-center gap-3 px-5">
         <Circle className="h-4 w-4 fill-white text-white" aria-hidden="true" />
         <div className="leading-tight">
           <div className="text-base font-semibold tracking-tight">织识 Loom</div>
@@ -75,6 +84,12 @@ export function KbShell() {
             <Badge>{sources.length} 条素材</Badge>
             {backlog > 0 && <Badge tone="warn">{backlog} 条未消化</Badge>}
           </div>
+          <details className="relative md:hidden">
+            <summary className="cursor-pointer list-none whitespace-nowrap rounded-lg px-2 py-2 text-xs text-white/70">备份</summary>
+            <div className="absolute right-0 top-full w-44 rounded-xl border border-white/10 bg-zinc-900 p-3">
+              <BackupActions />
+            </div>
+          </details>
           <Button onClick={() => setAdding(true)}>
             <Plus size={14} />
             添加素材
@@ -82,6 +97,11 @@ export function KbShell() {
         </div>
       </header>
 
+      {storageError && (
+        <p role="alert" className="relative z-20 mx-3 mb-2 rounded-lg bg-amber-400/15 px-3 py-2 text-xs text-amber-100">
+          {storageError}
+        </p>
+      )}
       <MobileNav />
 
       <div className="kb-panel relative z-10 mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-3xl border border-white/[0.07] bg-black/40 lg:pr-[var(--kb-drawer,0px)]">

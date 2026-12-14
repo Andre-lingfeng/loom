@@ -11,6 +11,7 @@ interface ApiRelation {
   kind: string;
   strength: number;
   reason: string;
+  evidence?: [string, string];
 }
 
 /**
@@ -53,6 +54,7 @@ export async function requestRelations(
     level: levelOf(relation.strength),
     kind: relation.kind as RelationKind,
     reason: relation.reason,
+    evidence: relation.evidence,
     shared: [],
   }));
 
