@@ -402,6 +402,19 @@ async function main() {
     })()`,
   );
   check("暂不判断保留待补标记，不写入第二条判断", Boolean(deferred));
+  const beforeCloud = await page.evaluate('localStorage.getItem("loom.study.v1")');
+  await page.evaluate(`[...document.querySelectorAll(".lm-tabs button")].find(b=>b.textContent==="云端分析")?.click()`);
+  const cloudOpen = await page.waitFor(
+    `document.querySelector(".lm-cloud")?.offsetWidth > 0 &&
+    document.querySelector(".lm-cloud-input")?.textContent.includes("2 份素材") &&
+    document.querySelector(".lm-cloud")?.textContent.includes("云端重算")`,
+  );
+  await page.evaluate(`document.querySelector(".lm-switch button:nth-child(2)")?.click()`);
+  const questionReady = await page.waitFor(`document.querySelector(".lm-ask textarea")?.value.includes("编程")`);
+  await page.evaluate(`document.querySelector(".lm-switch button:nth-child(3)")?.click()`);
+  const briefReady = await page.waitFor(`document.querySelector(".lm-send")?.textContent.includes("生成简报")`);
+  const unchanged = await page.evaluate('localStorage.getItem("loom.study.v1")');
+  check("云端分析三个入口就绪，切换功能不改研究记录", Boolean(cloudOpen && questionReady && briefReady && beforeCloud===unchanged));
   const afterDesk = await page.evaluate('localStorage.getItem("loom.kb.v1")');
   check("研究台星标不覆盖经典版知识库", Boolean(marked && classic && classic === afterDesk));
   page.close();

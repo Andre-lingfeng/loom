@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { StudyDesk } from "@/components/study/StudyDesk";
 import "./study.css";
+import "./cloud.css";
 
 export const metadata: Metadata = {
   title: "织识 Loom · 研究台",

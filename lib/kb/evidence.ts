@@ -44,14 +44,18 @@ export function splitAnswer(raw: string, count: number) {
   const none = (text: string) => !text || /^无[。.]?$/.test(text);
   if (/\[\d+\]/.test(extra)) throw new Error("库外补充混入了素材编号，请重试");
   if (!none(grounded)) {
-    const paragraphs = grounded.split(/\n+/).filter((line) => line.trim());
-    for (const paragraph of paragraphs) {
-      const refs = Array.from(paragraph.matchAll(/\[(\d+)\]/g), (match) => Number(match[1]));
-      if (!refs.length || refs.some((n) => n < 1 || n > count)) {
-        throw new Error("模型综述缺少有效引用，已保留本地检索结果");
-      }
-    }
+    validateCitations(grounded, count);
   }
   if (none(grounded) && none(extra)) throw new Error("模型没有给出可用回答");
   return { grounded: none(grounded) ? "" : grounded, extra: none(extra) ? "" : extra };
+}
+
+export function validateCitations(text: string, count: number) {
+  const paragraphs = text.split(/\n+/).filter((line) => line.trim());
+  for (const paragraph of paragraphs) {
+    const refs = Array.from(paragraph.matchAll(/\[(\d+)\]/g), (match) => Number(match[1]));
+    if (!refs.length || refs.some((n) => n < 1 || n > count)) {
+      throw new Error("模型综述缺少有效引用，已保留本地检索结果");
+    }
+  }
 }

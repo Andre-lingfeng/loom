@@ -12,6 +12,8 @@ import {
   BookmarkPlus,
   ChevronRight,
   CircleHelp,
+  Cloud,
+  PlugZap,
   Columns2,
   Feather,
   FileText,
@@ -54,7 +56,11 @@ import { proposalsFor, resolveAnchor, validSet } from "@/lib/kb/anchors";
 import { LoomMark, Threadscape } from "./Threadscape";
 import { Emblem, Evidence, Reading } from "./Evidence";
 
+import { CloudAnalysis } from "./CloudAnalysis";
+import { useStudyModel, ModelPanel } from "./ModelAccess";
+
 const titles = {
+  model: "模型接入",
   new: "新建研究",
   edit: "修改问题",
   library: "素材库",
@@ -92,7 +98,8 @@ export function StudyDesk() {
   const [notice, setNotice] = useState("");
   const [mode, setMode] = useState<Mode | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [extract, setExtract] = useState(false);
+  const [view, setView] = useState<"compare" | "extract" | "cloud">("compare");
+  const connection = useStudyModel(view === "cloud" || mode === "model");
   const [editing, setEditing] = useState(false);
   const [filter, setFilter] = useState("");
   const [selection, setSelection] = useState<string[]>([]);
@@ -241,7 +248,7 @@ export function StudyDesk() {
     if (!persist({ ...book, active: study.id }, true) && !blocked.current) return;
     setEditing(false);
     setMode(null);
-    setExtract(false);
+    setView("compare");
     window.scrollTo(0, 0);
   }
   function submit(e: FormEvent) {
@@ -267,7 +274,7 @@ export function StudyDesk() {
     const ids = suggestEvidence(question, all);
     const study: Study = { id: uid(), question, ids, history: [] };
     if (!persist({ ...book, studies: [study, ...book.studies], active: study.id })) return;
-    setExtract(false);
+    setView("compare");
     setEditing(false);
     setMode(null);
     window.scrollTo(0, 0);
@@ -448,6 +455,9 @@ export function StudyDesk() {
         ))}
       </div>
       <div className="lm-foot">
+        <button onClick={() => open("model")}>
+          <PlugZap size={17} /> 模型接入
+        </button>
         <button onClick={() => open("help")}>
           <CircleHelp size={17} /> 使用说明
         </button>
@@ -571,53 +581,74 @@ export function StudyDesk() {
           </section>
           <section aria-label="研究材料">
             <div className="lm-tabs">
-              <button aria-pressed={!extract} onClick={() => setExtract(false)}>
+              <button aria-pressed={view === "compare"} onClick={() => setView("compare")}>
                 <Columns2 />
                 证据对照
               </button>
-              <button aria-pressed={extract} onClick={() => setExtract(true)}>
+              <button aria-pressed={view === "extract"} onClick={() => setView("extract")}>
                 <Quote />
                 {picked.length > 0 && picked.every((s) => s.id === "s7" || s.id === "s8")
                   ? "原文摘录"
                   : "素材摘录"}
+              </button>
+              <button aria-pressed={view === "cloud"} onClick={() => setView("cloud")}>
+                <Cloud />
+                云端分析
               </button>
               <button className="lm-adjust" onClick={() => open("choose")}>
                 <ListFilter />
                 调整素材
               </button>
             </div>
-            <div className="lm-grid">
-              {picked.map((s, i) => (
-                <Evidence
-                  key={s.id}
-                  item={s}
-                  clipText={clips.get(s.id)}
-                  index={i}
-                  extract={extract}
-                  open={() => showSource(s)}
-                />
-              ))}
+            <div hidden={view !== "cloud"}>
+              <CloudAnalysis
+                key={JSON.stringify([notebook.id, notebook.question, notebook.ids])}
+                sources={picked}
+                question={notebook.question}
+                connection={connection}
+                configure={() => open("model")}
+                inspect={(s, r) => showSource(s, null, r)}
+                choose={() => open("choose")}
+                flash={flash}
+                blocked={blocked.current}
+              />
             </div>
-            {!picked.length && (
-              <div className="lm-blank">
-                <TextSearch />
-                <h3>还没有可对照的材料</h3>
-                <p>可以从素材库选择，也可以粘贴一段新材料。</p>
-                <button className="lm-outline" onClick={() => open("choose")}>
-                  从素材库选择
-                </button>
-              </div>
-            )}
-            {(selectedBoth || relatedContext) && (
-              <div className="lm-insight">
-                <GitCompareArrows size={19} />
-                <b>对照提示</b>
-                <span>
-                  {selectedBoth
-                    ? "独立编程和维护熟悉的项目是两种任务。耗时各以本研究的对照组为基准。"
-                    : "模型能容纳长文本，和它能否准确调用中间的信息，是两个不同的问题。"}
-                </span>
-              </div>
+            {view !== "cloud" && (
+              <>
+                <div className="lm-grid">
+                  {picked.map((s, i) => (
+                    <Evidence
+                      key={s.id}
+                      item={s}
+                      clipText={clips.get(s.id)}
+                      index={i}
+                      extract={view === "extract"}
+                      open={() => showSource(s)}
+                    />
+                  ))}
+                </div>
+                {!picked.length && (
+                  <div className="lm-blank">
+                    <TextSearch />
+                    <h3>还没有可对照的材料</h3>
+                    <p>可以从素材库选择，也可以粘贴一段新材料。</p>
+                    <button className="lm-outline" onClick={() => open("choose")}>
+                      从素材库选择
+                    </button>
+                  </div>
+                )}
+                {(selectedBoth || relatedContext) && (
+                  <div className="lm-insight">
+                    <GitCompareArrows size={19} />
+                    <b>对照提示</b>
+                    <span>
+                      {selectedBoth
+                        ? "独立编程和维护熟悉的项目是两种任务。耗时各以本研究的对照组为基准。"
+                        : "模型能容纳长文本，和它能否准确调用中间的信息，是两个不同的问题。"}
+                    </span>
+                  </div>
+                )}
+              </>
             )}
           </section>
           <section className="lm-opinion" id="judgment">
@@ -842,6 +873,15 @@ export function StudyDesk() {
                 <p className="lm-warning" role="alert">
                   {error}
                 </p>
+              )}
+              {mode === "model" && (
+                <ModelPanel
+                  connection={connection}
+                  done={(msg) => {
+                    setMode(null);
+                    flash(msg);
+                  }}
+                />
               )}
               {(mode === "new" || mode === "edit") && (
                 <form onSubmit={submit}>
@@ -1074,6 +1114,13 @@ export function StudyDesk() {
                     <p>
                       两张示例卡各以本研究的对照组耗时为
                       100。条形长度表示相对耗时。两项研究使用不同的任务和样本，条形不能跨卡比较绝对时间。点「查看研究依据」可核对论文。
+                    </p>
+                  </article>
+                  <article>
+                    <h3>按需使用云端模型</h3>
+                    <p>
+                      在「云端分析」中选择关系与冲突、问答或简报。展开「核对发送内容」查看本次材料，点运行按钮后才会发送。云端重算只分析当前对照素材。结果在切换问题、更改素材或刷新页面时清除。AI
+                      结果不会写入你的判断。
                     </p>
                   </article>
                   <article>

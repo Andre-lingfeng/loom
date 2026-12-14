@@ -1,0 +1,468 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  BookOpen,
+  ChevronDown,
+  CircleHelp,
+  Copy,
+  FileText,
+  ListFilter,
+  LoaderCircle,
+  MessagesSquare,
+  Network,
+  PlugZap,
+  RefreshCw,
+  Send,
+  Settings2,
+  TriangleAlert,
+} from "lucide-react";
+import {
+  briefHeadings,
+  cloudInput,
+  cloudIssue,
+  requestCloud,
+  quoteRange,
+} from "@/lib/kb/study-cloud";
+import type { CloudResult, CloudTask, Pair } from "@/lib/kb/study-cloud";
+import type { Source } from "@/lib/kb/types";
+import { anchorAt } from "@/lib/kb/anchors";
+import type { Anchor } from "@/lib/kb/anchors";
+import type { StudyModel } from "./ModelAccess";
+import { studyOf } from "@/lib/kb/papers";
+import { Emblem } from "./Evidence";
+
+const tasks = {
+  relations: {
+    title: "关系与冲突",
+    label: "云端重算",
+    icon: Network,
+    action: RefreshCw,
+    hint: "对照材料中的说法，找出相互支持、可能冲突、重复或相关的内容。",
+  },
+  answer: {
+    title: "云端问答",
+    label: "获取回答",
+    icon: MessagesSquare,
+    action: Send,
+    hint: "基于所选材料回答。库外补充单独列出，点击编号可核对出处。",
+  },
+  studyBrief: {
+    title: "研究简报",
+    label: "生成简报",
+    icon: FileText,
+    action: FileText,
+    hint: "围绕研究问题整理主要发现、适用范围和仍需核对的细节，逐段标明出处。",
+  },
+};
+const relationLabels = {
+  supports: "相互支持",
+  contradicts: "可能冲突",
+  duplicates: "内容重复",
+  related: "相关",
+};
+type Inspect = (source: Source, ref?: Anchor) => void;
+type Props = {
+  sources: Source[];
+  question: string;
+  connection: StudyModel;
+  configure: () => void;
+  inspect: Inspect;
+  choose: () => void;
+  flash: (msg: string) => void;
+  blocked: boolean;
+};
+
+function PairView({ pair, sources, inspect }: { pair: Pair; sources: Source[]; inspect: Inspect }) {
+  const conflict = pair.kind === "contradicts";
+  return (
+    <article className={"lm-pair" + (conflict ? " lm-pair-conflict" : "")}>
+      <div className="lm-pair-sources">
+        {[pair.left, pair.right].map((index, i) => {
+          const s = sources[index];
+          const quote = pair.evidence?.[i];
+          const range = quote ? quoteRange(s.text, quote) : undefined;
+          const anchor = range ? anchorAt(s, range.start, range.end) : undefined;
+          return (
+            <button key={index} onClick={() => inspect(s, anchor)}>
+              <b>
+                [{index + 1}] {studyOf(s)?.name ?? s.title} <ArrowUpRight size={14} />
+              </b>
+              {quote && <span>「{quote}」</span>}
+            </button>
+          );
+        })}
+        <strong>
+          {conflict && <TriangleAlert size={14} />}
+          {relationLabels[pair.kind]}
+        </strong>
+      </div>
+      {pair.reason && <p>{pair.reason}</p>}
+    </article>
+  );
+}
+
+function Results({
+  value,
+  question,
+  sources,
+  inspect,
+  flash,
+}: {
+  value: CloudResult;
+  question: string;
+  sources: Source[];
+  inspect: Inspect;
+  flash: Props["flash"];
+}) {
+  const [conflictsOnly, setConflictsOnly] = useState(false);
+  const cite = (text: string) =>
+    text.split(/(\[\d+\])/g).map((part, i) => {
+      const token = part.match(/^\[(\d+)\]$/);
+      if (!token) return part;
+      const source = sources[Number(token[1]) - 1];
+      return (
+        <button
+          key={i}
+          className="lm-citation"
+          title={source.title}
+          aria-label={"核对素材 " + token[1]}
+          onClick={() => inspect(source)}
+        >
+          {part}
+        </button>
+      );
+    });
+  const conflicts =
+    value.task === "relations" ? value.pairs.filter((p) => p.kind === "contradicts") : [];
+  async function copyBrief() {
+    if (value.task !== "studyBrief") return;
+    const rendered = value.sections
+      .map((section, i) => briefHeadings[i] + "\n" + section)
+      .join("\n\n");
+    const used = new Set(Array.from(rendered.matchAll(/\[(\d+)\]/g), (m) => Number(m[1])));
+    const notes = sources.flatMap((s, i) =>
+      used.has(i + 1) ? ["[" + (i + 1) + "] " + s.title] : [],
+    );
+    try {
+      await navigator.clipboard.writeText(
+        ["研究简报 · AI 生成，待核对", question, rendered, notes.join("\n")].join("\n\n"),
+      );
+      flash("已复制简报及所引材料的标题");
+    } catch {
+      flash("浏览器未允许复制，请检查剪贴板权限");
+    }
+  }
+  return (
+    <section className="lm-cloud-results" aria-label="云端分析结果">
+      <div className="lm-result-meta">
+        <span>
+          AI 生成 · {value.via} ·{" "}
+          {new Date(value.at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+          {value.tokens !== null ? " · " + value.tokens + " tokens" : ""}
+        </span>
+        {value.task === "studyBrief" && (
+          <button className="lm-inline" onClick={copyBrief}>
+            <Copy size={14} />
+            复制简报
+          </button>
+        )}
+      </div>
+      {value.task === "relations" && (
+        <>
+          <div className="lm-pair-meta">
+            <b>
+              {value.pairs.length} 组关系 · {conflicts.length} 组可能冲突
+            </b>
+            {conflicts.length > 0 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={conflictsOnly}
+                  onChange={(e) => setConflictsOnly(e.target.checked)}
+                />
+                只看冲突
+              </label>
+            )}
+          </div>
+          {!value.pairs.length && <p>本次没有找到有充分依据的关系，可调整材料后重试。</p>}
+          {(conflictsOnly ? conflicts : value.pairs).map((pair) => (
+            <PairView
+              key={pair.left + "-" + pair.right}
+              pair={pair}
+              sources={sources}
+              inspect={inspect}
+            />
+          ))}
+          {conflicts.length > 0 && (
+            <small>请核对双方摘录及研究条件。这里的提示不会自动归档材料或改变你的判断。</small>
+          )}
+        </>
+      )}
+      {value.task === "answer" && (
+        <>
+          <h3>库中依据</h3>
+          <p>{value.grounded ? cite(value.grounded) : "本次材料不足以回答问题。"}</p>
+          {value.extra && (
+            <aside>
+              <h3>库外补充 · 请独立核实</h3>
+              <p>{value.extra}</p>
+            </aside>
+          )}
+        </>
+      )}
+      {value.task === "studyBrief" &&
+        value.sections.map((text, i) => (
+          <section key={i}>
+            <h3>{briefHeadings[i]}</h3>
+            <p>{cite(text)}</p>
+          </section>
+        ))}
+      {value.task !== "relations" && (
+        <small>编号对应当前对照素材。请核对原文后，再为自己的判断选择引用。</small>
+      )}
+    </section>
+  );
+}
+
+export function CloudAnalysis({
+  sources,
+  question,
+  connection,
+  configure,
+  inspect,
+  choose,
+  flash,
+  blocked,
+}: Props) {
+  const [task, setTask] = useState<CloudTask>("relations");
+  const [ask, setAsk] = useState(question);
+  const [results, setResults] = useState<Partial<Record<CloudTask, CloudResult>>>({});
+  const [failure, setFailure] = useState("");
+  const [busy, setBusy] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  const activeQuestion = task === "answer" ? ask : question;
+  const access = connection.accessFor(task === "relations" ? "relations" : "generate");
+  const issue = cloudIssue(task, sources, activeQuestion);
+  const input = useMemo(
+    () => (issue ? null : cloudInput(task, sources, activeQuestion)),
+    [task, activeQuestion, issue, sources],
+  );
+  const info = tasks[task];
+  const result = results[task];
+  useEffect(
+    () => () => {
+      controller.current?.abort();
+      controller.current = null;
+    },
+    [],
+  );
+  function stop() {
+    controller.current?.abort();
+    controller.current = null;
+    setBusy(false);
+    setFailure("已停止等待。本次请求可能已发送并计费。");
+  }
+  async function run() {
+    if (!input || controller.current || blocked) return;
+    if (!access) {
+      configure();
+      return;
+    }
+    const handle = new AbortController();
+    controller.current = handle;
+    const timer = setTimeout(() => handle.abort(), 135000);
+    setFailure("");
+    setBusy(true);
+    try {
+      const value = await requestCloud(task, input, access, handle.signal);
+      if (controller.current === handle && !handle.signal.aborted)
+        setResults((old) => ({ ...old, [task]: value }));
+    } catch (e) {
+      if (controller.current !== handle) return;
+      setFailure(
+        handle.signal.aborted
+          ? "分析超时，请减少材料或稍后重试。"
+          : e instanceof TypeError || e instanceof SyntaxError
+            ? "网络异常或服务未就绪，请稍后重试。"
+            : e instanceof Error
+              ? e.message
+              : "云端分析失败，请重试。",
+      );
+    } finally {
+      clearTimeout(timer);
+      if (controller.current === handle) {
+        controller.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  const origin = access?.credentials ? new URL(access.credentials.baseUrl).host : "服务端共享模型";
+  return (
+    <div className="lm-cloud">
+      <div className="lm-cloud-head">
+        <div className="lm-switch" role="group" aria-label="选择云端功能">
+          {(Object.keys(tasks) as CloudTask[]).map((id) => {
+            const Icon = tasks[id].icon;
+            return (
+              <button
+                key={id}
+                aria-pressed={task === id}
+                disabled={busy}
+                onClick={() => {
+                  setTask(id);
+                  setFailure("");
+                }}
+              >
+                <Icon size={15} />
+                {tasks[id].title}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          className="lm-inline lm-model-trigger"
+          disabled={busy}
+          onClick={configure}
+          aria-label="查看模型配置"
+          title="模型接入"
+        >
+          <i className={access ? "is-on" : ""} />
+          <span>{access?.name ?? (connection.checking ? "检查配置中" : "未接入模型")}</span>
+          <Settings2 size={15} />
+        </button>
+      </div>
+      <div className="lm-cloud-body">
+        <p className="lm-cloud-tip">{info.hint}</p>
+        {task === "answer" && (
+          <label className="lm-ask">
+            <CircleHelp size={18} />
+            <textarea
+              aria-label="云端问题"
+              rows={1}
+              maxLength={300}
+              value={ask}
+              disabled={busy}
+              placeholder="就当前对照素材提问…"
+              onChange={(e) => {
+                setAsk(e.target.value);
+                setFailure("");
+                setResults((old) => ({ ...old, answer: undefined }));
+              }}
+            />
+          </label>
+        )}
+        {input ? (
+          <details className="lm-cloud-input" key={task}>
+            <summary>
+              <BookOpen size={16} />
+              核对发送内容{" "}
+              <span>
+                {sources.length} 份素材{task !== "relations" ? "和问题" : ""}
+              </span>
+              <ChevronDown size={16} />
+            </summary>
+            {task !== "relations" && <p>问题 · {input.question}</p>}
+            {input.sources.map((source, i) => (
+              <section key={source.id}>
+                <b>
+                  [{i + 1}] {source.title}
+                </b>
+                <p>{source.text}</p>
+              </section>
+            ))}
+          </details>
+        ) : (
+          <div className="lm-cloud-issue">
+            <span>{issue}</span>
+            {!activeQuestion.trim() && task === "answer" ? null : (
+              <button className="lm-outline" onClick={choose}>
+                <ListFilter size={15} />
+                选择素材
+              </button>
+            )}
+          </div>
+        )}
+        {input && (
+          <div className="lm-send">
+            <div>
+              {access ? (
+                <span>将通过织识服务器发送给 {origin}，可能消耗额度。</span>
+              ) : (
+                <span>
+                  {connection.checking
+                    ? "正在检查可用模型…"
+                    : connection.failed
+                      ? "服务端状态未知，可检查连接或自行接入模型。"
+                      : "接入模型后可以运行分析。本地功能照常可用。"}
+                </span>
+              )}
+              <small>
+                仅发送{task === "relations" ? "" : "问题、"}对照素材的标题和前{" "}
+                {task === "relations" ? 520 : 900} 字，不含笔记或历史。
+              </small>
+            </div>
+            {!access && !connection.checking ? (
+              <button className="lm-primary" onClick={configure}>
+                <PlugZap size={16} />
+                接入模型
+              </button>
+            ) : null}
+            {busy ? (
+              <button className="lm-outline" onClick={stop}>
+                停止等待
+              </button>
+            ) : (
+              <button
+                className={access ? "lm-primary" : "lm-outline"}
+                disabled={!access || blocked}
+                onClick={run}
+              >
+                <info.action size={15} />
+                {info.label}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <div aria-live="polite">
+        {busy && (
+          <div className="lm-cloud-wait">
+            <LoaderCircle className="lm-spin" size={16} />
+            正在分析 {sources.length} 份素材，请稍候…
+          </div>
+        )}
+        {failure && (
+          <p className="lm-cloud-error" role="alert">
+            {failure}
+            {result ? " 下方保留上次结果。" : ""}
+          </p>
+        )}
+      </div>
+      {result && (
+        <Results
+          key={result.at}
+          question={question}
+          value={result}
+          sources={sources}
+          inspect={inspect}
+          flash={flash}
+        />
+      )}
+      {!result && input && (
+        <div className="lm-cloud-sources">
+          {sources.map((s, i) => (
+            <button key={s.id} onClick={() => inspect(s)} title={s.title}>
+              <Emblem id={s.id} />
+              <span>
+                [{i + 1}] {studyOf(s)?.name ?? s.title}
+              </span>
+              <ArrowUpRight size={14} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

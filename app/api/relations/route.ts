@@ -126,9 +126,8 @@ async function handle(request: Request) {
     let response = await ask(baseMessages);
 
     if (!response.ok) {
-      const text = await response.text();
       return NextResponse.json(
-        { error: `模型返回 ${response.status}：${text.slice(0, 120)}` },
+        { error: `模型请求失败（HTTP ${response.status}），请检查模型配置与服务额度` },
         { status: 502 },
       );
     }
@@ -237,7 +236,10 @@ async function handle(request: Request) {
       evidence?: [string, string];
     }[] = [];
 
-    const list = Array.isArray(parsed?.relations) ? parsed.relations : [];
+    if (!Array.isArray(parsed?.relations)) {
+      return NextResponse.json({ error: "模型未返回关系列表，请重试" }, { status: 502 });
+    }
+    const list = parsed.relations;
     for (const item of list) {
       if (!item || typeof item !== "object") continue;
       const row = item as Record<string, unknown>;
