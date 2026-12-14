@@ -1,5 +1,7 @@
 import { seedSources } from "./seed.ts";
-import { rank, tokenize } from "./text.ts";
+import { citationRows } from "./retrieval.ts";
+import { formatRef, validSet } from "./anchors.ts";
+import type { Anchor } from "./anchors.ts";
 import type { Source } from "./types.ts";
 
 export type Study = {
@@ -7,7 +9,9 @@ export type Study = {
   question: string;
   ids: string[];
   starred?: boolean;
-  history: { text: string; at: number; question: string; ids: string[] }[];
+  history: { text: string; at: number; question: string; ids: string[]; refs?: Anchor[] }[];
+  refs?: Anchor[];
+  deferred?: boolean;
   draft?: string;
 };
 export interface Notebook {
@@ -30,22 +34,59 @@ export function exampleBook(): Notebook {
 
 // Separate storage for the design trial. It never hydrates or changes the main library.
 export const bookKey = "loom.study.v1";
+function validRefs(refs?: Anchor[]) {
+  return (
+    refs === undefined ||
+    (Array.isArray(refs) &&
+      refs.every(
+        (r) =>
+          r &&
+          typeof r.sourceId === "string" &&
+          Number.isInteger(r.start) &&
+          Number.isInteger(r.end) &&
+          typeof r.version === "string" &&
+          (r.kind === "text" || r.kind === "paper"),
+      ))
+  );
+}
+const strings = (value: string[]) =>
+  Array.isArray(value) && value.every((id) => typeof id === "string");
+
 export function readBook(raw: string | null): Notebook {
   if (raw === null) return exampleBook();
   const book: Notebook = JSON.parse(raw);
   if (
     !Array.isArray(book.added) ||
     !Array.isArray(book.studies) ||
+    new Set(book.added.map((s) => s.id)).size !== book.added.length ||
+    new Set(book.studies.map((s) => s.id)).size !== book.studies.length ||
     !book.studies.some((s) => s.id === book.active) ||
     !book.studies.every(
       (s) =>
         typeof s.question === "string" &&
-        Array.isArray(s.ids) &&
+        typeof s.id === "string" &&
+        strings(s.ids) &&
+        validRefs(s.refs) &&
+        (s.draft === undefined || typeof s.draft === "string") &&
+        (s.deferred === undefined || typeof s.deferred === "boolean") &&
         Array.isArray(s.history) &&
-        s.history.every((h) => typeof h.text === "string" && Number.isFinite(h.at)),
+        s.history.every(
+          (h) =>
+            typeof h.text === "string" &&
+            Number.isFinite(h.at) &&
+            validRefs(h.refs) &&
+            (h.ids === undefined || strings(h.ids)) &&
+            (h.question === undefined || typeof h.question === "string"),
+        ),
     ) ||
     !book.added.every(
-      (s) => typeof s.title === "string" && typeof s.text === "string" && Array.isArray(s.tags),
+      (s) =>
+        typeof s.title === "string" &&
+        typeof s.text === "string" &&
+        strings(s.tags) &&
+        typeof s.id === "string" &&
+        !s.id.startsWith("s") &&
+        (s.url === undefined || (typeof s.url === "string" && /^https?:\/\//i.test(s.url))),
     )
   )
     throw new Error("无法读取研究记录");
@@ -55,54 +96,59 @@ export function library(book: Notebook): Source[] {
   return [...book.added, ...seedSources()];
 }
 
-export function writeJudgment(study: Study, draft: string, at: number): Study {
+export function draftRefs(study: Study): Anchor[] {
+  const last = study.history[0];
+  return (
+    study.refs ??
+    (last?.question === study.question
+      ? last.refs?.filter((r) => study.ids.includes(r.sourceId))
+      : undefined) ??
+    []
+  );
+}
+
+export function isChanged(study: Study, text: string) {
+  const last = study.history[0];
+  return (
+    text.trim() !== (last?.text ?? "") ||
+    (!!last &&
+      (last.question !== study.question ||
+        JSON.stringify(draftRefs(study)) !== JSON.stringify(last.refs ?? [])))
+  );
+}
+
+export function writeJudgment(study: Study, draft: string, at: number, sources: Source[]): Study {
   const text = draft.trim();
-  if (!text || text === study.history[0]?.text) return study;
+  const refs = draftRefs(study);
+  if (!text || !isChanged(study, text) || !validSet(refs, study.ids, sources)) return study;
   return {
     ...study,
-    history: [{ text, at, question: study.question, ids: [...study.ids] }, ...study.history],
+    history: [
+      {
+        text,
+        at,
+        question: study.question,
+        ids: [...study.ids],
+        refs: refs.map((r) => ({ ...r })),
+      },
+      ...study.history,
+    ],
     draft: undefined,
+    refs: undefined,
+    deferred: undefined,
   };
 }
 
-// Let a topic shared by multiple items weigh more than a generic word like AI.
-// Match whole tags as well as title and body, without singling out example IDs.
-export function suggestEvidence(question: string, sources: Source[]): string[] {
-  const pool = sources.filter((s) => !s.absorbedBy && !s.supersededBy);
-  const q = question
-    .toLowerCase()
-    .replace(/写代码|写程序|程序员|代码开发/g, "编程")
-    .replace(/记住|背书|记牢/g, "记忆")
-    .replace(/读书|看书/g, "阅读");
-  const words = new Set(
-    tokenize(q).filter(
-      (t) =>
-        !["ai", "真的", "能不", "不能", "到底", "提高", "效率", "可以", "怎样", "工具"].includes(t),
-    ),
-  );
-  const exact = rank(q, pool);
-  const scored = pool
-    .map((s) => {
-      const title = s.title.toLowerCase();
-      const body = s.text.toLowerCase();
-      const tags = s.tags.map((t) => t.toLowerCase());
-      const tagged = tags.some((t) => t.length >= 2 && q.includes(t) && t !== "ai");
-      const hits = [...words].filter((w) => title.includes(w) || body.includes(w));
-      const titleHits = hits.filter((w) => title.includes(w));
-      const rankScore = exact.find((x) => x.sourceId === s.id)?.score ?? 0;
-      const score = (tagged ? 10 : 0) + titleHits.length * 3 + hits.length + Math.min(rankScore, 3);
-      return {
-        id: s.id,
-        score,
-        valid: tagged || titleHits.length > 0 || hits.length >= 2 || rankScore > 0,
-      };
-    })
-    .filter((x) => x.valid)
-    .sort((a, b) => b.score - a.score);
-  return scored
-    .filter((x) => x.score > 0 && x.score >= (scored[0]?.score ?? 0) * 0.44)
-    .slice(0, 4)
-    .map((x) => x.id);
+export function copyJudgment(h: Study["history"][number], sources: Source[]) {
+  if (!h.refs || !h.question || !h.ids || !validSet(h.refs, h.ids, sources)) return null;
+  return [h.question, h.text, ...h.refs.map((r, i) => formatRef(r, sources, i + 1))].join("\n\n");
+}
+
+export function suggestEvidence(question: string, sources: Source[]) {
+  return citationRows(
+    question,
+    sources.filter((s) => !s.absorbedBy && !s.supersededBy),
+  ).map((r) => r.sourceId);
 }
 
 export function asMarkdown(study: Study, sources: Source[]) {
@@ -117,15 +163,22 @@ export function asMarkdown(study: Study, sources: Source[]) {
     return [
       h.question ?? study.question,
       h.text,
+      ...(h.refs?.length
+        ? h.refs.map((r, i) => formatRef(r, sources, i + 1))
+        : ["旧记录未单独选择引用。"]),
       "当时对照的材料 · " + (names.join(" / ") || "无"),
     ].join("\n\n");
   };
   return [
     "# " + study.question,
+    ...(study.deferred ? ["状态 · 待补材料"] : []),
+    ...(study.refs?.length
+      ? ["## 草稿选中的摘录", ...study.refs.map((r, i) => formatRef(r, sources, i + 1))]
+      : []),
     ...(draft && draft !== study.history[0]?.text ? ["## 未保存的草稿", draft] : []),
     "## 我的判断",
     study.history[0] ? linked(study.history[0]) : "尚未记录判断。",
-    "## 参考材料",
+    "## 当前对照材料（含未引用项）",
     ...items.map(
       (s, i) =>
         "### [" + (i + 1) + "] " + s.title + "\n\n" + s.summary + (s.url ? "\n\n" + s.url : ""),

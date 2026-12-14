@@ -1,8 +1,4 @@
-/**
- * 中文检索的最小实现：不引入分词库。
- * 策略：英文按词、中文按二元组（bigram），用 IDF 加权，外加短语命中加成。
- * 对 10–100 条素材的题库规模足够，且完全可解释（便于答辩讲清楚）。
- */
+/** 图谱与缺口检测沿用原有分词。检索排名独立实现，保留原调用入口。 */
 const STOP = new Set([
   "的是",
   "我们",
@@ -74,78 +70,8 @@ export function snippetOf(text: string, tokens: string[], width = 110): string {
   return picked.length > width ? `${picked.slice(0, width)}…` : picked;
 }
 
-export interface Ranked {
-  sourceId: string;
-  score: number;
-  /** 命中了几个不同的查询词 */
-  hits: number;
-  snippet: string;
-}
-
-export function rank(
-  query: string,
-  docs: { id: string; title: string; text: string }[],
-): Ranked[] {
-  // 用「短语切分」而不是二元组：避免「地的 / 率高 / 有哪」这类碎片制造假命中
-  const rawTerms = extractTerms(query, 8).map((term) => term.toLowerCase());
-  if (rawTerms.length === 0 || docs.length === 0) return [];
-
-  const haystacks = docs.map((doc) =>
-    `${doc.title}\n${doc.text}`.toLowerCase(),
-  );
-  const total = docs.length;
-
-  // 词根回退：多字词精确匹配不到时，退到 3 字 / 2 字前缀（「成本优势」→「成本」）
-  const resolve = (term: string) => {
-    if (haystacks.some((haystack) => haystack.includes(term))) return term;
-    for (const size of [3, 2]) {
-      if (term.length <= size) continue;
-      const prefix = term.slice(0, size);
-      if (haystacks.some((haystack) => haystack.includes(prefix))) return prefix;
-    }
-    return term;
-  };
-
-  const terms = [...new Set(rawTerms.map(resolve))];
-
-  const df = terms.map(
-    (term) => haystacks.filter((haystack) => haystack.includes(term)).length,
-  );
-
-  const results: Ranked[] = [];
-
-  docs.forEach((doc, index) => {
-    const haystack = haystacks[index];
-    let hits = 0;
-    let score = 0;
-
-    terms.forEach((term, termIndex) => {
-      const at = haystack.indexOf(term);
-      if (at < 0) return;
-      hits += 1;
-      const count = haystack.split(term).length - 1;
-      const idf = Math.log(1 + total / Math.max(df[termIndex], 1));
-      score += (1 + Math.log(count)) * idf;
-    });
-
-    if (hits === 0) return;
-
-    if (terms.some((term) => doc.title.toLowerCase().includes(term))) {
-      score *= 1.3;
-    }
-    // 只命中 1/6 个词的文档不该排在前面
-    score *= hits / terms.length;
-
-    results.push({
-      sourceId: doc.id,
-      score,
-      hits,
-      snippet: snippetOf(doc.text, terms),
-    });
-  });
-
-  return results.sort((a, b) => b.hits - a.hits || b.score - a.score);
-}
+export { rank } from "./retrieval.ts";
+export type { Ranked } from "./retrieval.ts";
 
 /** 功能词：拆目标时最容易被当成「论点」的垃圾词 */
 const FUNCTION_WORDS = new Set([

@@ -9,41 +9,10 @@ import {
 } from "lucide-react";
 import type { Source } from "@/lib/kb/types";
 
-// Manually checked extracts for the two public demo papers. Never inferred from user text.
-export const studies = {
-  s7: {
-    name: "GitHub Copilot",
-    by: "Peng 等 · 2023",
-    unit: "缩短",
-    change: 55.8,
-    index: 44.2,
-    participants: "95 名开发者随机分组",
-    task: "用 JavaScript 编写 HTTP 服务器",
-    excerpt:
-      "Conditioning on completing the task, the average completion time from the treated group is 71.17 minutes and 160.89 minutes for the control group.",
-    note: "只比较完成任务者。Copilot 组平均用时 71.17 分钟，对照组 160.89 分钟。单项任务的结果不能直接推广到大型项目。",
-    source: "Peng 等 · 论文第 5 页 · Results",
-    link: "https://arxiv.org/pdf/2302.06590v1#page=5",
-  },
-  s8: {
-    name: "METR",
-    by: "Becker 等 · 2025",
-    unit: "增加",
-    change: 19,
-    index: 119,
-    participants: "16 名熟悉项目的开源开发者",
-    task: "在成熟开源项目中完成 246 项任务",
-    excerpt:
-      "Surprisingly, we find that allowing AI actually increases completion time by 19%—AI tooling slowed developers down.",
-    note: "开发者平均已在各自项目上工作 5 年。研究对每个任务随机分配是否允许使用 AI，分析的是耗时变化。19% 是研究估计值，不能与另一实验的百分比直接相减。",
-    source: "Becker 等 · 论文第 1 页 · Abstract",
-    link: "https://arxiv.org/pdf/2507.09089v2#page=1",
-  },
-};
+import { studyOf } from "@/lib/kb/papers";
+import { resolveAnchor, anchorAt, textParts } from "@/lib/kb/anchors";
+import type { Anchor } from "@/lib/kb/anchors";
 
-export function studyOf(s: Source) {
-  return s.id === "s7" || s.id === "s8" ? studies[s.id] : null;
-}
 export function Emblem({ id }: { id: string }) {
   return (
     <span
@@ -68,7 +37,9 @@ export function Evidence({
   index,
   extract,
   open,
+  clipText,
 }: {
+  clipText?: string;
   item: Source;
   index: number;
   extract: boolean;
@@ -77,7 +48,8 @@ export function Evidence({
   const paper = studyOf(item);
   const down = item.id === "s7";
   const Arrow = down ? ArrowDownRight : ArrowUpRight;
-  const clip = paper?.excerpt ?? item.text.slice(0, 220) + (item.text.length > 220 ? "…" : "");
+  const clip =
+    paper?.excerpt ?? clipText ?? item.text.slice(0, 220) + (item.text.length > 220 ? "…" : "");
   return (
     <article
       onClick={(event) => {
@@ -150,29 +122,80 @@ export function Evidence({
   );
 }
 
-export function Reading({ item }: { item: Source }) {
+export function Reading({
+  item,
+  selected,
+  choose,
+}: {
+  item: Source;
+  selected?: Anchor;
+  choose?: (ref: Anchor) => void;
+}) {
   const paper = studyOf(item);
+  const active = selected && resolveAnchor(selected, [item]) ? selected : null;
   return (
     <div className="lm-reading">
       <Emblem id={item.id} />
       <h2>{item.title}</h2>
+      {selected && !active && (
+        <p role="alert" className="lm-warning">
+          材料已变动，旧引用无法定位。请重新选择。
+        </p>
+      )}
       {paper && (
         <>
           <h3>论文摘录</h3>
           <blockquote>{paper.excerpt}</blockquote>
           <p>{paper.source}</p>
+          {choose && (
+            <button
+              className="lm-outline"
+              onClick={() => choose(anchorAt(item, 0, paper.excerpt.length, "paper"))}
+            >
+              <Quote size={14} />
+              {active?.kind === "paper" ? "已引用论文摘录" : "引用论文摘录"}
+            </button>
+          )}
           <h3>如何理解这项结果</h3>
           <p>{paper.note}</p>
         </>
       )}
-      {!paper && item.id.startsWith("s") && <h3>中文整理</h3>}
-      {!paper && <p>{item.text}</p>}
       {(paper || item.url) && (
         <a href={paper?.link ?? item.url} target="_blank" rel="noopener noreferrer">
           {paper ? "打开论文对应页" : "打开来源链接"}
           <ExternalLink size={15} />
         </a>
       )}
+      <h3>
+        {item.id.startsWith("s") ? "中文整理" : "素材正文"}
+        {choose ? " · 可按段引用" : ""}
+      </h3>
+      {textParts(item.text).map(({ start, end }) => {
+        const marked = active?.kind === "text" && active.start < end && active.end > start;
+        return (
+          <section key={start}>
+            <p>
+              {marked ? (
+                <>
+                  {item.text.slice(start, Math.max(start, active.start))}
+                  <mark>
+                    {item.text.slice(Math.max(start, active.start), Math.min(end, active.end))}
+                  </mark>
+                  {item.text.slice(Math.min(end, active.end), end)}
+                </>
+              ) : (
+                item.text.slice(start, end)
+              )}
+            </p>
+            {choose && (
+              <button className="lm-inline" onClick={() => choose(anchorAt(item, start, end))}>
+                <Quote size={14} />
+                {marked && active.start === start && active.end === end ? "已引用此段" : "引用此段"}
+              </button>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }

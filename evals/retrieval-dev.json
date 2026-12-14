@@ -1,0 +1,659 @@
+{
+  "name": "loom-retrieval-dev",
+  "origin": "任务一独立编写的 AI 合成开发回归样本。不是用户问法、不是任务三的独立评测集；用于开发调试，不作盲测或总体推断。",
+  "cases": [
+    {
+      "group": "泛问及改写",
+      "corpus": "seed",
+      "q": "AI 编程到底能不能提高效率？",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "泛问及改写",
+      "corpus": "seed",
+      "q": "人工智能真的能帮程序员提效吗？",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "泛问及改写",
+      "corpus": "seed",
+      "q": "用 AI 写代码，比自己写省不省时间？",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "泛问及改写",
+      "corpus": "seed",
+      "q": "让 AI 辅助开发软件，会不会反而更慢？",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "泛问及改写",
+      "corpus": "seed",
+      "q": "ＡＩ　輔助編程能節省時間嗎？",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "泛问及改写",
+      "corpus": "seed",
+      "q": "AI coding productivity",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "泛问及改写",
+      "corpus": "seed",
+      "q": "编程工具加速与减速的证据分别有哪些？",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "泛问及改写",
+      "corpus": "seed",
+      "q": "AI结对编程与开源开发任务，结论一致吗？",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "泛问及改写",
+      "corpus": "seed",
+      "q": "AI 帮忙敲代码实测有没有变快",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "泛问及改写",
+      "corpus": "seed",
+      "q": "写程序时开了智能助手会提升生产力吗？",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "GitHub Copilot 的受控实验做什么任务？",
+      "required": [
+        "s7"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "METR 发现了什么？",
+      "required": [
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "做 HTTP 服务器用的哪种语言？",
+      "required": [
+        "s7"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "那项耗时多了 19％ 的测试有多少人？",
+      "required": [
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "55.8％ 说的是什么？",
+      "required": [
+        "s7"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "谁在成熟开源项目上做了 246 个任务？",
+      "required": [
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "为什么 Copilot 和 METR 的结论不同？",
+      "required": [
+        "s7",
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "开源项目的开发者，事前预测是否符合实际耗时？",
+      "required": [
+        "s8"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "Agent 落地的失败率有多高？",
+      "required": [
+        "s1"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "检索增强生成和长上下文有什么取舍？",
+      "required": [
+        "s3",
+        "s4",
+        "s5"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "Gemini 的长输入能力和信息位置实验能否相互证明？",
+      "required": [
+        "s4",
+        "s5"
+      ],
+      "optional": []
+    },
+    {
+      "group": "限定及综合",
+      "corpus": "seed",
+      "q": "MCP 与 RAG 各自解决什么问题？",
+      "required": [
+        "s2",
+        "s3"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "企业生成式 AI 试点有多少产生了回报？",
+      "required": [
+        "s1"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "NANDA 的调查对象有谁？",
+      "required": [
+        "s1"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "模型上下文协议怎样对接外部数据源？",
+      "required": [
+        "s2"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "MCP 是啥？",
+      "required": [
+        "s2"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "RAG 为什么要用两种记忆？",
+      "required": [
+        "s3"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "Lewis 的论文如何给出出处？",
+      "required": [
+        "s3"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "长文档中段的关键信息会被漏掉吗？",
+      "required": [
+        "s4"
+      ],
+      "optional": [
+        "s5"
+      ]
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "Lost in the Middle 的位置效应",
+      "required": [
+        "s4"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "百万 token 的多模态模型是哪一个？",
+      "required": [
+        "s5"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "Gemini 1.5 首次提交日期",
+      "required": [
+        "s5"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "知识管理为什么要强调输出？",
+      "required": [
+        "s6"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "反复看书和主动回忆哪个更利于记住？",
+      "required": [
+        "s6"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "检索练习为什么比重读有效？",
+      "required": [
+        "s6"
+      ],
+      "optional": []
+    },
+    {
+      "group": "非编程专题",
+      "corpus": "seed",
+      "q": "开头、中部、结尾的位置会影响模型表现吗？",
+      "required": [
+        "s4"
+      ],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "用 AI 画图能不能提高效率？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "人工智能能提高翻译速度吗？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "Copilot 每月订阅价格是多少？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "RAG 的费用比传统搜索低多少钱？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "大模型 API 怎么收费？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "MCP 服务器要多少内存？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "哪篇介绍了 Transformer 自注意力的时间复杂度？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "烘焙面包时怎么控制温度？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "公开报告给出了 87.6% 这个数字吗？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "怎么说呢？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "研究发现是什么？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "拒答与近邻干扰",
+      "corpus": "seed",
+      "q": "  ？！？   ",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "AI 能让程序员写得更快吗？",
+      "required": [
+        "night"
+      ],
+      "optional": [],
+      "anyOf": [
+        "dawn",
+        "wave",
+        "wind"
+      ]
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "开窗通风能缩短卧室里的入睡时间吗？",
+      "required": [
+        "bats",
+        "cars"
+      ],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "烤箱烘焙面包应该预热多少度？",
+      "required": [
+        "bread"
+      ],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "种甜菜的土壤温度",
+      "required": [
+        "beets"
+      ],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "SDK",
+      "required": [
+        "kit"
+      ],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "MySDK 2.0",
+      "required": [
+        "platform"
+      ],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "缓存的费用是多少？",
+      "required": [
+        "cost"
+      ],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "主动回忆有何效果？",
+      "required": [
+        "teacher"
+      ],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "压缩备份会不会拖慢恢复？",
+      "required": [
+        "storage"
+      ],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "开窗对汽车油耗有什么影响？",
+      "required": [
+        "bench"
+      ],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "用 AI 生成音乐真的更快吗？",
+      "required": [
+        "music"
+      ],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "模型怎样接入数据源？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "烘焙用的发酵粉品牌？",
+      "required": [],
+      "optional": []
+    },
+    {
+      "group": "迁移语料",
+      "corpus": "extra",
+      "q": "AI 能提高投篮命中率吗？",
+      "required": [],
+      "optional": []
+    }
+  ],
+  "extra": [
+    [
+      "dawn",
+      "结对编程的节奏",
+      "团队用智能助手写代码，耗时缩短 25%。"
+    ],
+    [
+      "wave",
+      "新团队记录",
+      "使用 AI 工具协助程序开发，交付用时减少 16%。"
+    ],
+    [
+      "wind",
+      "程序员工作日志",
+      "人工智能结对编程让团队交付速度提升了 12%。"
+    ],
+    [
+      "night",
+      "成熟项目复盘",
+      "在维护遗留项目时，开发者使用生成式 AI 后，完成任务时间增加 18%。"
+    ],
+    [
+      "sleep",
+      "休息与效率",
+      "午睡改善了工作效率，时间减少 11%。"
+    ],
+    [
+      "music",
+      "AI 作曲",
+      "AI 加快了作曲过程，创作时间缩短 19%。"
+    ],
+    [
+      "news",
+      "开发环境资讯",
+      "开发工具增加了几款可选的配色主题，发布了浏览器插件。"
+    ],
+    [
+      "beets",
+      "甜菜播种",
+      "霜冻过后才播种，土壤温度不能低于 8 摄氏度。"
+    ],
+    [
+      "bread",
+      "面包预热",
+      "烘焙面包时，烤箱温度设为 180 摄氏度。"
+    ],
+    [
+      "bats",
+      "开窗试验",
+      "卧室夜间开窗通风，二氧化碳浓度下降，入睡耗时缩短 8%。"
+    ],
+    [
+      "cars",
+      "另一项开窗观察",
+      "在临街的卧室，夜间开窗通风增加噪音，入睡耗时增加 15%。"
+    ],
+    [
+      "house",
+      "家居装饰",
+      "卧室的墙面刷成深蓝色。"
+    ],
+    [
+      "bench",
+      "开窗的油耗",
+      "汽车开窗通风可能增加能耗。"
+    ],
+    [
+      "field",
+      "其他实验",
+      "CO2 浓度影响作物产量，增幅因温度而不同。"
+    ],
+    [
+      "platform",
+      "平台说明",
+      "文档介绍 MySDK 2.0 的使用方法，没有涉及应用协议。"
+    ],
+    [
+      "kit",
+      "正式支持 SDK",
+      "开发包 SDK 用于创建客户端。"
+    ],
+    [
+      "cost",
+      "缓存日记",
+      "缓存方案减少了查询成本，单次费用约为 0.3 元。"
+    ],
+    [
+      "teacher",
+      "当堂教学",
+      "教师让学生闭卷回忆，长期记忆有所增强。"
+    ],
+    [
+      "recipes",
+      "料理合集",
+      "食材分类以适配常用搜索。"
+    ],
+    [
+      "storage",
+      "备份工作",
+      "压缩文件后，恢复耗时却增加了 6 分钟。"
+    ]
+  ]
+}

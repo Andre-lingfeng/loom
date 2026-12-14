@@ -1,4 +1,4 @@
-import { chunkText, rank, snippetOf, tokenize } from "./text.ts";
+import { citationRows } from "./retrieval.ts";
 import type { Answer, Citation, Source } from "./types";
 
 /**
@@ -9,48 +9,8 @@ import type { Answer, Citation, Source } from "./types";
  */
 export function answerQuery(question: string, sources: Source[]): Answer {
   // 冲突处理时被判定「已被取代」的素材不参与回答，让判断真正生效
-  const usable = sources.filter((source) => !source.supersededBy && !source.absorbedBy);
-  const pool = usable;
-
-  // 稀有词：只在 1–2 条素材里出现的词，通常是专有名词（METR、Copilot）。
-  // 它们往往只命中一次，却是提问的核心，不能因为「命中数不足 2」被整条丢掉。
-  const tokens = tokenize(question);
-  const rareTokens = tokens.filter((token) => {
-    const owners = pool.filter((source) =>
-      `${source.title} ${source.text}`.toLowerCase().includes(token),
-    ).length;
-    return owners > 0 && owners <= 2;
-  });
-
-  const scored = rank(question, pool);
-  const topScore = scored[0]?.score ?? 0;
-
-  const hasRareHit = (sourceId: string) => {
-    const source = pool.find((entry) => entry.id === sourceId);
-    if (!source) return false;
-    const haystack = `${source.title} ${source.text}`.toLowerCase();
-    return rareTokens.some((token) => haystack.includes(token));
-  };
-
-  // 普通命中要过分数门槛；稀有词命中直接放行（专有名词的分值天然偏低）
-  const strong = scored.filter(
-    (item) =>
-      hasRareHit(item.sourceId) || (item.hits >= 2 && item.score >= topScore * 0.45),
-  );
-  const base = (strong.length > 0 ? strong : scored.slice(0, 1)).slice(0, 3);
-
-  // 如果命中的素材存在「已确认的分歧」，把对立面也拉进来——
-  // 问的正好是有争议的话题时，只给一面之词比不给答案更危险
-  const ranked = [...base];
-  for (const item of base) {
-    const source = pool.find((entry) => entry.id === item.sourceId);
-    for (const otherId of source?.disputesWith ?? []) {
-      if (ranked.some((entry) => entry.sourceId === otherId)) continue;
-      const other = scored.find((entry) => entry.sourceId === otherId);
-      if (other) ranked.push(other);
-    }
-  }
-  ranked.splice(4);
+  const pool = sources.filter((source) => !source.supersededBy && !source.absorbedBy);
+  const ranked = citationRows(question, pool);
 
   if (ranked.length === 0) {
     return { text: "", citations: [], empty: true };
@@ -86,16 +46,7 @@ export function answerQuery(question: string, sources: Source[]): Answer {
     const source = sources.find((s) => s.id === item.sourceId);
     if (!source) return "";
 
-    const chunks = chunkText(source.text);
-    const best =
-      chunks
-        .map((chunk) => ({
-          chunk,
-          hit: tokens.filter((token) => chunk.toLowerCase().includes(token)).length,
-        }))
-        .sort((a, b) => b.hit - a.hit)[0]?.chunk ?? source.text;
-
-    const snippet = snippetOf(best, tokens, 120);
+    const snippet = item.snippet;
     citations.push({
       index: index + 1,
       sourceId: source.id,

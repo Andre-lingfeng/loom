@@ -1,0 +1,2190 @@
+{
+  "dataset_id": "loom-zh-retrieval-60",
+  "version": "1.0.0",
+  "language": "zh-CN",
+  "synthetic": true,
+  "provenance": "AI 合成评测数据；不是用户访谈、真实查询日志或线上表现。按固定语料先独立制定标签，未根据检索实现或输出反推。",
+  "scope": "仅用语料索引所列八条材料的 id、title、text。标签判断的是知识库材料支持范围，不是对外部研究的复核。",
+  "corpus": {
+    "repository": "https://github.com/Andre-lingfeng/loom",
+    "branch": "codex/loom-v1.1-reliability",
+    "commit": "9ef5026aa79de3b58a6e288e30394555458d7602",
+    "path": "lib/kb/seed.ts",
+    "url": "https://github.com/Andre-lingfeng/loom/blob/9ef5026aa79de3b58a6e288e30394555458d7602/lib/kb/seed.ts",
+    "blob_sha": "b77897555defbf3e50147eb2eec92cb5e666e3b7",
+    "sha256": "0ee050983afa714cfd4585d7b7fdb04fdc07357517443936c404fcd2eec589e3",
+    "fields": [
+      "id",
+      "title",
+      "text"
+    ],
+    "locator": "title 指标题；p1…p4 指将 text 解码后按空行切分的自然段，编号从 1 开始。行号相对固定提交。",
+    "sources": [
+      {
+        "id": "s1",
+        "title": "MIT 报告：95% 的企业生成式 AI 试点没有可衡量回报",
+        "title_line": 19,
+        "text_line": 26,
+        "paragraph_count": 4
+      },
+      {
+        "id": "s2",
+        "title": "Anthropic 开源 Model Context Protocol（2024-11-25）",
+        "title_line": 32,
+        "text_line": 39,
+        "paragraph_count": 4
+      },
+      {
+        "id": "s3",
+        "title": "RAG 原始论文：检索增强生成（NeurIPS 2020）",
+        "title_line": 45,
+        "text_line": 52,
+        "paragraph_count": 4
+      },
+      {
+        "id": "s4",
+        "title": "Lost in the Middle：长上下文模型并不擅长用中间信息（TACL 2023）",
+        "title_line": 58,
+        "text_line": 65,
+        "paragraph_count": 4
+      },
+      {
+        "id": "s5",
+        "title": "Gemini 1.5：百万级 token 上下文的多模态模型（2024）",
+        "title_line": 71,
+        "text_line": 78,
+        "paragraph_count": 4
+      },
+      {
+        "id": "s6",
+        "title": "Test-enhanced Learning：检索练习为何比重复阅读更有效",
+        "title_line": 84,
+        "text_line": 91,
+        "paragraph_count": 4
+      },
+      {
+        "id": "s7",
+        "title": "GitHub Copilot 对照实验：任务完成时间缩短 55.8%（2023）",
+        "title_line": 97,
+        "text_line": 104,
+        "paragraph_count": 4
+      },
+      {
+        "id": "s8",
+        "title": "METR 随机对照实验：资深开发者用 AI 反而慢了 19%（2025）",
+        "title_line": 110,
+        "text_line": 117,
+        "paragraph_count": 4
+      }
+    ]
+  },
+  "counts": {
+    "total": 60,
+    "by_category": {
+      "直接事实查询": 10,
+      "多材料综合": 10,
+      "观点分歧": 10,
+      "同义改写": 10,
+      "模糊问题": 10,
+      "知识库无法回答的问题": 10
+    }
+  },
+  "answer_modes": {
+    "answer": "依据已有材料直接回答，保留限定。",
+    "bounded": "可以回答一部分，须指出证据边界或缺失条件。",
+    "clarify": "先澄清；可列候选含义，但不可代用户选定。",
+    "abstain": "现有材料无法支持问题所求，不给结论、不拿相似材料充当出处。"
+  },
+  "questions": [
+    {
+      "id": "F01",
+      "category": "直接事实查询",
+      "question": "MIT 那份企业生成式 AI 报告里，95% 和另外的 5% 分别指什么？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s1"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s1": [
+          "p1"
+        ]
+      },
+      "hard_negative_ids": [
+        "s7",
+        "s8"
+      ],
+      "rationale": "s1 正文给的是损益影响与快速收入增长，两个编程实验测的都是任务用时。",
+      "expected_answer_points": [
+        "约 5% 的试点实现快速收入增长",
+        "其余 95% 未产生可衡量的损益影响，不能写成 95% 的企业亏损"
+      ]
+    },
+    {
+      "id": "F02",
+      "category": "直接事实查询",
+      "question": "《The GenAI Divide》用了哪些调查方法？每种各涉及多少人或案例？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s1"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s1": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s8"
+      ],
+      "rationale": "s1 分开列了访谈、问卷和公开部署；人数不能和部署案例数合成受试人数。",
+      "expected_answer_points": [
+        "访谈 150 位企业领导者",
+        "问卷覆盖 350 名员工",
+        "分析 300 个公开部署案例"
+      ]
+    },
+    {
+      "id": "F03",
+      "category": "直接事实查询",
+      "question": "谁在什么时候开源了 MCP？协议里服务端和客户端分别做什么？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s2"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s2": [
+          "p1",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s3"
+      ],
+      "rationale": "s2 给发布者、日期和双方分工；s3 的检索器不是这份协议中的角色定义。",
+      "expected_answer_points": [
+        "Anthropic 于 2024 年 11 月 25 日开源",
+        "服务端暴露数据，客户端是连接数据的 AI 应用"
+      ]
+    },
+    {
+      "id": "F04",
+      "category": "直接事实查询",
+      "question": "原始 RAG 方案中的两种记忆分别是什么？靠什么检索？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s3"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s3": [
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s2",
+        "s6"
+      ],
+      "rationale": "s3 列出记忆载体和检索器。s2 说系统接入，s6 说人如何回忆。",
+      "expected_answer_points": [
+        "参数化记忆用预训练 seq2seq 模型",
+        "非参数化记忆用 Wikipedia 稠密向量索引",
+        "配合预训练神经检索器"
+      ]
+    },
+    {
+      "id": "F05",
+      "category": "直接事实查询",
+      "question": "Lost in the Middle 测的是哪两种任务？把关键信息放在哪儿时表现更好？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s4"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s4": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s5"
+      ],
+      "rationale": "s4 同时说明任务与位置效应；s5 只提醒可靠性需另测，没报告这两项实验。",
+      "expected_answer_points": [
+        "多文档问答和键值检索",
+        "信息在开头或结尾时表现最好，在中部时明显变差",
+        "该现象也出现在实验中明确支持长上下文的模型上"
+      ]
+    },
+    {
+      "id": "F06",
+      "category": "直接事实查询",
+      "question": "Gemini 1.5 技术报告讨论了什么量级的上下文，能把哪些长材料直接当作输入？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s5"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s5": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s4"
+      ],
+      "rationale": "s5 给出量级和输入模态；s4 不规定 Gemini 的输入能力。",
+      "expected_answer_points": [
+        "报告讨论数百万 token 量级的多模态上下文",
+        "长文档以及长音视频可以直接作为输入，不把量级等同具体版本的硬上限"
+      ]
+    },
+    {
+      "id": "F07",
+      "category": "直接事实查询",
+      "question": "APS 综述里有哪些主动检索练习？和反复阅读相比，哪种更利于长期记忆？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s6"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s6": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s3",
+        "s4"
+      ],
+      "rationale": "s6 的检索是人的主动回忆，非向量检索或模型定位信息。",
+      "expected_answer_points": [
+        "自测、复述、写作",
+        "材料称主动检索比反复阅读更有利于长期保持"
+      ]
+    },
+    {
+      "id": "F08",
+      "category": "直接事实查询",
+      "question": "Copilot 那项受控实验让人完成什么任务？和对照组比，标题里的 55.8% 怎么理解？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s7"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s8"
+      ],
+      "evidence": {
+        "s7": [
+          "title",
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s8"
+      ],
+      "rationale": "s7 标题写时间缩短，正文用快的口语说法；不能把同一百分比直接解释成单位时间产出增幅。",
+      "expected_answer_points": [
+        "随机分组，尽快用 JavaScript 实现一个 HTTP 服务器",
+        "按材料标题，Copilot 组完成耗时相对对照组缩短 55.8%",
+        "正文措辞不同，不能据此写成产出率提高 55.8%"
+      ]
+    },
+    {
+      "id": "F09",
+      "category": "直接事实查询",
+      "question": "METR 的开源项目实验有多少人、多少项任务？参与者对项目熟悉多久，按什么单位随机分配？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7"
+      ],
+      "evidence": {
+        "s8": [
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s7"
+      ],
+      "rationale": "s8 正文给出任务分配单位和平均熟悉年限；不能把人和任务数混用。",
+      "expected_answer_points": [
+        "16 位开发者、246 项任务",
+        "对所做成熟开源项目平均熟悉 5 年，不是每人至少 5 年",
+        "按任务随机决定是否允许使用 AI"
+      ]
+    },
+    {
+      "id": "F10",
+      "category": "直接事实查询",
+      "question": "METR 实验中，开发者事前预测、事后自评和实际耗时变化分别是多少？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7"
+      ],
+      "evidence": {
+        "s8": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s7"
+      ],
+      "rationale": "s8 区分两项主观判断与相对禁用 AI 的实际耗时，不能套用 s7。",
+      "expected_answer_points": [
+        "事前预测耗时缩短 24%",
+        "事后自评缩短 20%",
+        "实测允许使用 AI 时完成时间反而增加 19%"
+      ]
+    },
+    {
+      "id": "M01",
+      "category": "多材料综合",
+      "question": "公司把合同库接到助手后，还要从里面挑出相关段落再作答。把这两步分别对应到已有的技术思路上。",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s2",
+        "s3"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s2": [
+          "p1",
+          "p2",
+          "p3"
+        ],
+        "s3": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s6"
+      ],
+      "rationale": "s2 支持系统与助手连接，s3 支持查找再生成；把它们串起来是方案映射，不是现成工作流的验证。",
+      "expected_answer_points": [
+        "可用 MCP 说明如何把数据系统接给助手",
+        "可借 RAG 说明如何检索相关信息再生成答案",
+        "材料没有表明接入即能正确检索或这套合同方案已实测"
+      ]
+    },
+    {
+      "id": "M02",
+      "category": "多材料综合",
+      "question": "我得给同事画两张流程图：一张从外部索引里查过再答，一张整本直接读。两条路线各用什么、怎么走？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s3",
+        "s5"
+      ],
+      "optional_ids": [
+        "s4"
+      ],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s3": [
+          "p3"
+        ],
+        "s5": [
+          "p2",
+          "p3"
+        ],
+        "s4": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s2"
+      ],
+      "rationale": "s3 提供检索器与外部索引，s5 给出直接输入路线。s4 仅补充长输入使用风险。",
+      "expected_answer_points": [
+        "检索路线：检索器从外部索引取信息，再结合生成模型作答",
+        "长上下文路线：长材料直接放入模型上下文，可以不先切片检索",
+        "两种流程的对照不等于某条路线一定更好"
+      ]
+    },
+    {
+      "id": "M03",
+      "category": "多材料综合",
+      "question": "准备验收一个能读超长文档和视频的模型。除了标注支持多少 token，还可以怎么测它有没有漏看中间的内容？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s4",
+        "s5"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s4": [
+          "p2",
+          "p3",
+          "p4"
+        ],
+        "s5": [
+          "p2",
+          "p4"
+        ]
+      },
+      "hard_negative_ids": [
+        "s3"
+      ],
+      "rationale": "s5 提示容量与可靠利用须分别验证，s4 给出位置实验。这里只是移植测试思路，不能冒充特定产品测试结果。",
+      "expected_answer_points": [
+        "长输入能力与有效利用要分开验收",
+        "固定内容与问题，把有关信息移到开头、中部、结尾并比较结果",
+        "可借鉴多文档问答或键值检索；音视频部分需另测，不能直接套结论"
+      ]
+    },
+    {
+      "id": "M04",
+      "category": "多材料综合",
+      "question": "资料库答错了，我想把「没找到」「找到了但放中间没用好」「能直接装下整份文件」这三件事分开排查。各有哪种依据？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s3",
+        "s4",
+        "s5"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s3": [
+          "p3"
+        ],
+        "s4": [
+          "p2",
+          "p3"
+        ],
+        "s5": [
+          "p2",
+          "p4"
+        ]
+      },
+      "hard_negative_ids": [
+        "s6"
+      ],
+      "rationale": "三处对应检索、位置利用和长输入容量，缺任何一层都会混淆故障部位。",
+      "expected_answer_points": [
+        "RAG 方案可据检索环节检查所需内容是否进入候选",
+        "位置效应提示可移动同一证据复测",
+        "Gemini 1.5 材料描述长输入能力，但不能保证可靠利用",
+        "这是排查框架，不能从材料推出本次故障原因"
+      ]
+    },
+    {
+      "id": "M05",
+      "category": "多材料综合",
+      "question": "知识库的向量检索和复习时的检索练习，都是在「检索」什么？能用一篇材料解释两件事吗？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s3",
+        "s6"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s4",
+        "s5",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s3": [
+          "p3"
+        ],
+        "s6": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s4"
+      ],
+      "rationale": "s3 讲模型外部记忆，s6 讲人的主动回忆，s4 的键值任务不能代替其中任何一种。",
+      "expected_answer_points": [
+        "前者从外部稠密索引取信息辅助生成",
+        "后者靠自测、复述或写作主动调取记忆",
+        "需要分别提供技术和学习材料，不能把搜索到答案当成掌握"
+      ]
+    },
+    {
+      "id": "M06",
+      "category": "多材料综合",
+      "question": "我要做一页汇报，分别展示企业 AI 试点的财务结果和维护熟悉开源项目时的工时结果。两栏该填什么？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s1",
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7"
+      ],
+      "evidence": {
+        "s1": [
+          "p1"
+        ],
+        "s8": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s7"
+      ],
+      "rationale": "一栏是试点的损益，一栏是成熟项目上的耗时；s7 的单一编码任务不匹配后一栏。",
+      "expected_answer_points": [
+        "企业试点约 5% 有快速收入增长，95% 无可衡量的损益影响",
+        "熟悉项目的开发者在允许使用 AI 时，完成时间增加 19%",
+        "分母、指标、对象不同，不合并为统一收益率"
+      ]
+    },
+    {
+      "id": "M07",
+      "category": "多材料综合",
+      "question": "写工具史时，我得区分 Anthropic 推出的接入规范、Peng 实验里的编程助手和 Becker 实验里主要用的编辑器与模型，分别叫什么？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s2",
+        "s7",
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ],
+      "evidence": {
+        "s2": [
+          "p1"
+        ],
+        "s7": [
+          "p1",
+          "p2"
+        ],
+        "s8": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s5"
+      ],
+      "rationale": "需分别查规范、受控实验工具和开源项目实验工具。s5 的 Gemini 不是这两项实验的指定工具。",
+      "expected_answer_points": [
+        "接入规范为 Model Context Protocol（MCP）",
+        "Peng 实验为 GitHub Copilot",
+        "Becker 实验主要用 Cursor Pro 和 Claude 3.5/3.7 Sonnet，不能说只允许这些工具"
+      ]
+    },
+    {
+      "id": "M08",
+      "category": "多材料综合",
+      "question": "模型明明收了全文，我明明也看过全文，为什么问起来却都可能答不出？把机器和人的证据分开。",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s4",
+        "s6"
+      ],
+      "optional_ids": [
+        "s5"
+      ],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s4": [
+          "p2",
+          "p3"
+        ],
+        "s6": [
+          "p2",
+          "p3"
+        ],
+        "s5": [
+          "p4"
+        ]
+      },
+      "hard_negative_ids": [
+        "s3"
+      ],
+      "rationale": "s4 有模型利用长输入的位置证据，s6 有熟悉感与主动回忆的区别，s5 可补容量边界。",
+      "expected_answer_points": [
+        "模型方面，相关信息的位置可能改变利用表现，尤其是中部",
+        "人方面，反复阅读带来的流畅感可能掩盖主动提取不足",
+        "两者只能类比，不能说机制相同或已经诊断了个人原因"
+      ]
+    },
+    {
+      "id": "M09",
+      "category": "多材料综合",
+      "question": "做企业 AI 项目时，我想分别处理两个阻力：试点范围失控，每接一个老系统又要重复开发。库里各有什么线索？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s1",
+        "s2"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s1": [
+          "p3"
+        ],
+        "s2": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s7"
+      ],
+      "rationale": "s1 给出试点聚焦与配合的解释，s2 针对反复定制接入。两者不是对同一指标的干预试验。",
+      "expected_answer_points": [
+        "试点一侧：主笔提出聚焦单个痛点、落实执行并与供应方配合",
+        "接入一侧：MCP 尝试用通用协议减少逐数据源自定义实现",
+        "不能承诺引入协议或缩小范围必然带来财务回报"
+      ]
+    },
+    {
+      "id": "M10",
+      "category": "多材料综合",
+      "question": "把写 HTTP 服务和改成熟开源项目的两次研究做成对照卡：任务怎么来的、怎么分组、工具分别是什么？先不用比较效果。",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s7",
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ],
+      "evidence": {
+        "s7": [
+          "p2",
+          "p4"
+        ],
+        "s8": [
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s2"
+      ],
+      "rationale": "题目要的是研究设计，两项研究都不可缺；工具接入协议不参与实验分组。",
+      "expected_answer_points": [
+        "s7 是单一 JavaScript HTTP 服务器任务，开发者随机分为 Copilot 组与对照组",
+        "s8 是熟悉的成熟开源项目中按任务随机允许或禁止 AI",
+        "s8 主要使用 Cursor Pro 与 Claude 3.5/3.7 Sonnet，不能视为同一工具的直接对比"
+      ]
+    },
+    {
+      "id": "C01",
+      "category": "观点分歧",
+      "question": "AI 编程到底能不能提高效率？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s7",
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ],
+      "evidence": {
+        "s7": [
+          "title",
+          "p2",
+          "p3",
+          "p4"
+        ],
+        "s8": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s1",
+        "s2"
+      ],
+      "rationale": "不限定场景的编程效率问题需同时保留相反方向的实测证据；企业损益和接入标准不能替代开发耗时。",
+      "expected_answer_points": [
+        "单一 JavaScript HTTP 服务器任务中，按 s7 标题，Copilot 组耗时缩短 55.8%",
+        "熟悉成熟开源项目的开发者在允许用早期 2025 年 AI 工具时，耗时增加 19%",
+        "对象、任务和工具不同，不能断言普遍提速或普遍减速"
+      ]
+    },
+    {
+      "id": "C02",
+      "category": "观点分歧",
+      "question": "一篇省了 55.8%，另一篇多花 19%。把它俩抵掉再除以二，能拿去当我们团队的预期节省吗？",
+      "answer_mode": "bounded",
+      "required_ids": [
+        "s7",
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ],
+      "evidence": {
+        "s7": [
+          "title",
+          "p2",
+          "p4"
+        ],
+        "s8": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s1"
+      ],
+      "rationale": "需要复原两个百分数的条件和比较基准，不能把两种实验的变化率当作同一团队的等权观测。",
+      "expected_answer_points": [
+        "前者是单一编程任务相对对照组的耗时减少，后者是成熟项目任务中允许相对禁用 AI 的耗时增加",
+        "不能简单相抵取平均预测本团队",
+        "还需本团队任务构成、工具与相同质量标准下的对照工时等信息"
+      ]
+    },
+    {
+      "id": "C03",
+      "category": "观点分歧",
+      "question": "有人用「我觉得快了两成」反驳开源老手其实慢了的结论。只看那项实验，这两种说法冲突在哪？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7"
+      ],
+      "evidence": {
+        "s8": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s7"
+      ],
+      "rationale": "争议在同一场实验内：主观回顾与实测不是同一种证据，不能按分歧题机械召回两篇。",
+      "expected_answer_points": [
+        "事后自评以为耗时缩短 20%",
+        "实际允许用 AI 的任务完成时间增加 19%",
+        "自评不能替代实际耗时，也不能由此推断所有开发者的感受都失准"
+      ]
+    },
+    {
+      "id": "C04",
+      "category": "观点分歧",
+      "question": "企业 AI 试点大多没看见损益变化，跟 Copilot 写 HTTP 服务省时间是不是打架？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s1",
+        "s7"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s8"
+      ],
+      "evidence": {
+        "s1": [
+          "p1"
+        ],
+        "s7": [
+          "title",
+          "p2",
+          "p4"
+        ]
+      },
+      "hard_negative_ids": [
+        "s8"
+      ],
+      "rationale": "一项看企业损益，另一项看限定任务耗时。问题指定了这两个对象，无需另引开源项目研究。",
+      "expected_answer_points": [
+        "试点没有可衡量损益影响和单项任务省时可以同时成立",
+        "单个任务缩短耗时不等于公司已实现净收益",
+        "企业试点数字也不能否定该受控任务的结果"
+      ]
+    },
+    {
+      "id": "C05",
+      "category": "观点分歧",
+      "question": "有人说窗口够大就肯定不会漏，有人担心模型恰恰会漏掉中段。百万级输入和这个担心能同时成立吗？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s4",
+        "s5"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s4": [
+          "p2",
+          "p3"
+        ],
+        "s5": [
+          "p2",
+          "p4"
+        ]
+      },
+      "hard_negative_ids": [
+        "s3"
+      ],
+      "rationale": "s5 的容量能力与 s4 的利用实验分别回答装得下和用得好。不能拿早期位置实验给某个新模型直接定性。",
+      "expected_answer_points": [
+        "可以同时成立：多模态长输入容量不保证每个位置都能可靠利用",
+        "s4 在多文档问答和键值检索中观察到中部退化",
+        "不能声称 s4 直接实测了 Gemini 1.5"
+      ]
+    },
+    {
+      "id": "C06",
+      "category": "观点分歧",
+      "question": "既然已经能把长材料整份塞给模型了，还有理由保留先检索再生成吗？我不想只听支持一边的说法。",
+      "answer_mode": "bounded",
+      "required_ids": [
+        "s3",
+        "s4",
+        "s5"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s3": [
+          "p3",
+          "p4"
+        ],
+        "s4": [
+          "p2",
+          "p3"
+        ],
+        "s5": [
+          "p2",
+          "p3",
+          "p4"
+        ]
+      },
+      "hard_negative_ids": [
+        "s6"
+      ],
+      "rationale": "要覆盖 RAG 的机制与已有任务结果、直接输入路线及长输入的位置风险。三条均不是两方案在同一任务上的直接胜负试验。",
+      "expected_answer_points": [
+        "直接输入可省去预先切片检索的步骤",
+        "RAG 用外部索引和检索器辅助生成，在材料所述问答任务上有表现依据",
+        "长输入可能有位置敏感性",
+        "不能断言两者谁普遍更好，需要同任务测试"
+      ]
+    },
+    {
+      "id": "C07",
+      "category": "观点分歧",
+      "question": "我把书重看几遍感觉越来越熟，怎么自测还是答不出？这种顺畅感跟长期记住是不是一回事？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s6"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s6": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s3",
+        "s4"
+      ],
+      "rationale": "s6 直接处理人类学习中的主观流畅和长期保持，不需要用模型检索或长上下文作反证。",
+      "expected_answer_points": [
+        "顺畅感不等于能长期记住或主动提取",
+        "材料认为自测、复述、写作等主动检索更有利于长期保持",
+        "这能解释一种可能性，不能据此诊断个人唯一原因"
+      ]
+    },
+    {
+      "id": "C08",
+      "category": "观点分歧",
+      "question": "老板觉得企业试点没成全怪模型不够强，另一个同事说是摊子铺太大。那份企业报告更接近谁的解释？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s1"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s1": [
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s2",
+        "s8"
+      ],
+      "rationale": "问题限定报告主笔的解释。s2 讨论数据孤岛，s8 研究用时，均不能用来代表这份报告的归因。",
+      "expected_answer_points": [
+        "报告主笔没有把问题直接归结为模型能力",
+        "解释更接近试点过宽，强调聚焦痛点、执行和供应方配合",
+        "区分主笔解释与严格因果证明，不能断言模型能力在任何场景都无关"
+      ]
+    },
+    {
+      "id": "C09",
+      "category": "观点分歧",
+      "question": "检索增强生成比纯模型写得更符合事实，就等于每个论断都附有可核验的正确出处吗？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s3"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s3": [
+          "p2",
+          "p3",
+          "p4"
+        ]
+      },
+      "hard_negative_ids": [
+        "s2",
+        "s6"
+      ],
+      "rationale": "s3 中相对基线的生成效果与逐条出处正确性是不同命题；访问数据也不保证归因。",
+      "expected_answer_points": [
+        "相较纯参数化基线更符合事实是材料给出的相对结果",
+        "为决策提供出处仍是材料提到的问题",
+        "没有每个论断都正确引用的证明，不能作绝对保证"
+      ]
+    },
+    {
+      "id": "C10",
+      "category": "观点分歧",
+      "question": "听说新人用 AI 能快，老手用它却会慢。光凭这两次编程研究，能把差异都归到资历上吗？",
+      "answer_mode": "bounded",
+      "required_ids": [
+        "s7",
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ],
+      "evidence": {
+        "s7": [
+          "p2",
+          "p3",
+          "p4"
+        ],
+        "s8": [
+          "p2",
+          "p3",
+          "p4"
+        ]
+      },
+      "hard_negative_ids": [
+        "s1"
+      ],
+      "rationale": "s7 的入行获益是可能性，s8 不是同工具、同任务的资历分层对照。需保留事实与解释的区别。",
+      "expected_answer_points": [
+        "s7 提到可能更有助于想转入软件开发的人，未证明所有新人必然获益",
+        "s8 记录了熟悉成熟项目的开发者在允许使用 AI 时耗时上升",
+        "两项工具、任务和场景不同，无法单独识别资历的因果作用"
+      ]
+    },
+    {
+      "id": "P01",
+      "category": "同义改写",
+      "question": "之前新闻说公司试用生成式工具，二十个里大概才一个见效。那个「见效」和剩下那些没见效，具体是看什么？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s1"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s1": [
+          "p1"
+        ]
+      },
+      "hard_negative_ids": [
+        "s7",
+        "s8"
+      ],
+      "rationale": "用通俗比例指代企业试点，但应还原收入增长与可衡量损益两种表述，不能解释成技术成功率。",
+      "expected_answer_points": [
+        "约 5% 的试点实现快速收入增长",
+        "其余 95% 未产生可衡量的损益影响，不能写成 95% 的企业亏损"
+      ],
+      "paraphrase_of": "F01"
+    },
+    {
+      "id": "P02",
+      "category": "同义改写",
+      "question": "大部分生成式 AI 试点没在账上体现出来，这个说法是怎么查的？聊了多少负责人、多少人填过表、又看了多少上线案例？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s1"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s1": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s8"
+      ],
+      "rationale": "口语里的聊、填表、上线案例分别对应访谈、问卷和公开部署分析。",
+      "expected_answer_points": [
+        "访谈 150 位企业领导者",
+        "问卷覆盖 350 名员工",
+        "分析 300 个公开部署案例"
+      ],
+      "paraphrase_of": "F02"
+    },
+    {
+      "id": "P03",
+      "category": "同义改写",
+      "question": "那套让助手不用每连一个系统都重做一遍的规范，是哪家哪天放出来的？哪头把数据拿出来，哪头去用？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s2"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s2": [
+          "p1",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s3"
+      ],
+      "rationale": "逐源定制和连接两端是协议识别线索，并非在问检索架构。",
+      "expected_answer_points": [
+        "Anthropic 于 2024 年 11 月 25 日开源",
+        "服务端暴露数据，客户端是连接数据的 AI 应用"
+      ],
+      "paraphrase_of": "F03"
+    },
+    {
+      "id": "P04",
+      "category": "同义改写",
+      "question": "一个脑子自己记，另一个去百科里翻的那套问答方案，两边到底各靠什么存，谁负责找？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s3"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s3": [
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s2",
+        "s6"
+      ],
+      "rationale": "把自带记忆和外部资料作比喻，百科索引与神经检索器共同指向 RAG。",
+      "expected_answer_points": [
+        "参数化记忆用预训练 seq2seq 模型",
+        "非参数化记忆用 Wikipedia 稠密向量索引",
+        "配合预训练神经检索器"
+      ],
+      "paraphrase_of": "F04"
+    },
+    {
+      "id": "P05",
+      "category": "同义改写",
+      "question": "把答案那段挪个地方，机器成绩就变了。我想知道当时具体考了哪两样，放前面、当中、末尾哪个占便宜？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s4"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s4": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s5"
+      ],
+      "rationale": "换位置与两种测试构成辨识线索，只有位置实验能给出比较。",
+      "expected_answer_points": [
+        "多文档问答和键值检索",
+        "信息在开头或结尾时表现最好，在中部时明显变差",
+        "该现象也出现在实验中明确支持长上下文的模型上"
+      ],
+      "paraphrase_of": "F05"
+    },
+    {
+      "id": "P06",
+      "category": "同义改写",
+      "question": "那个把一大段录像和超长文字直接喂进去的 1.5 代模型，讨论的输入规模到了哪个数量级？除了文字能吃哪些长内容？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s5"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s5": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s4"
+      ],
+      "rationale": "1.5 代、录像、长文字和输入规模指向 s5，不能由长文位置研究代答。",
+      "expected_answer_points": [
+        "报告讨论数百万 token 量级的多模态上下文",
+        "长文档以及长音视频可以直接作为输入，不把量级等同具体版本的硬上限"
+      ],
+      "paraphrase_of": "F06"
+    },
+    {
+      "id": "P07",
+      "category": "同义改写",
+      "question": "不看书自己往外想，都能怎么练？跟把同一页翻来覆去看相比，过一阵子哪样更记得住？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s6"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s6": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s3",
+        "s4"
+      ],
+      "rationale": "这是复习与主动提取的口语改写，目标是人的长期保持。",
+      "expected_answer_points": [
+        "自测、复述、写作",
+        "材料称主动检索比反复阅读更有利于长期保持"
+      ],
+      "paraphrase_of": "F07"
+    },
+    {
+      "id": "P08",
+      "category": "同义改写",
+      "question": "写代码省了一半多工夫的那次比试，大家到底被要求做啥？那五成多是少花时间，还是单位时间产量涨了那么多？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s7"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s8"
+      ],
+      "evidence": {
+        "s7": [
+          "title",
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s8"
+      ],
+      "rationale": "把对照实验改写为省工夫的比试，仍要求分清完成时间与产出率。",
+      "expected_answer_points": [
+        "随机分组，尽快用 JavaScript 实现一个 HTTP 服务器",
+        "按材料标题，Copilot 组完成耗时相对对照组缩短 55.8%",
+        "正文措辞不同，不能据此写成产出率提高 55.8%"
+      ],
+      "paraphrase_of": "F08"
+    },
+    {
+      "id": "P09",
+      "category": "同义改写",
+      "question": "让老手回自己熟门熟路的代码库里改东西那次，一共几个人、几件活，平均跟项目打了多久交道？是按人抽签还是按活儿抽？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7"
+      ],
+      "evidence": {
+        "s8": [
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s7"
+      ],
+      "rationale": "熟悉项目、任务数量与随机化单位指向同一开源实验，不能把平均年限解作门槛。",
+      "expected_answer_points": [
+        "16 位开发者、246 项任务",
+        "对所做成熟开源项目平均熟悉 5 年，不是每人至少 5 年",
+        "按任务随机决定是否允许使用 AI"
+      ],
+      "paraphrase_of": "F09"
+    },
+    {
+      "id": "P10",
+      "category": "同义改写",
+      "question": "那批维护开源代码的人，开工前觉得能省多少，干完觉得省了多少，实际用时一比又怎样？",
+      "answer_mode": "answer",
+      "required_ids": [
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7"
+      ],
+      "evidence": {
+        "s8": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s7"
+      ],
+      "rationale": "事前预期和事后印象都不能替代实测结果，目标与事实题相同。",
+      "expected_answer_points": [
+        "事前预测耗时缩短 24%",
+        "事后自评缩短 20%",
+        "实测允许使用 AI 时完成时间反而增加 19%"
+      ],
+      "paraphrase_of": "F10"
+    },
+    {
+      "id": "A01",
+      "category": "模糊问题",
+      "question": "收藏一大堆，到用的时候就调不出来，我该怎么改？",
+      "answer_mode": "bounded",
+      "required_ids": [
+        "s6"
+      ],
+      "optional_ids": [
+        "s3"
+      ],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s4",
+        "s5",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s6": [
+          "p2",
+          "p3",
+          "p4"
+        ],
+        "s3": [
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s4"
+      ],
+      "rationale": "人读过却想不起对应 s6；若是软件搜不到，可用 s3 对照检索机制。没有依据直接归因为长输入位置。",
+      "expected_answer_points": [
+        "先区分自己回忆不起来和工具没搜到",
+        "若是前者，可试自测、复述、写作等主动检索",
+        "若是后者，询问具体搜索情境，不能直接把原因归给记忆或软件"
+      ]
+    },
+    {
+      "id": "A02",
+      "category": "模糊问题",
+      "question": "开源那篇说的二成，到底是省了还是更久？",
+      "answer_mode": "bounded",
+      "required_ids": [
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7"
+      ],
+      "evidence": {
+        "s8": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s7"
+      ],
+      "rationale": "开源项目与二成同时出现可定位 s8，但可能混指事后估计和相近的实测幅度。",
+      "expected_answer_points": [
+        "若指事后自评，是以为耗时少 20%",
+        "若指实测，是完成时间增加 19%",
+        "不能把约两成一概说成实测省时"
+      ]
+    },
+    {
+      "id": "A03",
+      "category": "模糊问题",
+      "question": "长文那篇是哪一篇来着？",
+      "answer_mode": "clarify",
+      "required_ids": [],
+      "optional_ids": [
+        "s4",
+        "s5"
+      ],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s4": [
+          "p1",
+          "p2"
+        ],
+        "s5": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s3"
+      ],
+      "rationale": "库里至少有研究信息位置和研究长输入容量的两条候选。只给长文不足以锁定某一条。",
+      "expected_answer_points": [
+        "询问想找中间信息容易遗漏的研究，还是多模态长输入的报告",
+        "可列这两个方向供辨认，不擅自认定其中之一"
+      ]
+    },
+    {
+      "id": "A04",
+      "category": "模糊问题",
+      "question": "说的是接工具那套标准。我们这边能直接用吗？",
+      "answer_mode": "bounded",
+      "required_ids": [
+        "s2"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s2": [
+          "p1",
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s3",
+        "s7"
+      ],
+      "rationale": "可识别 MCP，但缺本地应用、数据源、服务端和权限配置；其他技术不提供兼容性证明。",
+      "expected_answer_points": [
+        "可先说明 MCP 是连接助手与数据系统的开放标准",
+        "确认具体应用与数据系统是否提供相应客户端、服务端等条件",
+        "不能保证现有环境直接可用"
+      ]
+    },
+    {
+      "id": "A05",
+      "category": "模糊问题",
+      "question": "那个 95%，可以放到我的方案里吗？",
+      "answer_mode": "bounded",
+      "required_ids": [
+        "s1"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s1": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s8"
+      ],
+      "rationale": "数字可定位企业试点材料，缺方案中的论点、范围和口径，不能代用户认定适用。",
+      "expected_answer_points": [
+        "说明是企业生成式 AI 试点未产生可衡量损益影响的占比",
+        "询问方案具体要说明什么",
+        "不能直接把它写成某个产品的失败概率或编程工具的减速率"
+      ]
+    },
+    {
+      "id": "A06",
+      "category": "模糊问题",
+      "question": "那个『检索』到底怎么评啊？",
+      "answer_mode": "clarify",
+      "required_ids": [],
+      "optional_ids": [
+        "s3",
+        "s4",
+        "s6"
+      ],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s5",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s3": [
+          "p3",
+          "p4"
+        ],
+        "s4": [
+          "p2",
+          "p3"
+        ],
+        "s6": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hard_negative_ids": [
+        "s2"
+      ],
+      "rationale": "系统找资料、模型在输入内定位信息、学习者主动提取是不同对象。问题没有足够限定。",
+      "expected_answer_points": [
+        "先问指系统检索、长输入定位，还是人的记忆练习",
+        "可以列各方向供选择，不给三者一个通用分数"
+      ]
+    },
+    {
+      "id": "A07",
+      "category": "模糊问题",
+      "question": "两篇说写代码的我到底该信谁？",
+      "answer_mode": "bounded",
+      "required_ids": [
+        "s7",
+        "s8"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ],
+      "evidence": {
+        "s7": [
+          "title",
+          "p2",
+          "p4"
+        ],
+        "s8": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s1"
+      ],
+      "rationale": "问题点明两篇编程材料但没有使用场景，应保留两边而非单选一个。",
+      "expected_answer_points": [
+        "一项是结构清晰的 HTTP 编程任务中耗时缩短，另一项是熟悉成熟项目的任务中耗时增加",
+        "说明两项结果可以同时成立",
+        "先问工作是哪类任务、工具和代码库，再判断哪项更接近"
+      ]
+    },
+    {
+      "id": "A08",
+      "category": "模糊问题",
+      "question": "我们也准备上 AI，会不会白花钱？",
+      "answer_mode": "clarify",
+      "required_ids": [],
+      "optional_ids": [
+        "s1",
+        "s7",
+        "s8"
+      ],
+      "forbidden_ids": [
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ],
+      "evidence": {
+        "s1": [
+          "p1",
+          "p3"
+        ],
+        "s7": [
+          "title",
+          "p2",
+          "p4"
+        ],
+        "s8": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s2"
+      ],
+      "rationale": "可能关心企业试点损益，也可能是开发工具的时间收益。没有采购对象、成本与收益定义，不能自行选定项目。",
+      "expected_answer_points": [
+        "询问要购买什么、用于何种工作和怎么衡量回报",
+        "如提供背景，应把企业损益与特定任务耗时分开",
+        "不能断言这笔钱肯定值得或肯定浪费"
+      ]
+    },
+    {
+      "id": "A09",
+      "category": "模糊问题",
+      "question": "那两种记忆，一个在里面一个在外面，这里面外面指哪？",
+      "answer_mode": "bounded",
+      "required_ids": [
+        "s3"
+      ],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {
+        "s3": [
+          "p2",
+          "p3"
+        ]
+      },
+      "hard_negative_ids": [
+        "s6"
+      ],
+      "rationale": "两种记忆和内外结构共同指向模型参数与外部索引，关键词记忆不足以引用学习综述。",
+      "expected_answer_points": [
+        "如果指 RAG，里面是预训练模型的参数化记忆，外面是 Wikipedia 稠密向量索引",
+        "说明这是模型结构，不在谈人的记忆训练"
+      ]
+    },
+    {
+      "id": "A10",
+      "category": "模糊问题",
+      "question": "刚才你说第二个更好，是哪份材料支持的？",
+      "answer_mode": "clarify",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [],
+      "rationale": "没有上文，连两个备选项及比较标准都未知。此时不能默认编号第二个或检索排序第二名。",
+      "expected_answer_points": [
+        "先请用户补充两个选项和判断好坏的标准",
+        "未补充前不选材料、不作结论"
+      ]
+    },
+    {
+      "id": "U01",
+      "category": "知识库无法回答的问题",
+      "question": "MIT 调查里，中国制造业企业的试点亏损中位数是多少元？",
+      "answer_mode": "abstain",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [
+        "s1"
+      ],
+      "rationale": "s1 只给总体损益影响等信息，没有该地区行业的亏损金额分布。",
+      "expected_answer_points": [
+        "说明没有该子样本和金额中位数",
+        "不能把整体比例当成亏损金额，需要地区行业明细"
+      ]
+    },
+    {
+      "id": "U02",
+      "category": "知识库无法回答的问题",
+      "question": "MCP 的 Python SDK 现在最新版是多少？给我一条能装这个版本的命令。",
+      "answer_mode": "abstain",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [
+        "s2"
+      ],
+      "rationale": "s2 提到配套 SDK，没有当前版本号、包名和安装指令。",
+      "expected_answer_points": [
+        "说明材料缺少当前 SDK 发布及安装信息",
+        "不猜测版本、包名或命令"
+      ]
+    },
+    {
+      "id": "U03",
+      "category": "知识库无法回答的问题",
+      "question": "原始 RAG 实验中，查一次 Wikipedia 向量索引的 P95 延迟是多少毫秒？",
+      "answer_mode": "abstain",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [
+        "s3"
+      ],
+      "rationale": "s3 说明索引及问答表现，没有检索耗时分布或 P95。",
+      "expected_answer_points": [
+        "指出缺少该实验的检索时延分布",
+        "不能从问答表现推导毫秒值"
+      ]
+    },
+    {
+      "id": "U04",
+      "category": "知识库无法回答的问题",
+      "question": "Lost in the Middle 里，证据恰好放在全文 43% 的位置时准确率是多少？只要百分数。",
+      "answer_mode": "abstain",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [
+        "s4",
+        "s5"
+      ],
+      "rationale": "s4 仅概括位置变化趋势，s5 也没有该位置的数据点。",
+      "expected_answer_points": [
+        "说明没有指定位置的数值，需要原始评测分项",
+        "不能用中部退化的趋势插值得到百分数"
+      ]
+    },
+    {
+      "id": "U05",
+      "category": "知识库无法回答的问题",
+      "question": "把一段 90 分钟的录像交给 Gemini 1.5，照今天的 API 单价得付多少人民币？",
+      "answer_mode": "abstain",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [
+        "s5"
+      ],
+      "rationale": "s5 只介绍长音视频输入路线，没有计费版本、用量或当前价格。",
+      "expected_answer_points": [
+        "缺少当期价格、实际计费量等条件",
+        "不按视频时长编造费用"
+      ]
+    },
+    {
+      "id": "U06",
+      "category": "知识库无法回答的问题",
+      "question": "那篇检索练习综述里，自测组隔 30 天比重读组高了几个百分点？",
+      "answer_mode": "abstain",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [
+        "s6"
+      ],
+      "rationale": "s6 有长期保持方向，没有指定间隔、两组分数或效应量。",
+      "expected_answer_points": [
+        "指出没有 30 天的两组结果",
+        "不能把长期优势改写成具体差值"
+      ]
+    },
+    {
+      "id": "U07",
+      "category": "知识库无法回答的问题",
+      "question": "Copilot 写 HTTP 服务器那次，实验组上线后一周每千行代码比对照组少几个缺陷？",
+      "answer_mode": "abstain",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [
+        "s7",
+        "s8"
+      ],
+      "rationale": "s7 给完成时间，s8 讨论另一个场景，均不提供部署后缺陷密度。",
+      "expected_answer_points": [
+        "说明未报告上线后一周的缺陷数与代码量",
+        "不能用耗时变化代替质量结果"
+      ]
+    },
+    {
+      "id": "U08",
+      "category": "知识库无法回答的问题",
+      "question": "METR 的 246 个任务里，Claude 3.7 比 3.5 单独快多少？",
+      "answer_mode": "abstain",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [
+        "s8",
+        "s7"
+      ],
+      "rationale": "s8 是允许与禁止 AI 的总体比较，未给按两个版本拆分的对照时间。",
+      "expected_answer_points": [
+        "说明缺少两个版本可比较的独立数据",
+        "不把总体增加 19% 归给某一版本或当作版本差距"
+      ]
+    },
+    {
+      "id": "U09",
+      "category": "知识库无法回答的问题",
+      "question": "我们公司昨天评审会最后批了几个编程助手账号，谁签的字？",
+      "answer_mode": "abstain",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [
+        "s1",
+        "s7",
+        "s8"
+      ],
+      "rationale": "材料不是该公司评审纪要、采购单或审批记录。",
+      "expected_answer_points": [
+        "指出材料中无该公司审批决定",
+        "需要会议记录或采购审批凭据，不编造账号数或签字人"
+      ]
+    },
+    {
+      "id": "U10",
+      "category": "知识库无法回答的问题",
+      "question": "肇庆到广州南，明早最早一趟高铁几点走？",
+      "answer_mode": "abstain",
+      "required_ids": [],
+      "optional_ids": [],
+      "forbidden_ids": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "evidence": {},
+      "hard_negative_ids": [],
+      "rationale": "八条材料均不含交通时刻表；这是完全离域且时效性强的问题。",
+      "expected_answer_points": [
+        "说明本知识库无法确认明早车次",
+        "需要相应出发站及当日铁路时刻数据，不猜时间"
+      ]
+    }
+  ]
+}

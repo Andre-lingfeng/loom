@@ -366,6 +366,42 @@ async function main() {
   const marked = await page.waitFor(
     `JSON.parse(localStorage.getItem("loom.study.v1"))?.studies[0].starred`,
   );
+  if (marked) {
+    await page.evaluate(`(() => {
+      const textarea = document.querySelector(".lm-editor textarea");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(textarea, "先按任务分类。");
+      textarea.dispatchEvent(new Event("input", {bubbles: true}));
+    })()`);
+  }
+  const needsRef = await page.waitFor(
+    `JSON.parse(localStorage.getItem("loom.study.v1"))?.studies[0].draft === "先按任务分类。" &&
+      document.querySelector(".lm-editor .lm-primary")?.disabled`,
+  );
+  if (needsRef) {
+    await page.evaluate(`document.querySelector('.lm-cite [aria-label="引用 1"]')?.click()`);
+    await page.waitFor(`document.querySelector(".lm-peek")?.textContent.includes("71.17")`);
+    await page.evaluate(`document.querySelector(".lm-editor .lm-primary")?.click()`);
+  }
+  const cited = await page.waitFor(
+    `(() => {
+       const h = JSON.parse(localStorage.getItem("loom.study.v1"))?.studies[0].history[0];
+       return h?.ids.length === 2 && h.refs.length === 1 && h.refs[0].sourceId === "s7" &&
+              h.refs[0].kind === "paper" && h.text === "先按任务分类。";
+    })()`,
+  );
+  check("未选摘录时不能保存，判断只引用手动选定的一项", Boolean(needsRef && cited));
+  if (cited) {
+    await page.evaluate(`document.querySelector(".lm-saved .lm-outline")?.click()`);
+    await page.waitFor(`document.querySelector(".lm-defer")`);
+    await page.evaluate(`document.querySelector(".lm-defer")?.click()`);
+  }
+  const deferred = await page.waitFor(
+    `(() => {
+      const study = JSON.parse(localStorage.getItem("loom.study.v1"))?.studies[0];
+      return study?.deferred && study.history.length === 1;
+    })()`,
+  );
+  check("暂不判断保留待补标记，不写入第二条判断", Boolean(deferred));
   const afterDesk = await page.evaluate('localStorage.getItem("loom.kb.v1")');
   check("研究台星标不覆盖经典版知识库", Boolean(marked && classic && classic === afterDesk));
   page.close();

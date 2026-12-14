@@ -8,6 +8,8 @@ import {
   ArrowUpRight,
   BookOpen,
   Check,
+  Copy,
+  BookmarkPlus,
   ChevronRight,
   CircleHelp,
   Columns2,
@@ -42,8 +44,13 @@ import {
   suggestEvidence,
   writeJudgment,
   asMarkdown,
+  draftRefs,
+  isChanged,
+  copyJudgment,
 } from "@/lib/kb/study";
 import type { Notebook, Study } from "@/lib/kb/study";
+import type { Anchor } from "@/lib/kb/anchors";
+import { proposalsFor, resolveAnchor, validSet } from "@/lib/kb/anchors";
 import { LoomMark, Threadscape } from "./Threadscape";
 import { Emblem, Evidence, Reading } from "./Evidence";
 
@@ -90,6 +97,7 @@ export function StudyDesk() {
   const [filter, setFilter] = useState("");
   const [selection, setSelection] = useState<string[]>([]);
   const [reading, setReading] = useState<Source | null>(null);
+  const [readingRef, setReadingRef] = useState<Anchor>();
   const [back, setBack] = useState<Mode | null>(null);
   const [attach, setAttach] = useState(true);
   const [custom, setCustom] = useState("");
@@ -100,12 +108,32 @@ export function StudyDesk() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const notebook = book.studies.find((s) => s.id === book.active) ?? book.studies[0];
   const all = useMemo(() => library(book), [book.added]);
-  const picked = notebook.ids
-    .map((id) => all.find((s) => s.id === id))
-    .filter((s): s is Source => !!s);
+  const picked = useMemo(
+    () => notebook.ids.map((id) => all.find((s) => s.id === id)).filter((s): s is Source => !!s),
+    [all, notebook.ids],
+  );
+  const proposals = useMemo(
+    () => proposalsFor(notebook.question, picked),
+    [notebook.question, picked],
+  );
+  const clips = useMemo(
+    () => new Map(proposals.map((r) => [r.sourceId, resolveAnchor(r, picked)?.quote])),
+    [proposals, picked],
+  );
+  const refs = draftRefs(notebook);
+  const readyToCite = validSet(refs, notebook.ids, all);
   const last = notebook.history[0];
-  const draft = notebook.draft ?? last?.text ?? "";
-  const pending = draft.trim() !== (last?.text ?? "");
+  const draft =
+    notebook.draft ??
+    (last?.question && last.question !== notebook.question ? "" : (last?.text ?? ""));
+  const pending = isChanged(notebook, draft);
+  const composing =
+    !last ||
+    editing ||
+    notebook.draft !== undefined ||
+    notebook.refs !== undefined ||
+    notebook.deferred;
+  const copyText = useMemo(() => (last ? copyJudgment(last, all) : null), [last, all]);
   const changedContext =
     last &&
     last.question &&
@@ -144,7 +172,10 @@ export function StudyDesk() {
     if (mode) {
       if (!el.open) el.showModal();
       el.scrollTop = 0;
-      const t = requestAnimationFrame(() => el.querySelector<HTMLElement>("[data-focus]")?.focus());
+      const t = requestAnimationFrame(() => {
+        el.querySelector<HTMLElement>("[data-focus]")?.focus();
+        if (mode === "read") el.querySelector("mark")?.scrollIntoView({ block: "center" });
+      });
       return () => cancelAnimationFrame(t);
     } else if (el.open) el.close();
   }, [mode]);
@@ -200,7 +231,8 @@ export function StudyDesk() {
     setBack(null);
     setMode(next);
   }
-  function showSource(source: Source, from: Mode | null = null) {
+  function showSource(source: Source, from: Mode | null = null, ref?: Anchor) {
+    setReadingRef(ref ?? (!from ? refs.find((r) => r.sourceId === source.id) : undefined));
     setReading(source);
     setBack(from);
     setMode("read");
@@ -217,7 +249,14 @@ export function StudyDesk() {
     const question = custom.trim();
     if (!question) return;
     if (mode === "edit") {
-      if (update({ ...notebook, question })) setMode(null);
+      if (
+        update(
+          question === notebook.question
+            ? notebook
+            : { ...notebook, question, refs: [], deferred: undefined },
+        )
+      )
+        setMode(null);
       return;
     }
     const found = book.studies.find((s) => s.question === question);
@@ -268,11 +307,78 @@ export function StudyDesk() {
     }
   }
   function save() {
-    if (!pending || !draft.trim()) return;
-    if (update(writeJudgment(notebook, draft, Date.now()))) {
+    if (!pending || !draft.trim() || blocked.current) return;
+    const next = writeJudgment(notebook, draft, Date.now(), all);
+    if (next === notebook) {
+      flash("请先确认要引用的摘录");
+      return;
+    }
+    if (update(next)) {
       setEditing(false);
       flash("判断已保存在本机");
     }
+  }
+  function chooseRefs(next: Anchor[]) {
+    if (update({ ...notebook, refs: next })) {
+      setEditing(true);
+      setMode(null);
+    }
+  }
+  function chooseRef(ref: Anchor) {
+    chooseRefs([...refs.filter((r) => r.sourceId !== ref.sourceId), ref]);
+  }
+  async function copy() {
+    if (!copyText) return;
+    try {
+      await navigator.clipboard.writeText(copyText);
+      flash("已复制判断和所选出处");
+    } catch {
+      flash("浏览器未允许复制，请检查剪贴板权限");
+    }
+  }
+  function excerpts(items: Anchor[], where: "edit" | "saved" | "history") {
+    return (
+      <ol className="lm-excerpts">
+        {items.map((r, i) => {
+          const result = resolveAnchor(r, all);
+          const source = all.find((s) => s.id === r.sourceId);
+          return (
+            <li key={r.sourceId}>
+              <button
+                disabled={!source}
+                className="lm-peek"
+                onClick={() =>
+                  source && showSource(source, where === "history" ? "history" : null, r)
+                }
+              >
+                {result ? (
+                  <>
+                    <b>
+                      {where === "edit"
+                        ? "[" + (notebook.ids.indexOf(r.sourceId) + 1) + "]"
+                        : "出处 " + (i + 1)}{" "}
+                      · {result.label} · {result.s.title}
+                    </b>
+                    <span>{result.quote}</span>
+                  </>
+                ) : (
+                  <strong>材料已变动或缺失，旧引用无法定位。请重新选择。</strong>
+                )}
+              </button>
+              {where === "edit" && (
+                <button
+                  className="lm-tool"
+                  aria-label={"移除引用 " + (notebook.ids.indexOf(r.sourceId) + 1)}
+                  onClick={() => chooseRefs(items.filter((x) => x !== r))}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    );
   }
   function download() {
     const a = document.createElement("a");
@@ -336,6 +442,7 @@ export function StudyDesk() {
           >
             <MessageSquare size={15} />
             <span>{label(s)}</span>
+            {s.deferred && <small className="lm-wait">待补</small>}
             {s.starred && <Star size={13} fill="currentColor" />}
           </button>
         ))}
@@ -452,7 +559,13 @@ export function StudyDesk() {
                 <Layers3 size={15} />
                 {picked.length} 条对照素材
                 <i />
-                {last ? "已记录判断" : notebook.draft ? "草稿已保留" : "待记录判断"}
+                {notebook.deferred
+                  ? "待补材料"
+                  : composing && pending
+                    ? "草稿已保留"
+                    : last
+                      ? "已记录判断"
+                      : "待记录判断"}
               </div>
             </div>
           </section>
@@ -478,6 +591,7 @@ export function StudyDesk() {
                 <Evidence
                   key={s.id}
                   item={s}
+                  clipText={clips.get(s.id)}
                   index={i}
                   extract={extract}
                   open={() => showSource(s)}
@@ -517,18 +631,27 @@ export function StudyDesk() {
                 </button>
               )}
             </div>
-            {last && !editing && !pending ? (
+            {last && !composing ? (
               <div className="lm-saved">
                 {changedContext && (
-                  <p className="lm-warning">
-                    保存后问题或素材有变动。可在历史记录中查看当时的依据。
-                  </p>
+                  <p className="lm-warning">此判断对应保存时的问题与材料。复制时将保留原问题。</p>
                 )}
                 <p>{last.text}</p>
+                {last.refs?.length ? (
+                  excerpts(last.refs, "saved")
+                ) : (
+                  <p className="lm-warning">旧判断没有单独标明引用，可在修改时补选。</p>
+                )}
                 <div>
                   <span>
                     <Check size={14} /> 已保存 · {when(last.at)}
                   </span>
+                  {last.refs?.length ? (
+                    <button className="lm-inline" disabled={!copyText} onClick={copy}>
+                      <Copy size={14} />
+                      复制并附出处
+                    </button>
+                  ) : null}
                   <button className="lm-outline" onClick={() => setEditing(true)}>
                     <PencilLine size={15} />
                     修改判断
@@ -537,12 +660,62 @@ export function StudyDesk() {
               </div>
             ) : (
               <div className="lm-editor">
+                {picked.length > 0 && (
+                  <section className="lm-cite" aria-label="选择判断依据">
+                    <span>
+                      <Quote size={14} />
+                      引用依据
+                    </span>
+                    {picked.map((s, i) => {
+                      const selected = refs.find((r) => r.sourceId === s.id);
+                      const suggestion = proposals.find((r) => r.sourceId === s.id);
+                      return (
+                        <button
+                          key={s.id}
+                          aria-pressed={!!selected}
+                          aria-label={(selected ? "取消引用 " : "引用 ") + (i + 1)}
+                          title={suggestion ? s.title : "打开材料，手动选择段落"}
+                          onClick={() =>
+                            selected
+                              ? chooseRefs(refs.filter((r) => r !== selected))
+                              : suggestion
+                                ? chooseRef(suggestion)
+                                : showSource(s)
+                          }
+                        >
+                          {selected ? <Check size={13} /> : <Plus size={13} />} [{i + 1}]
+                        </button>
+                      );
+                    })}
+                    {picked.length > 1 &&
+                      proposals.length === picked.length &&
+                      refs.length < picked.length && (
+                        <button
+                          className="lm-all"
+                          onClick={() =>
+                            chooseRefs(
+                              proposals.map(
+                                (r) => refs.find((x) => x.sourceId === r.sourceId) ?? r,
+                              ),
+                            )
+                          }
+                        >
+                          引用这组对照
+                        </button>
+                      )}
+                  </section>
+                )}
+                {!!refs.length && excerpts(refs, "edit")}
                 <textarea
                   aria-label="写下我的判断"
                   value={draft}
                   rows={2}
                   maxLength={4000}
-                  placeholder="这些证据给了你什么启发？写下你的判断和理由…"
+                  placeholder={
+                    notebook.deferred || !picked.length
+                      ? "还缺什么材料？可以先记下来…"
+                      : "这些证据给了你什么启发？写下你的判断和理由…"
+                  }
                   onChange={(e) => update({ ...notebook, draft: e.target.value }, true)}
                   onKeyDown={(e) => {
                     if (
@@ -559,17 +732,53 @@ export function StudyDesk() {
                   <span className="lm-saveinfo">
                     {error
                       ? "请导出保留草稿"
-                      : pending
-                        ? "草稿已在本机保留"
-                        : last
-                          ? "保存后可回看旧判断"
-                          : "仅保存在本机"}
+                      : draft.trim() && !refs.length
+                        ? picked.length
+                          ? "草稿已保留 · 请选引用"
+                          : "草稿已保留 · 请补材料"
+                        : pending && draft.trim()
+                          ? "草稿已在本机保留"
+                          : last
+                            ? "保存后可回看旧判断"
+                            : !refs.length && picked.length
+                              ? "先选摘录，再保存判断"
+                              : "仅保存在本机"}
                   </span>
+                  {!notebook.deferred && (
+                    <button
+                      className="lm-inline lm-defer"
+                      onClick={() => {
+                        if (update({ ...notebook, deferred: true })) {
+                          flash("已标记待补，未新增判断");
+                          setEditing(false);
+                        }
+                      }}
+                    >
+                      <BookmarkPlus size={15} />
+                      暂不判断
+                    </button>
+                  )}
+                  {!last && notebook.deferred && (
+                    <button
+                      className="lm-inline"
+                      onClick={() => update({ ...notebook, deferred: undefined })}
+                    >
+                      取消待补
+                    </button>
+                  )}
                   {last && (
                     <button
                       className="lm-inline"
                       onClick={() => {
-                        if (update({ ...notebook, draft: undefined })) setEditing(false);
+                        if (
+                          update({
+                            ...notebook,
+                            draft: undefined,
+                            refs: undefined,
+                            deferred: undefined,
+                          })
+                        )
+                          setEditing(false);
                       }}
                     >
                       取消
@@ -578,7 +787,7 @@ export function StudyDesk() {
                   <button
                     className="lm-primary"
                     onClick={save}
-                    disabled={!pending || !draft.trim() || blocked.current}
+                    disabled={!pending || !draft.trim() || !readyToCite || blocked.current}
                     title="Ctrl / ⌘ + Enter"
                   >
                     保存判断
@@ -706,7 +915,16 @@ export function StudyDesk() {
                         <button
                           className="lm-primary"
                           onClick={() => {
-                            if (update({ ...notebook, ids: selection })) setMode(null);
+                            if (
+                              update({
+                                ...notebook,
+                                ids: selection,
+                                refs: composing
+                                  ? refs.filter((r) => selection.includes(r.sourceId))
+                                  : undefined,
+                              })
+                            )
+                              setMode(null);
                           }}
                         >
                           应用选择
@@ -804,7 +1022,13 @@ export function StudyDesk() {
                   </div>
                 </form>
               )}
-              {mode === "read" && reading && <Reading item={reading} />}
+              {mode === "read" && reading && (
+                <Reading
+                  item={reading}
+                  selected={readingRef}
+                  choose={!back && notebook.ids.includes(reading.id) ? chooseRef : undefined}
+                />
+              )}
               {mode === "history" && (
                 <div className="lm-log">
                   {notebook.history.map((h, i) => (
@@ -813,6 +1037,7 @@ export function StudyDesk() {
                         {i === 0 ? "当前判断" : "上次判断"} · {when(h.at)}
                       </h3>
                       <p>{h.text}</p>
+                      {!!h.refs?.length && excerpts(h.refs, "history")}
                       <details>
                         <summary>保存时的问题和素材</summary>
                         <p>{h.question ?? notebook.question}</p>
@@ -849,6 +1074,12 @@ export function StudyDesk() {
                     <p>
                       两张示例卡各以本研究的对照组耗时为
                       100。条形长度表示相对耗时。两项研究使用不同的任务和样本，条形不能跨卡比较绝对时间。点「查看研究依据」可核对论文。
+                    </p>
+                  </article>
+                  <article>
+                    <h3>选择判断依据</h3>
+                    <p>
+                      点编号引用对应卡片的摘录，或在详情里逐段选择。每份素材可选一段，点已选摘录能核对上下文。证据不足时可先标为待补。「复制并附出处」只复制这次保存的问题、判断和已选摘录。导出研究笔记会包含草稿、历史及所有当前对照素材的摘要。
                     </p>
                   </article>
                   <article>

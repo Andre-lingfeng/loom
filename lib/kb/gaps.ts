@@ -1,20 +1,6 @@
+import { canonicalUrl } from "./source-url.ts";
 import { keywords } from "./text.ts";
 import type { GapReport, GapTerm, Source } from "./types.ts";
-
-function canonicalUrl(value?: string) {
-  if (!value) return "";
-  try {
-    const url = new URL(value);
-    url.hash = "";
-    for (const key of [...url.searchParams.keys()]) {
-      if (/^(utm_|fbclid$|gclid$)/i.test(key)) url.searchParams.delete(key);
-    }
-    url.searchParams.sort();
-    return url.toString();
-  } catch {
-    return "";
-  }
-}
 
 // 同一网址或完全相同的正文只计一次。分组支持跨链接的传递重复。
 function separateSources(hits: Source[]) {
