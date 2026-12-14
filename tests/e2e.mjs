@@ -345,6 +345,29 @@ async function main() {
     check("同 ID 备份导入恢复判断和双向归档", !!merged);
   }
 
+  /* ---------- 5. 新研究台可以核对原文，记录和经典版隔离 ---------- */
+  const classic = await page.evaluate('localStorage.getItem("loom.kb.v1")');
+  await page.send("Page.navigate", { url: BASE + "/study" });
+  const deskReady = await page.waitFor(
+    `document.querySelector('main.lm-main[aria-busy="false"]') && document.querySelectorAll(".lm-card").length === 2`,
+  );
+  if (deskReady) {
+    await page.evaluate(`document.querySelector(".lm-card-end")?.click()`);
+  }
+  const paper = await page.waitFor(
+    `document.querySelector('dialog[open] blockquote')?.textContent.includes("71.17") && document.querySelector('dialog[open] a')?.href.endsWith("#page=5")`,
+  );
+  check("研究台展示两项对照并可追溯到论文页码", Boolean(paper));
+  if (paper) {
+    await page.evaluate(`document.querySelector('dialog [aria-label="关闭"]')?.click()`);
+    await page.waitFor(`!document.querySelector('dialog[open]')`);
+    await page.evaluate(`document.querySelector('[aria-label="星标当前研究"]')?.click()`);
+  }
+  const marked = await page.waitFor(
+    `JSON.parse(localStorage.getItem("loom.study.v1"))?.studies[0].starred`,
+  );
+  const afterDesk = await page.evaluate('localStorage.getItem("loom.kb.v1")');
+  check("研究台星标不覆盖经典版知识库", Boolean(marked && classic && classic === afterDesk));
   page.close();
 
   const failed = results.filter((item) => !item.ok);
