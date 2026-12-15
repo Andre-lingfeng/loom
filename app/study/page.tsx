@@ -4,6 +4,7 @@ import "./study.css";
 import "./cloud.css";
 import "./library.css";
 import "./review.css";
+import "./revisit.css";
 
 export const metadata: Metadata = {
   title: "织识 Loom · 研究台",

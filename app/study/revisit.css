@@ -1,0 +1,49 @@
+.lm-gap-note,.lm-restore-return {margin-bottom:13px;border:1px solid #d8e3d8;background:#f1f6ef;border-radius:13px;padding:10px 16px;color:var(--dark)}
+.lm-gap-note {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+.lm-gap-note label,.lm-restore-return {display:flex;align-items:center;gap:7px;font-size:14px;font-weight:550}
+.lm-restore-return {justify-content:space-between;flex-wrap:wrap;font-weight:400;font-size:13px}
+.lm-gap-note button,.lm-restore-return button {color:var(--green)}
+.lm-gap-note textarea,.lm-gap-note small {grid-column:1/-1}
+.lm-gap-note textarea {background:white;color:var(--ink);border:1px solid #d6dfd6;resize:vertical;border-radius:9px;padding:10px 12px;line-height:1.6;font-size:15px;width:100%}
+.lm-gap-note small {color:#576e63;font-size:12px}
+.lm-dialog.lm-return-dialog {width:min(650px,calc(100% - 28px));padding:0 clamp(15px,3vw,28px) 22px}
+.lm-return,.lm-return-card,.lm-backlinks {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere}
+.lm-return-tabs,.lm-return-card header,.lm-return-actions,.lm-return-card header b {display:flex;align-items:center;gap:8px}
+.lm-return-tabs {gap:3px;border-bottom:1px solid var(--line)}
+.lm-return-tabs button {padding:6px 12px 11px;color:var(--muted);border-bottom:2px solid transparent}
+.lm-return-tabs button[aria-pressed=true] {font-weight:600;border-color:var(--green);color:var(--dark)}
+.lm-return-tabs small {background:var(--soft);font-size:12px;padding:0 6px;border-radius:5px}
+.lm-return-tabs button[aria-pressed=true] small {background:var(--light)}
+.lm-return-card {border:1px solid var(--line);border-radius:15px;padding:17px 19px 14px;background:white;gap:9px}
+.lm-return-card header {font-size:12px;color:var(--muted);justify-content:space-between;flex-wrap:wrap}
+.lm-return-card header b {font-weight:550;gap:5px;color:var(--green)}
+.lm-return-card svg,.lm-backlinks svg {height:16px;width:16px}
+.lm-return-card[data-kind=invalid] header b,.lm-return-card p.lm-return-issue {color:#954114}
+.lm-return-card[data-kind=waiting] header b {color:#886027}
+.lm-return h3 {font:600 18px/1.5 var(--serif);margin:0;color:var(--ink)}
+.lm-return-card p.lm-return-text {font-size:14px;color:var(--body);line-height:1.65;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.lm-return-text span {font-size:12px;color:var(--muted);margin-right:10px}
+.lm-return-source {display:grid;gap:4px;width:100%;grid-template-columns:minmax(0,1fr);text-align:left;background:#f1f6ef;border:1px solid transparent;border-radius:10px;padding:12px 14px}
+.lm-return-source:hover {background:#ecf4e9;border-color:#ccdfcd}
+.lm-return-source strong {display:flex;align-items:center;gap:6px;font-size:14px;color:var(--dark);font-weight:550}
+.lm-return-source strong :last-child {margin-left:auto}
+.lm-return-source span {font-size:13px;line-height:1.75;color:var(--body);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.lm-return-source small {font-size:12px;color:var(--muted)}
+.lm-return-actions {margin-top:4px;gap:5px;flex-wrap:wrap}
+.lm-return-actions :is(.lm-primary,.lm-outline) {height:35px;font-size:13px;padding:0 12px}
+.lm-return-actions .lm-end-return {margin-left:auto}
+.lm-return-empty {text-align:center;display:grid;gap:12px;justify-items:center;padding:32px 8% 45px;color:var(--green)}
+.lm-return-more {justify-self:center;color:var(--green)}
+.lm-backlinks {margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
+.lm-backlinks h3 {color:var(--dark);font-size:14px;font-weight:550}
+.lm-log .lm-history-target {border-radius:10px;padding:12px;background:#f0f5ee;scroll-margin-top:74px}
+@media(max-width:560px) {
+  .lm-return-card {padding:14px 12px 11px}
+  .lm-return-source {padding:10px}
+  .lm-return-actions .lm-inline {padding:6px}
+  .lm-return-actions .lm-end-return {margin-left:0}
+  .lm-gap-note {padding:10px 12px}
+  .lm-gap-note textarea {font-size:16px}
+  .lm-gap-note label {font-size:13px}
+  .lm-gap-note button {padding:5px 1px;gap:3px}
+}

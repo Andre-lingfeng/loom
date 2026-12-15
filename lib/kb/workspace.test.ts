@@ -4,7 +4,8 @@ import { applyBackup, buildBackup, parseBackup } from "./backup.ts";
 import { anchorAt, resolveAnchor } from "./anchors.ts";
 import { capture, keys, persist, ensureCurrent } from "./persistence.ts";
 import { planWorkspace, openWorkspace, pausedMessage } from "./workspace.ts";
-import { exampleBook } from "./study.ts";
+import { dismiss, postpone } from "./revisit.ts";
+import { exampleBook, type Notebook } from "./study.ts";
 import { seedSources } from "./seed.ts";
 import type { Source } from "./types.ts";
 
@@ -158,4 +159,18 @@ test("并发改动、写入配额不足和迁移暂停均不覆盖本机原始�
   const paused = capture();
   await assert.rejects(openWorkspace(), new RegExp(pausedMessage));
   assert.deepEqual(capture(), paused);
+});
+test("备份还原待补问题、忽略版本、维持原判日期与已结束状态，合并不重复", () => {
+  const book: Notebook = prepare().book;
+  const s = book.studies[0];
+  s.history[0].confirmedAt = 23;
+  book.studies[0] = { ...dismiss(postpone(s, 30, "团队维护记录"), first), closedAt: 50 };
+  persist({ book });
+  const bytes = JSON.stringify(buildBackup());
+  const file = parseBackup(bytes);
+  persist({ book: null, sources: [] });
+  applyBackup(file, "restore");
+  assert.deepEqual(JSON.parse(capture().book!), JSON.parse(JSON.stringify(book)));
+  assert.equal(applyBackup(file, "merge").studies, 0);
+  assert.throws(() => parseBackup(bytes.replace("团队维护记录", "篡改")), /校验/);
 });

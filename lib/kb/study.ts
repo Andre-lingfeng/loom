@@ -6,13 +6,24 @@ import type { Source } from "./types.ts";
 
 import type { Review } from "./review.ts";
 import { isReview, decisions } from "./review.ts";
+import type { FollowUp } from "./revisit.ts";
+import { validFollowUp, validTime } from "./revisit.ts";
 export type Study = {
+  followUp?: FollowUp;
+  closedAt?: number;
   reviews?: Review[];
   id: string;
   question: string;
   ids: string[];
   starred?: boolean;
-  history: { text: string; at: number; question: string; ids: string[]; refs?: Anchor[] }[];
+  history: {
+    confirmedAt?: number;
+    text: string;
+    at: number;
+    question: string;
+    ids: string[];
+    refs?: Anchor[];
+  }[];
   refs?: Anchor[];
   deferred?: boolean;
   draft?: string;
@@ -82,11 +93,15 @@ export function readBook(raw: string | null): Notebook {
             s.reviews.every((r) => isReview(r) && validRefs(r.refs)))) &&
         (s.draft === undefined || typeof s.draft === "string") &&
         (s.deferred === undefined || typeof s.deferred === "boolean") &&
+        (s.followUp === undefined ||
+          (book.shared === true && s.deferred === true && validFollowUp(s.followUp))) &&
+        (s.closedAt === undefined || validTime(s.closedAt)) &&
         Array.isArray(s.history) &&
         s.history.every(
           (h) =>
             typeof h.text === "string" &&
             Number.isFinite(h.at) &&
+            (h.confirmedAt === undefined || validTime(h.confirmedAt)) &&
             validRefs(h.refs) &&
             (h.ids === undefined || strings(h.ids)) &&
             (h.question === undefined || typeof h.question === "string"),
@@ -149,6 +164,8 @@ export function writeJudgment(study: Study, draft: string, at: number, sources: 
     draft: undefined,
     refs: undefined,
     deferred: undefined,
+    followUp: undefined,
+    closedAt: undefined,
   };
 }
 
@@ -176,6 +193,7 @@ export function asMarkdown(study: Study, sources: Source[]) {
     return [
       h.question ?? study.question,
       h.text,
+      ...(h.confirmedAt ? ["维持原判 · " + new Date(h.confirmedAt).toISOString()] : []),
       ...(h.refs?.length
         ? h.refs.map((r, i) => formatRef(r, sources, i + 1))
         : ["旧记录未单独选择引用。"]),
@@ -184,6 +202,8 @@ export function asMarkdown(study: Study, sources: Source[]) {
   };
   return [
     "# " + study.question,
+    ...(study.closedAt ? ["已结束回顾 · " + new Date(study.closedAt).toISOString()] : []),
+    ...(study.followUp?.gap.trim() ? ["待补证据 · " + study.followUp.gap] : []),
     ...(study.deferred ? ["状态 · 待补材料"] : []),
     ...(study.refs?.length
       ? ["## 草稿选中的摘录", ...study.refs.map((r, i) => formatRef(r, sources, i + 1))]

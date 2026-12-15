@@ -22,6 +22,7 @@ import {
   FileText,
   GitCompareArrows,
   History,
+  ListRestart,
   LibraryBig,
   ListFilter,
   MessageSquare,
@@ -57,6 +58,8 @@ import { proposalsFor, resolveAnchor, validSet } from "@/lib/kb/anchors";
 import { LoomMark, Threadscape } from "./Threadscape";
 import { Emblem, Evidence, Reading } from "./Evidence";
 
+import { Backlinks, RevisitPanel } from "./RevisitPanel";
+import { clearFollowUp, postpone, withMaterials } from "@/lib/kb/revisit";
 import { ReviewPanel, ReviewLog } from "./ReviewPanel";
 import { combineRefs, replacing, validateReview } from "@/lib/kb/review";
 import type { Review } from "@/lib/kb/review";
@@ -77,6 +80,7 @@ const titles = {
   data: "数据与备份",
   review: "核对证据",
   checks: "核对记录",
+  revisit: "研究回顾",
   model: "模型接入",
   new: "新建研究",
   edit: "修改问题",
@@ -114,6 +118,7 @@ export function StudyDesk() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [reviewPair, setReviewPair] = useState<Pair>();
+  const [highlight, setHighlight] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [view, setView] = useState<"compare" | "extract" | "cloud">("compare");
@@ -219,6 +224,7 @@ export function StudyDesk() {
       const t = requestAnimationFrame(() => {
         el.querySelector<HTMLElement>("[data-focus]")?.focus();
         if (mode === "read") el.querySelector("mark")?.scrollIntoView({ block: "center" });
+        if (mode === "history") el.querySelector<HTMLElement>(".lm-history-target")?.focus();
       });
       return () => cancelAnimationFrame(t);
     } else if (el.open) el.close();
@@ -270,6 +276,7 @@ export function StudyDesk() {
     );
   }
   function open(next: Mode) {
+    setHighlight(null);
     setFilter("");
     setCustom(next === "edit" ? notebook.question : "");
     setSelection(picked.map((s) => s.id));
@@ -334,6 +341,14 @@ export function StudyDesk() {
     setView("compare");
     window.scrollTo(0, 0);
   }
+  function fromSource(study: Study, index: number) {
+    if (study.id !== book.active && !persist({ ...book, active: study.id })) return;
+    setEditing(false);
+    setView("compare");
+    setBack(null);
+    setHighlight(index);
+    setMode("history");
+  }
   function submit(e: FormEvent) {
     e.preventDefault();
     const question = custom.trim();
@@ -343,7 +358,7 @@ export function StudyDesk() {
         update(
           question === notebook.question
             ? notebook
-            : { ...notebook, question, refs: [], deferred: undefined },
+            : { ...clearFollowUp(notebook), question, refs: [], closedAt: undefined },
         )
       )
         setMode(null);
@@ -380,7 +395,7 @@ export function StudyDesk() {
     const now = Date.now();
     const source: Source = same ?? { ...input, id: uid(), createdAt: now, openedAt: now };
     const studies = book.studies.map((s) =>
-      s.id === notebook.id && attach ? { ...s, ids: [...s.ids, source.id] } : s,
+      s.id === notebook.id && attach ? withMaterials(s, [...s.ids, source.id], now) : s,
     );
     if (persist({ ...book, studies }, false, same ? undefined : [source, ...all])) {
       setMode(null);
@@ -499,6 +514,10 @@ export function StudyDesk() {
             <LibraryBig />
             素材库<small>{visible.length}</small>
           </button>
+          <button onClick={() => open("revisit")}>
+            <ListRestart />
+            研究回顾
+          </button>
           <button onClick={() => open("notes")}>
             <NotebookPen />
             我的判断{withNotes.length > 0 && <small>{withNotes.length}</small>}
@@ -527,7 +546,7 @@ export function StudyDesk() {
                 {copyLabel(s)}
                 {label(s)}
               </span>
-              {s.deferred && <small className="lm-wait">待补</small>}
+              {s.deferred && !s.closedAt && <small className="lm-wait">待补</small>}
               {s.starred && <Star size={13} fill="currentColor" />}
             </button>
           ))}
@@ -557,7 +576,9 @@ export function StudyDesk() {
   );
   const list = mode === "notes" ? withNotes : mode === "stars" ? pinned : book.studies;
   const matching = list.filter((s) =>
-    (s.question + " " + (s.history[0]?.text ?? "")).toLowerCase().includes(filter.toLowerCase()),
+    (s.question + " " + (s.history[0]?.text ?? "") + " " + (s.followUp?.gap ?? ""))
+      .toLowerCase()
+      .includes(filter.toLowerCase()),
   );
   const materials = (mode === "choose" ? visible : all).filter((s) =>
     [s.title, s.text, s.intent, ...s.tags].join(" ").toLowerCase().includes(filter.toLowerCase()),
@@ -823,6 +844,46 @@ export function StudyDesk() {
                 </button>
               )}
             </div>
+            {notebook.closedAt && (
+              <div className="lm-restore-return">
+                已结束回顾，资料和判断仍会保留
+                <button
+                  className="lm-inline"
+                  onClick={() => update({ ...notebook, closedAt: undefined })}
+                >
+                  恢复回顾
+                </button>
+              </div>
+            )}
+            {notebook.deferred && (
+              <div className="lm-gap-note">
+                <label htmlFor="lm-missing">
+                  <BookmarkPlus size={16} />
+                  还缺什么证据？
+                </label>
+                <button className="lm-inline" onClick={() => open("revisit")}>
+                  查看回顾
+                  <ChevronRight size={15} />
+                </button>
+                <textarea
+                  id="lm-missing"
+                  rows={2}
+                  maxLength={400}
+                  value={notebook.followUp?.gap ?? ""}
+                  onChange={(e) =>
+                    update(
+                      {
+                        ...postpone(notebook, Date.now(), e.target.value),
+                        closedAt: notebook.closedAt,
+                      },
+                      true,
+                    )
+                  }
+                  placeholder="例如，团队维护旧项目的耗时和返工记录（选填）"
+                />
+                <small>单独保存到本机。打开回顾时，用这里的内容查找新素材。</small>
+              </div>
+            )}
             {last && !composing ? (
               <div className="lm-saved">
                 {changedContext && (
@@ -836,7 +897,10 @@ export function StudyDesk() {
                 )}
                 <div>
                   <span>
-                    <Check size={14} /> 已保存 · {when(last.at)}
+                    <Check size={14} />{" "}
+                    {last.confirmedAt
+                      ? "维持原判 · " + when(last.confirmedAt)
+                      : "已保存 · " + when(last.at)}
                   </span>
                   {last.refs?.length ? (
                     <button className="lm-inline" disabled={!copyText} onClick={copy}>
@@ -905,7 +969,7 @@ export function StudyDesk() {
                   maxLength={4000}
                   placeholder={
                     notebook.deferred || !picked.length
-                      ? "还缺什么材料？可以先记下来…"
+                      ? "写下你的初步想法，选好引用后再保存判断…"
                       : "这些证据给了你什么启发？写下你的判断和理由…"
                   }
                   onChange={(e) => update({ ...notebook, draft: e.target.value }, true)}
@@ -940,7 +1004,10 @@ export function StudyDesk() {
                     <button
                       className="lm-inline lm-defer"
                       onClick={() => {
-                        if (update({ ...notebook, deferred: true })) {
+                        if (update(postpone(notebook, Date.now()))) {
+                          requestAnimationFrame(() =>
+                            document.getElementById("lm-missing")?.focus(),
+                          );
                           flash("已标记待补，未新增判断");
                           setEditing(false);
                         }
@@ -950,15 +1017,21 @@ export function StudyDesk() {
                       暂不判断
                     </button>
                   )}
-                  {!last && notebook.deferred && (
+                  {notebook.deferred && (
                     <button
                       className="lm-inline"
-                      onClick={() => update({ ...notebook, deferred: undefined })}
+                      onClick={() => {
+                        if (
+                          !notebook.followUp?.gap.trim() ||
+                          window.confirm("取消待补会移除待补说明，保留判断和草稿。继续吗？")
+                        )
+                          update(clearFollowUp(notebook));
+                      }}
                     >
                       取消待补
                     </button>
                   )}
-                  {last && (
+                  {last && !notebook.deferred && (
                     <button
                       className="lm-inline"
                       onClick={() => {
@@ -967,7 +1040,6 @@ export function StudyDesk() {
                             ...notebook,
                             draft: undefined,
                             refs: undefined,
-                            deferred: undefined,
                           })
                         )
                           setEditing(false);
@@ -994,7 +1066,13 @@ export function StudyDesk() {
       <dialog
         className={
           "lm-dialog" +
-          (mode === "menu" ? " lm-menu" : mode === "review" ? " lm-review-dialog" : "")
+          (mode === "menu"
+            ? " lm-menu"
+            : mode === "review"
+              ? " lm-review-dialog"
+              : mode === "revisit"
+                ? " lm-return-dialog"
+                : "")
         }
         ref={dialog}
         aria-label={mode ? titles[mode] : "对话框"}
@@ -1037,6 +1115,23 @@ export function StudyDesk() {
                 <p className="lm-warning" role="alert">
                   {error}
                 </p>
+              )}
+              {mode === "revisit" && (
+                <RevisitPanel
+                  studies={book.studies}
+                  sources={all}
+                  update={update}
+                  locked={blocked.current || !ready}
+                  inspect={(s, r) => showSource(s, "revisit", r)}
+                  create={() => open("new")}
+                  resume={(s) => {
+                    jump(s);
+                    if (!s.closedAt)
+                      requestAnimationFrame(() =>
+                        document.getElementById("judgment")?.scrollIntoView({ block: "start" }),
+                      );
+                  }}
+                />
               )}
               {mode === "review" && picked.length >= 2 && (
                 <ReviewPanel
@@ -1087,7 +1182,7 @@ export function StudyDesk() {
                   <p>
                     {mode === "new"
                       ? "在本机素材库中检索，之后可手动调整。"
-                      : "修改问题会保留当前素材和判断。需要重新检索时，请新建研究。"}
+                      : "修改问题会保留当前素材和判断，清除待补说明与回顾状态。需要重新检索时，请新建研究。"}
                   </p>
                   <div className="lm-actions">
                     <button className="lm-primary" disabled={!custom.trim()}>
@@ -1146,8 +1241,7 @@ export function StudyDesk() {
                           onClick={() => {
                             if (
                               update({
-                                ...notebook,
-                                ids: selection,
+                                ...withMaterials(notebook, selection, Date.now()),
                                 refs: composing
                                   ? refs.filter((r) => selection.includes(r.sourceId))
                                   : undefined,
@@ -1222,14 +1316,22 @@ export function StudyDesk() {
                   choose={!back && notebook.ids.includes(reading.id) ? chooseRef : undefined}
                 />
               )}
+              {mode === "read" && reading && (
+                <Backlinks source={reading} studies={book.studies} open={fromSource} />
+              )}
               {mode === "history" && (
                 <div className="lm-log">
                   {notebook.history.map((h, i) => (
-                    <article key={h.at}>
+                    <article
+                      key={i}
+                      className={highlight === i ? "lm-history-target" : undefined}
+                      tabIndex={-1}
+                    >
                       <h3>
                         {i === 0 ? "当前判断" : "上次判断"} · {when(h.at)}
                       </h3>
                       <p>{h.text}</p>
+                      {h.confirmedAt && <small>维持原判 · {when(h.confirmedAt)}</small>}
                       {!!h.refs?.length && excerpts(h.refs, "history")}
                       <details>
                         <summary>保存时的问题和素材</summary>
@@ -1256,6 +1358,12 @@ export function StudyDesk() {
               )}
               {mode === "help" && (
                 <div className="lm-log">
+                  <article>
+                    <h3>研究回顾</h3>
+                    <p>
+                      点「暂不判断」可以记下待补的证据。有已存判断时，先点「修改判断」。从左侧打开「研究回顾」，检查失效引用、主动补入的材料和本机正文匹配。忽略只隐藏该版本的提示。结束回顾后可在「已结束」恢复。在来源详情下方可查看引用过它的判断。
+                    </p>
+                  </article>
                   <article>
                     <h3>从一个问题开始</h3>
                     <p>

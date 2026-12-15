@@ -411,6 +411,34 @@ async function main() {
       s.history.length===1 && s.history[0].refs.length===1 && s.deferred;
   })()`);
   check("并排核对两份论文，保存核对不会覆盖已有判断和引用", Boolean(sideBySide && reviewed));
+  // Use the same deferred question, now with an explicit, separate research gap.
+  if (reviewed) {
+    await page.evaluate(`(() => {
+      const field=document.getElementById("lm-missing");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "团队维护记录");
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+    })()`);
+    await page.waitFor(`JSON.parse(localStorage.getItem("loom.study.v1")).studies[0].followUp?.gap==="团队维护记录"`);
+    await page.evaluate(`document.querySelector(".lm-gap-note button")?.click()`);
+  }
+  const revisitOpen = await page.waitFor(
+    `document.querySelector("dialog[open] .lm-return-card")?.textContent.includes("团队维护记录")`,
+  );
+  if (revisitOpen) {
+    await page.evaluate(`document.querySelector(".lm-end-return").click()`);
+    await page.waitFor(`!!document.querySelector(".lm-return-empty")`);
+    await page.evaluate(`document.querySelector(".lm-return-tabs button:last-child").click()`);
+    await page.waitFor(`!!document.querySelector(".lm-return-card .lm-outline")`);
+    await page.evaluate(`document.querySelector(".lm-return-card .lm-outline")?.click()`);
+    await page.waitFor(`!!document.querySelector(".lm-return-empty")`);
+    await page.evaluate(`document.querySelector('dialog [aria-label="关闭"]')?.click()`);
+  }
+  const restored = await page.waitFor(`(() => {
+    const s=JSON.parse(localStorage.getItem("loom.study.v1")).studies[0];
+    return !s.closedAt && s.deferred && s.followUp?.gap==="团队维护记录" &&
+      s.history.length===1 && s.history[0].text==="先按任务分类。" && s.reviews.length===1;
+  })()`);
+  check("结束再恢复回顾，待补说明与原判断、核对记录分开保存", Boolean(revisitOpen && restored));
   const beforeCloud = await page.evaluate('localStorage.getItem("loom.study.v1")');
   await page.evaluate(`[...document.querySelectorAll(".lm-tabs button")].find(b=>b.textContent==="云端分析")?.click()`);
   const cloudOpen = await page.waitFor(
