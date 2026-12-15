@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   BookOpen,
+  BookOpenCheck,
   ChevronDown,
   CircleHelp,
   Copy,
@@ -31,6 +32,7 @@ import { anchorAt } from "@/lib/kb/anchors";
 import type { Anchor } from "@/lib/kb/anchors";
 import type { StudyModel } from "./ModelAccess";
 import { studyOf } from "@/lib/kb/papers";
+import { Conditions } from "./ReviewPanel";
 import { Emblem } from "./Evidence";
 
 const tasks = {
@@ -72,9 +74,20 @@ type Props = {
   choose: () => void;
   flash: (msg: string) => void;
   blocked: boolean;
+  review: (pair: Pair) => void;
 };
 
-function PairView({ pair, sources, inspect }: { pair: Pair; sources: Source[]; inspect: Inspect }) {
+function PairView({
+  pair,
+  sources,
+  inspect,
+  review,
+}: {
+  pair: Pair;
+  sources: Source[];
+  inspect: Inspect;
+  review: Props["review"];
+}) {
   const conflict = pair.kind === "contradicts";
   return (
     <article className={"lm-pair" + (conflict ? " lm-pair-conflict" : "")}>
@@ -99,6 +112,14 @@ function PairView({ pair, sources, inspect }: { pair: Pair; sources: Source[]; i
         </strong>
       </div>
       {pair.reason && <p>{pair.reason}</p>}
+      <Conditions pair={pair} />
+      <div className="lm-check-link">
+        <span>{pair.evidence ? "两段引文可定位 · 内容待核对" : "未定位双引文 · 可手动选段"}</span>
+        <button className="lm-inline" onClick={() => review(pair)}>
+          <BookOpenCheck size={15} />
+          核对这组证据
+        </button>
+      </div>
     </article>
   );
 }
@@ -109,12 +130,14 @@ function Results({
   sources,
   inspect,
   flash,
+  review,
 }: {
   value: CloudResult;
   question: string;
   sources: Source[];
   inspect: Inspect;
   flash: Props["flash"];
+  review: Props["review"];
 }) {
   const [conflictsOnly, setConflictsOnly] = useState(false);
   const cite = (text: string) =>
@@ -191,6 +214,7 @@ function Results({
             <PairView
               key={pair.left + "-" + pair.right}
               pair={pair}
+              review={review}
               sources={sources}
               inspect={inspect}
             />
@@ -235,6 +259,7 @@ export function CloudAnalysis({
   choose,
   flash,
   blocked,
+  review,
 }: Props) {
   const [task, setTask] = useState<CloudTask>("relations");
   const [ask, setAsk] = useState(question);
@@ -445,6 +470,7 @@ export function CloudAnalysis({
           key={result.at}
           question={question}
           value={result}
+          review={review}
           sources={sources}
           inspect={inspect}
           flash={flash}

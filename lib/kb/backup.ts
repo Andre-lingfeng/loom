@@ -127,7 +127,7 @@ export function checkBook(book: Notebook, sources: Source[]) {
   const ids = new Set(sources.map((s) => s.id));
   const all = sources.map((s) => ({ ...s, absorbedBy: undefined, supersededBy: undefined }));
   for (const study of book.studies) {
-    for (const item of [study, ...study.history]) {
+    for (const item of [study, ...study.history, ...(study.reviews ?? [])]) {
       const scope = item.ids ?? study.ids;
       if (scope.some((id) => !ids.has(id))) throw new Error("研究引用的素材缺失，未修改数据");
       if (item.refs?.some((r) => !scope.includes(r.sourceId) || !resolveAnchor(r, all)))
@@ -315,7 +315,11 @@ function planBackup(backup: BackupFile, mode: ImportMode) {
     checkBook(book, sources);
     if (backup.version === 1 && mode === "restore") {
       const referenced = new Set(
-        book.studies.flatMap((s) => [...s.ids, ...s.history.flatMap((h) => h.ids ?? [])]),
+        book.studies.flatMap((s) => [
+          ...s.ids,
+          ...s.history.flatMap((h) => h.ids ?? []),
+          ...(s.reviews ?? []).flatMap((r) => r.ids),
+        ]),
       );
       for (const s of localBackup.sources) {
         if (!referenced.has(s.id)) continue;

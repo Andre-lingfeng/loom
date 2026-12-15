@@ -28,6 +28,7 @@ const conflict = {
   source: "doc-1",
   target: "doc-2",
   kind: "contradicts",
+  scope: { population: "same", task: "same", metric: "same", period: "same" },
   reason: "同一条件下耗时方向相反",
   evidence: ["缩短五分钟", "增加五分钟"],
 };
@@ -58,6 +59,11 @@ test("冲突必须有对应双方正文，去重且拒绝未知材料", () => {
   const result = parseCloud("relations", sample, { relations: [conflict, conflict] });
   assert.ok(result.task === "relations" && result.pairs.length === 1);
   assert.deepEqual(result.pairs[0].evidence, conflict.evidence);
+  assert.equal(result.pairs[0].kind, "contradicts");
+  const legacy = parseCloud("relations", sample, {
+    relations: [{ ...conflict, scope: undefined }],
+  });
+  assert.ok(legacy.task === "relations" && legacy.pairs[0].kind === "related");
   for (const invalid of [
     { evidence: undefined },
     { evidence: [...conflict.evidence].reverse() },

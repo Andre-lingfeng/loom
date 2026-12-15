@@ -237,30 +237,17 @@ async function main() {
     })()
   `);
   await page.evaluate("location.reload(); true");
-  await page.waitFor(
-    `JSON.parse(localStorage.getItem("loom.conflicts.v1") ?? "[]").length > 0`,
-    10000,
-  );
-  await sleep(600);
-
-  await page.evaluate(`
-    (() => {
-      const target = [...document.querySelectorAll("button")].find(b => b.textContent.trim().startsWith("冲突"));
-      target?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      return true;
-    })()
-  `);
-  await sleep(900);
-
-  // 点开那条冲突，看处理按钮是否出现
-  await page.evaluate(`
-    (() => {
-      const card = [...document.querySelectorAll("button")].find(b => b.textContent.includes("端到端测试注入的冲突"));
-      card?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      return !!card;
-    })()
-  `);
-  await sleep(700);
+  // Storage is populated before reload. The badge only appears once the new
+  // page has hydrated and actually loaded the injected pending conflict.
+  const pendingButton = `[...document.querySelectorAll("aside nav button")].find(b => b.textContent.replace(/\\s/g,"")==="冲突1")`;
+  if (await page.waitFor(`!!(${pendingButton})`, 15000)) {
+    await page.evaluate(`(${pendingButton})?.click()`);
+    const card = `[...document.querySelectorAll("button")].find(b => b.textContent.includes("端到端测试注入的冲突"))`;
+    if (await page.waitFor(`!!(${card})`)) {
+      await page.evaluate(`(${card})?.click()`);
+      await page.waitFor(`[...document.querySelectorAll("main button")].some(b => b.textContent.trim() === "采纳前者")`);
+    }
+  }
 
   const conflictView = await page.evaluate(`
     (() => {
@@ -402,6 +389,28 @@ async function main() {
     })()`,
   );
   check("暂不判断保留待补标记，不写入第二条判断", Boolean(deferred));
+  await page.evaluate(`Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="核对证据")?.click()`);
+  const sideBySide = await page.waitFor(
+    `document.querySelectorAll("dialog[open] .lm-check-card mark").length===2 && document.querySelector(".lm-review-form [type=submit]").disabled`,
+  );
+  if (sideBySide) {
+    await page.evaluate(`document.querySelector(".lm-verdicts button").click()`);
+    await page.evaluate(`(() => {
+      const textarea = document.querySelector(".lm-review-form textarea");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(textarea, "两组开发者的任务不同。");
+      textarea.dispatchEvent(new Event("input", {bubbles:true}));
+    })()`);
+    await page.waitFor(`!document.querySelector(".lm-review-form [type=submit]").disabled`);
+    await page.evaluate(`document.querySelector(".lm-review-form [type=submit]").click()`);
+  }
+  const reviewed = await page.waitFor(`(() => {
+    const s = JSON.parse(localStorage.getItem("loom.study.v1")).studies[0];
+    const r = s.reviews?.[0];
+    return r?.note==="两组开发者的任务不同。" && r.decision==="different" &&
+      r.refs.length===2 && r.refs.every(x=>x.kind==="paper") &&
+      s.history.length===1 && s.history[0].refs.length===1 && s.deferred;
+  })()`);
+  check("并排核对两份论文，保存核对不会覆盖已有判断和引用", Boolean(sideBySide && reviewed));
   const beforeCloud = await page.evaluate('localStorage.getItem("loom.study.v1")');
   await page.evaluate(`[...document.querySelectorAll(".lm-tabs button")].find(b=>b.textContent==="云端分析")?.click()`);
   const cloudOpen = await page.waitFor(

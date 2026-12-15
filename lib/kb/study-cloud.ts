@@ -1,4 +1,13 @@
-import { excerpt, splitAnswer, validateCitations } from "./evidence.ts";
+import type { Scope } from "./evidence.ts";
+import {
+  excerpt,
+  splitAnswer,
+  validateCitations,
+  scopeOf,
+  pairedEvidence,
+  conflictHint,
+  scopeKeys,
+} from "./evidence.ts";
 import type { RelationKind } from "./graph.ts";
 import type { Source } from "./types.ts";
 
@@ -14,6 +23,7 @@ export type Pair = {
   kind: RelationKind;
   reason: string;
   evidence?: [string, string];
+  scope?: Scope;
 };
 export type CloudContent =
   | { task: "relations"; pairs: Pair[] }
@@ -125,26 +135,22 @@ export function parseCloud(
         kind: row.kind,
         reason: typeof row.reason === "string" ? row.reason.trim() : "",
       };
+      if (row.scope && typeof row.scope === "object")
+        pair.scope = scopeOf(row.scope as Record<string, unknown>);
+      const q = row.evidence;
+      const quotes =
+        Array.isArray(q) && q.length === 2
+          ? pairedEvidence(input.sources[left].text, input.sources[right].text, q[0], q[1])
+          : undefined;
       if (pair.kind === "contradicts") {
-        // The route has already checked the comparison conditions. Verify that
-        // both excerpts are also present in the exact client-side snapshot.
-        const quotes = row.evidence;
-        if (
-          !pair.reason ||
-          !Array.isArray(quotes) ||
-          quotes.length !== 2 ||
-          quotes[0] === quotes[1] ||
-          ![left, right].every(
-            (n, i) =>
-              typeof quotes[i] === "string" &&
-              quotes[i].trim().length >= 4 &&
-              quotes[i].length <= 120 &&
-              input.sources[n].text.includes(quotes[i]),
-          )
-        )
+        if (!pair.reason || !quotes || quotes[0] === quotes[1])
           throw new Error("冲突摘录无法在本次材料中核对，请重试。");
-        pair.evidence = [quotes[0], quotes[1]];
+        if (!pair.scope || scopeKeys.some((k) => pair.scope![k] !== "same")) {
+          pair.kind = "related";
+          pair.reason = "适用条件不同或不明，请核对原文。";
+        } else pair.reason = conflictHint;
       }
+      if (quotes) pair.evidence = quotes;
       pairs.push(pair);
     }
     pairs.sort((a, b) => Number(b.kind === "contradicts") - Number(a.kind === "contradicts"));

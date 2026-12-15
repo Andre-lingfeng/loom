@@ -65,9 +65,10 @@ function commit(changes: Changes): boolean {
           if (
             (item.draft?.trim() && item.ids.some((id) => lost.has(id))) ||
             item.refs?.some((r) => lost.has(r.sourceId)) ||
+            item.reviews?.some((r) => r.ids.some((id) => lost.has(id))) ||
             item.history.some((h) => (h.ids ?? item.ids).some((id) => lost.has(id)))
           )
-            throw new Error("这份材料仍被研究草稿或历史判断引用，已保留原材料。");
+            throw new Error("这份材料仍被研究草稿、核对记录或历史判断引用，已保留原材料。");
           item.ids = item.ids.filter((id) => !lost.has(id));
         }
         changes.book = book;

@@ -126,13 +126,16 @@ export function Evidence({
 export function Reading({
   item,
   selected,
+  cited,
   choose,
 }: {
   item: Source;
   selected?: Anchor;
+  cited?: Anchor;
   choose?: (ref: Anchor) => void;
 }) {
   const paper = studyOf(item);
+  const current = cited && resolveAnchor(cited, [item]) ? cited : null;
   const active = selected && resolveAnchor(selected, [item]) ? selected : null;
   return (
     <div className="lm-reading">
@@ -156,7 +159,7 @@ export function Reading({
               onClick={() => choose(anchorAt(item, 0, paper.excerpt.length, "paper"))}
             >
               <Quote size={14} />
-              {active?.kind === "paper" ? "已引用论文摘录" : "引用论文摘录"}
+              {current?.kind === "paper" ? "已引用论文摘录" : "引用论文摘录"}
             </button>
           )}
           <h3>如何理解这项结果</h3>
@@ -193,7 +196,9 @@ export function Reading({
             {choose && (
               <button className="lm-inline" onClick={() => choose(anchorAt(item, start, end))}>
                 <Quote size={14} />
-                {marked && active.start === start && active.end === end ? "已引用此段" : "引用此段"}
+                {current?.kind === "text" && current.start === start && current.end === end
+                  ? "已引用此段"
+                  : "引用此段"}
               </button>
             )}
           </section>

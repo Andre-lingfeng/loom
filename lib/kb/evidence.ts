@@ -2,35 +2,82 @@ import type { RelationKind } from "./graph.ts";
 
 export const excerpt = (text: string) => text.replace(/\s+/g, " ").slice(0, 520);
 
-// 范围仍由模型判断。服务端仅校验模型是否明确比对条件、两段引文是否确实存在。
+export const scopeKeys = ["population", "task", "metric", "period"] as const;
+export type Scope = Record<(typeof scopeKeys)[number], "same" | "different" | "unknown">;
+export function scopeOf(row: Record<string, unknown>): Scope {
+  return Object.fromEntries(
+    scopeKeys.map((k) => [k, row[k] === "same" || row[k] === "different" ? row[k] : "unknown"]),
+  ) as Scope;
+}
+
+// An exact substring can still silently turn 不合格 into 合格 or 112 into 12.
+// Reject ambiguous passages and obvious clipped boundaries. This checks location, not truth.
+export function locateQuote(text: string, value: unknown) {
+  if (typeof value !== "string") return;
+  const q = value.trim().replace(/\s+/g, " ");
+  const src = excerpt(text);
+  const start = src.indexOf(q),
+    end = start + q.length;
+  if (q.length < 4 || q.length > 120 || start < 0 || src.indexOf(q, start + 1) >= 0) return;
+  const before = src.slice(0, start),
+    after = src.slice(end);
+  if (
+    /(?:不|非|没|未|无|没有|并非|不是|不能|从未|不得|无法|不可|禁止|\bno|\bnot|\bnever|n't)\s*$/i.test(
+      before,
+    )
+  )
+    return;
+  if (/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/u.test(q)) return;
+  if (
+    (/^[0-9]/.test(q) && /(?:[0-9+−-]|[0-9][.,])$/.test(before)) ||
+    (/[0-9]$/.test(q) && /^(?:[0-9%％]|[.,][0-9])/.test(after))
+  )
+    return;
+  if ((/[a-z]$/i.test(before) && /^[a-z]/i.test(q)) || (/[a-z]$/i.test(q) && /^[a-z]/i.test(after)))
+    return;
+  return { quote: q, start, end };
+}
+
+export function pairedEvidence(
+  left: string,
+  right: string,
+  a: unknown,
+  b: unknown,
+): [string, string] | undefined {
+  const x = locateQuote(left, a),
+    y = locateQuote(right, b);
+  return x && y ? [x.quote, y.quote] : undefined;
+}
+
+// Never forward a generated paraphrase as an explanation for a conflict.
+// The two verbatim excerpts carry the numbers and negations.
+export const conflictHint = "模型提示两处说法可能冲突，请对照双方原文核实条件和结论。";
 export function verifyRelation(
   kind: RelationKind,
   row: Record<string, unknown>,
   left: string,
   right: string,
-): { kind: RelationKind; reason: string; evidence?: [string, string] } {
+): { kind: RelationKind; reason: string; evidence?: [string, string]; scope?: Scope } {
   const reason = typeof row.reason === "string" ? row.reason.trim().slice(0, 80) : "";
-  if (kind !== "contradicts") return { kind, reason };
-  const scope = [row.population, row.task, row.metric, row.period];
-  if (scope.some((item) => item !== "same")) {
+  const evidence = pairedEvidence(left, right, row.quoteA, row.quoteB);
+  const scope = scopeOf(row);
+  const details = {
+    ...(evidence ? { evidence } : {}),
+    ...(scopeKeys.some((k) => k in row) || kind === "contradicts" ? { scope } : {}),
+  };
+  if (kind !== "contradicts") return { kind, reason, ...details };
+  if (scopeKeys.some((k) => scope[k] !== "same")) {
     return {
       kind: "related",
-      reason: scope.includes("different")
+      ...details,
+      reason: scopeKeys.some((k) => scope[k] === "different")
         ? "适用条件不同，请分别核对研究范围"
         : "适用条件不明确，暂不判定矛盾",
     };
   }
-  const quote = (input: unknown, source: string) => {
-    if (typeof input !== "string") return "";
-    const text = input.trim().replace(/\s+/g, " ");
-    return text.length >= 4 && text.length <= 120 && excerpt(source).includes(text) ? text : "";
-  };
-  const a = quote(row.quoteA, left);
-  const b = quote(row.quoteB, right);
-  if (!a || !b || a === b || !reason) {
-    return { kind: "related", reason: "缺少可核对的双方原文或理由，暂不判定矛盾" };
-  }
-  return { kind, reason, evidence: [a, b] };
+  if (!evidence || evidence[0] === evidence[1] || !reason)
+    return { kind: "related", scope, reason: "双方摘录无法唯一核对，请回到原文判断。" };
+  return { kind, reason: conflictHint, evidence, scope };
 }
 
 // 只能核对引用编号及分区格式，不能自动证明结论为真。

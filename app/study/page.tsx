@@ -3,6 +3,7 @@ import { StudyDesk } from "@/components/study/StudyDesk";
 import "./study.css";
 import "./cloud.css";
 import "./library.css";
+import "./review.css";
 
 export const metadata: Metadata = {
   title: "织识 Loom · 研究台",

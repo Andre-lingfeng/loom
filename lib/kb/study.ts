@@ -4,7 +4,10 @@ import { formatRef, validSet } from "./anchors.ts";
 import type { Anchor } from "./anchors.ts";
 import type { Source } from "./types.ts";
 
+import type { Review } from "./review.ts";
+import { isReview, decisions } from "./review.ts";
 export type Study = {
+  reviews?: Review[];
   id: string;
   question: string;
   ids: string[];
@@ -73,6 +76,10 @@ export function readBook(raw: string | null): Notebook {
         strings(s.ids) &&
         new Set(s.ids).size === s.ids.length &&
         validRefs(s.refs) &&
+        (s.reviews === undefined ||
+          (book.shared === true &&
+            Array.isArray(s.reviews) &&
+            s.reviews.every((r) => isReview(r) && validRefs(r.refs)))) &&
         (s.draft === undefined || typeof s.draft === "string") &&
         (s.deferred === undefined || typeof s.deferred === "boolean") &&
         Array.isArray(s.history) &&
@@ -184,6 +191,15 @@ export function asMarkdown(study: Study, sources: Source[]) {
     ...(draft && draft !== study.history[0]?.text ? ["## 未保存的草稿", draft] : []),
     "## 我的判断",
     study.history[0] ? linked(study.history[0]) : "尚未记录判断。",
+    ...(study.reviews ?? []).map((r) =>
+      [
+        "## 证据核对 · " + decisions[r.decision],
+        new Date(r.at).toISOString(),
+        r.question,
+        r.note,
+        ...r.refs.map((a, i) => formatRef(a, sources, i + 1)),
+      ].join("\n\n"),
+    ),
     "## 当前对照材料（含未引用项）",
     ...items.map(
       (s, i) =>

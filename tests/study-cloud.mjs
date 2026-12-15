@@ -23,7 +23,17 @@ const mock = createServer(async (req, res) => {
   for await (const chunk of req) text += chunk;
   const { model, messages } = JSON.parse(text);
   calls.push({ url: req.url, token: req.headers.authorization, model, messages });
-  const scope = calls.length === 1 ? "different" : "same";
+  // A length-truncated reply can still contain a parseable prefix. Discard it and
+  // account for both upstream attempts, even if the first JSON object parses.
+  if (calls.length === 1) {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({
+      choices: [{finish_reason:"length",message:{content:'{"relations":[]}'}}],
+      usage:{total_tokens:8},
+    }));
+    return;
+  }
+  const scope = calls.length === 2 ? "different" : "same";
   const content = messages[0].content.includes("知识图谱构建器")
     ? JSON.stringify({
         relations: [
@@ -95,7 +105,10 @@ async function run(task, status = 200) {
   assert.equal(response.status, status);
   const data = await response.json();
   assert.ok(!JSON.stringify(data).includes(key));
-  if (status === 200) return parseCloud(task, input, data);
+  if (status === 200) {
+    if (calls.length === 2) assert.equal(data.tokens,20);
+    return parseCloud(task, input, data);
+  }
   return data;
 }
 try {
@@ -103,15 +116,18 @@ try {
   assert.equal(before.features.cloud.relations, true);
   assert.equal(before.features.cloud.generate, true);
   assert.ok(!JSON.stringify(before).includes(key));
-  assert.equal((await run("relations")).pairs[0].kind, "related");
+  const first = await run("relations");
+  assert.equal(first.pairs[0].kind, "related");
+  assert.equal(first.pairs[0].scope.task, "different");
+  assert.equal((await health()).quota.used, 20);
   const conflict = (await run("relations")).pairs[0];
   assert.equal(conflict.kind, "contradicts");
   assert.deepEqual(conflict.evidence, ["平均节省两分钟", "平均多用五分钟"]);
   assert.match((await run("answer")).grounded, /\[1\]\[2\]/);
   assert.equal((await run("studyBrief")).sections.length, 3);
   assert.match((await run("answer", 429)).error, /额度/);
-  assert.equal(calls.length, 4);
-  assert.equal((await health()).quota.used, 48);
+  assert.equal(calls.length, 5);
+  assert.equal((await health()).quota.used, 56);
   for (const call of calls) {
     assert.equal(call.url, "/v1/chat/completions");
     assert.equal(call.model, "test-model");

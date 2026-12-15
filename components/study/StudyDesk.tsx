@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine,
   DatabaseBackup,
+  BookOpenCheck,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
@@ -56,6 +57,10 @@ import { proposalsFor, resolveAnchor, validSet } from "@/lib/kb/anchors";
 import { LoomMark, Threadscape } from "./Threadscape";
 import { Emblem, Evidence, Reading } from "./Evidence";
 
+import { ReviewPanel, ReviewLog } from "./ReviewPanel";
+import { combineRefs, replacing, validateReview } from "@/lib/kb/review";
+import type { Review } from "@/lib/kb/review";
+import type { Pair } from "@/lib/kb/study-cloud";
 import { CloudAnalysis } from "./CloudAnalysis";
 import { useStudyModel, ModelPanel } from "./ModelAccess";
 
@@ -70,6 +75,8 @@ import { DataPanel } from "./DataPanel";
 
 const titles = {
   data: "数据与备份",
+  review: "核对证据",
+  checks: "核对记录",
   model: "模型接入",
   new: "新建研究",
   edit: "修改问题",
@@ -106,6 +113,7 @@ export function StudyDesk() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [reviewPair, setReviewPair] = useState<Pair>();
   const [mode, setMode] = useState<Mode | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [view, setView] = useState<"compare" | "extract" | "cloud">("compare");
@@ -268,6 +276,50 @@ export function StudyDesk() {
     setAttach(true);
     setBack(null);
     setMode(next);
+  }
+  function startCheck(pair?: Pair) {
+    setReviewPair(pair);
+    open("review");
+  }
+  function keepReview(record: Review | undefined, anchors: Anchor[]) {
+    if (record)
+      try {
+        validateReview(record, picked);
+      } catch {
+        setError("两处引文无法定位，请重新选段。");
+        return;
+      }
+    if (
+      anchors.length &&
+      (!validSet(anchors, notebook.ids, picked) ||
+        (replacing(refs, anchors) &&
+          !window.confirm(
+            "这两份材料已有其他引用。用本次选段替换草稿中的引用吗？已保存的判断保持原样。",
+          )))
+    )
+      return;
+    if (
+      !update({
+        ...notebook,
+        ...(record ? { reviews: [record, ...(notebook.reviews ?? [])] } : {}),
+        ...(anchors.length ? { refs: combineRefs(refs, anchors) } : {}),
+      })
+    )
+      return;
+    setMode(null);
+    if (anchors.length) {
+      setEditing(true);
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLTextAreaElement>(".lm-editor textarea")?.focus(),
+      );
+    }
+    flash(
+      record
+        ? anchors.length
+          ? "已保存核对并引用到草稿"
+          : "已保存到核对记录"
+        : "已引用到判断草稿",
+    );
   }
   function showSource(source: Source, from: Mode | null = null, ref?: Anchor) {
     setReadingRef(ref ?? (!from ? refs.find((r) => r.sourceId === source.id) : undefined));
@@ -701,6 +753,7 @@ export function StudyDesk() {
                 choose={() => open("choose")}
                 flash={flash}
                 blocked={blocked.current}
+                review={startCheck}
               />
             </div>
             {view !== "cloud" && (
@@ -741,6 +794,24 @@ export function StudyDesk() {
               </>
             )}
           </section>
+          {(picked.length >= 2 || !!notebook.reviews?.length) && (
+            <div className="lm-check-entry">
+              {picked.length >= 2 && (
+                <button className="lm-inline" onClick={() => startCheck()}>
+                  <BookOpenCheck size={16} />
+                  核对证据
+                </button>
+              )}
+              {notebook.reviews?.length ? (
+                <button className="lm-inline" onClick={() => open("checks")}>
+                  核对记录 · {notebook.reviews.length}
+                  <ChevronRight size={14} />
+                </button>
+              ) : (
+                <span>对照两处原文，记录你的看法</span>
+              )}
+            </div>
+          )}
           <section className="lm-opinion" id="judgment">
             <div className="lm-subhead">
               <Feather size={20} />
@@ -921,7 +992,10 @@ export function StudyDesk() {
         </div>
       </main>
       <dialog
-        className={"lm-dialog" + (mode === "menu" ? " lm-menu" : "")}
+        className={
+          "lm-dialog" +
+          (mode === "menu" ? " lm-menu" : mode === "review" ? " lm-review-dialog" : "")
+        }
         ref={dialog}
         aria-label={mode ? titles[mode] : "对话框"}
         onCancel={() => setMode(null)}
@@ -963,6 +1037,24 @@ export function StudyDesk() {
                 <p className="lm-warning" role="alert">
                   {error}
                 </p>
+              )}
+              {mode === "review" && picked.length >= 2 && (
+                <ReviewPanel
+                  sources={picked}
+                  question={notebook.question}
+                  initial={reviewPair}
+                  disabled={blocked.current || !ready}
+                  save={(r, cite) => keepReview(r, cite ? r.refs : [])}
+                />
+              )}
+              {mode === "checks" && (
+                <ReviewLog
+                  records={notebook.reviews ?? []}
+                  sources={all}
+                  current={picked.map((s) => s.id)}
+                  inspect={(s, r) => showSource(s, "checks", r)}
+                  cite={(anchors) => keepReview(undefined, anchors)}
+                />
               )}
               {mode === "model" && (
                 <ModelPanel
@@ -1126,6 +1218,7 @@ export function StudyDesk() {
                 <Reading
                   item={reading}
                   selected={readingRef}
+                  cited={refs.find((r) => r.sourceId === reading.id)}
                   choose={!back && notebook.ids.includes(reading.id) ? chooseRef : undefined}
                 />
               )}
@@ -1187,7 +1280,7 @@ export function StudyDesk() {
                   <article>
                     <h3>选择判断依据</h3>
                     <p>
-                      点编号引用对应卡片的摘录，或在详情里逐段选择。每份素材可选一段，点已选摘录能核对上下文。证据不足时可先标为待补。「复制并附出处」只复制这次保存的问题、判断和已选摘录。导出研究笔记会包含草稿、历史及所有当前对照素材的摘要。
+                      在「核对证据」中对照两份材料并记录理由。勾选「同时引用到判断草稿」可带入两处原文，核对记录会随笔记导出。点编号引用对应卡片的摘录，或在详情里逐段选择。每份素材可选一段，点已选摘录能核对上下文。证据不足时可先标为待补。「复制并附出处」只复制这次保存的问题、判断和已选摘录。导出研究笔记会包含草稿、历史及所有当前对照素材的摘要。
                     </p>
                   </article>
                   <article>
