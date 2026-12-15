@@ -1,188 +1,253 @@
-/**
- * 关系判定评测：20 条人工设计素材，含已知矛盾、重复、支持与无关项。
- * 直接调用线上 /api/relations，统计准确率、耗时与 token。
- */
-const ENDPOINT = process.env.EVAL_ENDPOINT ?? "http://127.0.0.1:3000/api/relations";
-const RUNS = Number(process.env.EVAL_RUNS ?? 4);
-
-/** 素材：id → { title, text } */
-const SOURCES = [
-  // A 组：已知矛盾（Copilot 提速 vs METR 变慢）
-  ["a1", "GitHub Copilot 对照实验", "在受控实验中，使用 Copilot 的任务完成时间比对照组缩短 55.8%。样本是在线编程任务。"],
-  ["a2", "METR 随机对照实验", "资深开源开发者在真实仓库任务中使用 AI 工具，完成时间反而增加 19%。"],
-
-  // B 组：已知矛盾（长上下文能否替代 RAG）
-  ["b1", "Lost in the Middle", "长上下文模型对位于中间位置的信息利用率显著下降，即使上下文窗口足够。检测其原文。"],
-  ["b2", "长上下文够用论", "在单文档、单次任务的场景下，把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段。"],
-
-  // C 组：同一份报告的两种表述（重复）
-  ["c1", "MIT NANDA 报告", "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响。"],
-  ["c2", "同一报告的补充说法", "该报告同时指出，只有约 5% 的试点带来了可测量的收益。"],
-
-  // D 组：支持关系
-  ["d1", "RAG 原始论文", "检索增强生成在知识密集型任务上显著优于纯参数化模型，并让引用出处成为可能。"],
-  ["d2", "RAG 落地实践", "某团队接入检索增强后，客服问答的事实准确率提升，编造回答的比例下降。"],
-
-  // E 组：学习方法的无关项（彼此之间不应被判为强关联）
-  ["e1", "番茄工作法", "每 25 分钟专注工作后休息 5 分钟，四个循环后长休息一次。"],
-  ["e2", "睡眠与记忆", "深睡阶段对陈述性记忆的巩固起关键作用，睡眠剥夺会削弱回忆表现。"],
-  ["e3", "咖啡因代谢", "咖啡因在人体内的半衰期约为 5 小时，个体差异较大。"],
-  ["e4", "康奈尔笔记法", "把页面分为线索、笔记、总结三栏，课后用线索栏自我提问。"],
-  ["e5", "费曼技巧", "用尽量简单的语言把概念讲给外行，讲不通的地方就是理解的缺口。"],
-  ["e6", "间隔重复", "把复习分散到多天进行，长期保持率显著优于集中突击。"],
-  ["e7", "测试效应", "主动回忆比重复阅读更能提升长期记忆，测验本身就是学习。"],
-
-  // F 组：工程类（相关性弱，用于测误报）
-  ["f1", "MCP 协议", "模型上下文协议统一了 AI 助手与外部数据源的连接方式，替代每家自写的适配器。"],
-  ["f2", "MCP 接入实践", "某公司把三个内部系统接入 MCP 后，工具调用的适配工作量从 N×M 降到 N+M。"],
-  ["f3", "百万级上下文模型", "新一代模型把上下文窗口提升到 100 万 token，可直接放入整本书。"],
-  ["f4", "长上下文的成本", "在批量检索场景下，长上下文方案的推理成本明显高于向量检索加片段注入。"],
-  ["f5", "结构化输出经验", "要求模型只输出 JSON 并给出示例，能显著降低解析失败率。"],
-];
-
-/** 人工标注的真值：只标注确定成立的关系 */
-const TRUTH = {
-  contradicts: [
-    ["a1", "a2"],
-    ["b1", "b2"],
-  ],
-  duplicates: [["c1", "c2"]],
-  supports: [
-    ["d1", "d2"],
-    ["e6", "e7"],
-  ],
-};
-
+// Node 20+, zero dependencies. Offline unless --live is explicitly passed.
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { parseArgs } from "node:util";
+import { pathToFileURL } from "node:url";
+import { suites } from "./relations-data.mjs";
+const kinds = ["contradicts", "supports", "duplicates", "related"];
 const key = (a, b) => [a, b].sort().join("|");
-const truthPairs = new Set([
-  ...TRUTH.contradicts.map(([a, b]) => key(a, b)),
-  ...TRUTH.duplicates.map(([a, b]) => key(a, b)),
-  ...TRUTH.supports.map(([a, b]) => key(a, b)),
-]);
-
-const sources = SOURCES.map(([id, title, text]) => ({ id, title, text }));
-
-async function runOnce(index) {
-  const startedAt = Date.now();
-  const res = await fetch(ENDPOINT, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ sources }),
-  });
-  const elapsed = Date.now() - startedAt;
-  const data = await res.json();
-
-  if (!res.ok) {
-    console.log(`第 ${index + 1} 次失败：`, data.error);
-    return null;
-  }
-
-  const relations = data.relations ?? [];
-  return { relations, tokens: data.tokens ?? 0, elapsed };
+const ratio = (a, b) => (b ? a / b : null);
+const hash = (x) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
+function requireThat(ok, msg) {
+  if (!ok) throw new Error(msg);
 }
-
-const results = [];
-for (let i = 0; i < RUNS; i++) {
-  process.stdout.write(`第 ${i + 1}/${RUNS} 次…`);
-  const r = await runOnce(i);
-  if (r) {
-    results.push(r);
-    console.log(` ${r.relations.length} 条关系 · ${r.tokens} tokens · ${(r.elapsed / 1000).toFixed(1)}s`);
-  } else {
-    console.log(" 跳过");
-  }
-  await new Promise((resolve) => setTimeout(resolve, 1500));
-}
-
-if (results.length === 0) {
-  console.error("全部失败");
-  process.exit(1);
-}
-
-/* ---------------- 统计 ---------------- */
-const avg = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
-
-function evaluate(run) {
-  const byKind = (kind) => run.relations.filter((r) => r.kind === kind);
-  const contradicts = byKind("contradicts");
-  const duplicates = byKind("duplicates");
-
-  const contradictionHit = contradicts.filter((r) =>
-    TRUTH.contradicts.some(([a, b]) => key(a, b) === key(r.source, r.target)),
-  ).length;
-  const duplicationHit = duplicates.filter((r) =>
-    TRUTH.duplicates.some(([a, b]) => key(a, b) === key(r.source, r.target)),
-  ).length;
-
-  const labelledHits = run.relations.filter((r) => truthPairs.has(key(r.source, r.target))).length;
-  const total = run.relations.length;
-
-  return {
-    total,
-    contradicts: contradicts.length,
-    contradictionHit,
-    duplicationHit,
-    precision: total ? labelledHits / total : 0,
-    recallPairs: labelledHits / truthPairs.size,
-    tokens: run.tokens,
-    elapsed: run.elapsed,
-  };
-}
-
-const evaluated = results.map(evaluate);
-
-/** 关键指标：只看「必须有」和「绝不能有」的两类，未标注的 related 不计入对错 */
-function strictMetrics(run) {
-  const contradicts = run.relations.filter((r) => r.kind === "contradicts");
-  const duplicates = run.relations.filter((r) => r.kind === "duplicates");
-
-  const truthContradicts = new Set(TRUTH.contradicts.map(([a, b]) => key(a, b)));
-  const truthDuplicates = new Set(TRUTH.duplicates.map(([a, b]) => key(a, b)));
-
-  const hitContradicts = contradicts.filter((r) => truthContradicts.has(key(r.source, r.target))).length;
-  const falseContradicts = contradicts.length - hitContradicts;
-  const hitDuplicates = duplicates.filter((r) => truthDuplicates.has(key(r.source, r.target))).length;
-
-  // E 组是七条互不相关的学习方法，它们之间不该出现强关联
-  const groupE = new Set(["e1", "e2", "e3", "e4", "e5", "e6", "e7"]);
-  const eCross = run.relations.filter((r) => groupE.has(r.source) && groupE.has(r.target));
-
-  return {
-    矛盾召回: hitContradicts,
-    矛盾误报: falseContradicts,
-    重复召回: hitDuplicates,
-    E组误连: eCross.length,
-    关系数: run.relations.length,
-  };
-}
-
-const strict = results.map(strictMetrics);
-
-const summary = {
-  矛盾召回: `${avg(strict.map((e) => e.矛盾召回)).toFixed(1)} / 2`,
-  矛盾误报: avg(strict.map((e) => e.矛盾误报)).toFixed(1),
-  重复召回: `${avg(strict.map((e) => e.重复召回)).toFixed(1)} / 1`,
-  "E组误连（7 条无关素材间）": avg(strict.map((e) => e.E组误连)).toFixed(1),
-  平均关系数: avg(strict.map((e) => e.关系数)).toFixed(1),
-  平均耗时: `${(avg(evaluated.map((e) => e.elapsed)) / 1000).toFixed(1)}s`,
-  平均tokens: Math.round(avg(evaluated.map((e) => e.tokens))),
-};
-
-console.log("\n=== 汇总 ===");
-for (const [k, v] of Object.entries(summary)) console.log(`${k}: ${v}`);
-
-console.log("\n=== 每次明细 ===");
-evaluated.forEach((e, i) => {
-  console.log(
-    `#${i + 1} 关系${e.total} 矛盾${e.contradicts} 精度${(e.precision * 100).toFixed(0)}% ` +
-      `tokens${e.tokens} ${(e.elapsed / 1000).toFixed(1)}s`,
+function schema(suite) {
+  const ids = new Set(suite.sources.map((s) => s.id));
+  requireThat(
+    ids.size === suite.sources.length &&
+      [...ids].every((x) => typeof x === "string" && x && !x.includes("|")),
+    "Invalid source IDs",
   );
-});
+  const pairs = new Map();
+  const pair = (a, b) => {
+    requireThat(ids.has(a) && ids.has(b) && a !== b, "Unknown ID or self-link");
+    return key(a, b);
+  };
+  for (const [a, b, label] of suite.labels) {
+    const k = pair(a, b);
+    requireThat(
+      !pairs.has(k) && [...kinds, "none"].includes(label),
+      "Invalid or overlapping label: " + k,
+    );
+    pairs.set(k, label);
+  }
+  return { pair, pairs, n: (ids.size * (ids.size - 1)) / 2 };
+}
 
-/* 输出误判明细，便于写进报告 */
-const last = results[results.length - 1];
-const wrong = last.relations.filter((r) => !truthPairs.has(key(r.source, r.target)));
-console.log("\n=== 最后一次的未标注关系（人工复核用）===");
-for (const r of wrong.slice(0, 12)) {
-  console.log(`[${r.kind}] ${r.source} ↔ ${r.target} · ${r.reason}`);
+function metrics(tp, fp, fn) {
+  return {
+    tp,
+    fp,
+    fn,
+    precision: ratio(tp, tp + fp),
+    recall: ratio(tp, tp + fn),
+    f1: ratio(2 * tp, 2 * tp + fp + fn),
+  };
+}
+export function score(run, suite = suites.audit) {
+  const { pair, pairs, n } = schema(suite);
+  requireThat(Array.isArray(run?.relations), "Missing relations array");
+  const predictions = new Map();
+  let repeats = 0;
+  for (const edge of run.relations) {
+    const k = pair(edge?.source, edge?.target);
+    requireThat(
+      kinds.includes(edge.kind) &&
+        Number.isFinite(edge.strength) &&
+        edge.strength >= 0.45 &&
+        edge.strength <= 1,
+      "Invalid kind or API strength: " + k,
+    );
+    const old = predictions.get(k);
+    // Inconsistent duplicate outputs invalidate the run; never choose the answer matching gold.
+    if (old) {
+      requireThat(
+        old.kind === edge.kind && old.strength === edge.strength,
+        "Conflicting predictions: " + k,
+      );
+      repeats++;
+      continue;
+    }
+    predictions.set(k, edge);
+  }
+  const rows = Array.from(pairs, ([pair, expected]) => {
+    const edge = predictions.get(pair);
+    const predicted = edge?.kind ?? "none";
+    return {
+      pair,
+      expected,
+      predicted,
+      strength: edge?.strength ?? null,
+      correct: expected === predicted,
+    };
+  });
+  const review = [...predictions]
+    .filter(([k]) => !pairs.has(k))
+    .map(([pair, e]) => ({ pair, kind: e.kind, strength: e.strength, reason: e.reason ?? null }));
+  const count = (fn) => rows.filter(fn).length;
+  const perKind = Object.fromEntries(
+    kinds.map((k) => [
+      k,
+      metrics(
+        count((x) => x.expected === k && x.correct),
+        count((x) => x.predicted === k && !x.correct),
+        count((x) => x.expected === k && !x.correct),
+      ),
+    ]),
+  );
+  const sum = (field) => Object.values(perKind).reduce((n, m) => n + m[field], 0);
+  const e = rows.filter((r) => /^e[1-7]\|e[1-7]$/.test(r.pair) && r.expected === "none");
+  const eNoise = (threshold) => {
+    const hits = e.filter((r) => r.strength !== null && r.strength >= threshold).map((r) => r.pair);
+    return {
+      threshold,
+      count: hits.length,
+      denominator: e.length,
+      rate: ratio(hits.length, e.length),
+      pairs: hits,
+    };
+  };
+  const judged = predictions.size - review.length;
+  return {
+    possiblePairs: n,
+    labelledPairs: pairs.size,
+    uniquePredictions: predictions.size,
+    judgedPredictions: judged,
+    predictionCoverage: ratio(judged, predictions.size),
+    repeats,
+    typedMicro: metrics(sum("tp"), sum("fp"), sum("fn")),
+    perKind,
+    eForbiddenAny: eNoise(0.45),
+    eForbiddenStrong: eNoise(0.7),
+    rows,
+    review,
+  };
+}
+
+export function summarize(runs, suite = suites.audit) {
+  const attempts = runs.map((r, i) => {
+    try {
+      if (r?.failure) throw new Error(String(r.failure));
+      return { attempt: i + 1, score: score(r, suite) };
+    } catch (e) {
+      return { attempt: i + 1, error: e.message };
+    }
+  });
+  const valid = attempts.filter((a) => a.score);
+  const mean = (values) => {
+    const v = values.filter(Number.isFinite);
+    return {
+      value: ratio(
+        v.reduce((a, b) => a + b, 0),
+        v.length,
+      ),
+      defined: v.length,
+    };
+  };
+  const frequency = {};
+  for (const { score: s } of valid) {
+    for (const { pair, predicted } of s.rows) {
+      const bucket = (frequency[pair] ??= {});
+      bucket[predicted] = (bucket[predicted] ?? 0) + 1;
+    }
+  }
+  return {
+    requested: runs.length,
+    valid: valid.length,
+    failed: runs.length - valid.length,
+    meanTypedPrecision: mean(valid.map((a) => a.score.typedMicro.precision)),
+    meanTypedRecall: mean(valid.map((a) => a.score.typedMicro.recall)),
+    meanTokens: mean(valid.map((a) => runs[a.attempt - 1].tokens)),
+    meanElapsedMs: mean(valid.map((a) => runs[a.attempt - 1].elapsedMs)),
+    frequency,
+    attempts,
+  };
+}
+async function live(suite, endpoint) {
+  const start = performance.now();
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sources: suite.sources }),
+      signal: AbortSignal.timeout(75000),
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    return {
+      relations: data.relations,
+      tokens: data.tokens ?? null,
+      elapsedMs: Math.round(performance.now() - start),
+    };
+  } catch (e) {
+    return { failure: e.message, elapsedMs: Math.round(performance.now() - start) };
+  }
+}
+async function main() {
+  const { values: v } = parseArgs({
+    options: {
+      suite: { type: "string", default: "audit" },
+      live: { type: "boolean" },
+      replay: { type: "string" },
+      out: { type: "string" },
+    },
+  });
+  requireThat(Object.hasOwn(suites, v.suite), "Unknown suite");
+  const suite = suites[v.suite];
+  schema(suite);
+  requireThat(
+    Boolean(v.live) !== Boolean(v.replay),
+    "Choose --replay FILE or --live (may incur charges)",
+  );
+  const sourceHash = hash(suite.sources);
+  let runs, provenance;
+  if (v.live) {
+    const n = Number(process.env.EVAL_RUNS ?? 4);
+    requireThat(Number.isInteger(n) && n >= 1 && n <= 100, "EVAL_RUNS must be 1..100");
+    const endpoint = process.env.EVAL_ENDPOINT ?? "http://127.0.0.1:3000/api/relations";
+    runs = [];
+    provenance = {
+      mode: "live",
+      started: new Date().toISOString(),
+      model: process.env.EVAL_MODEL ?? null,
+      revision: process.env.EVAL_REVISION ?? null,
+    };
+    for (let i = 0; i < n; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 1500));
+      runs.push(await live(suite, endpoint));
+    }
+  } else {
+    const data = JSON.parse(await readFile(v.replay, "utf8"));
+    requireThat(
+      data.sourceHash === undefined || data.sourceHash === sourceHash,
+      "Source hash mismatch",
+    );
+    runs = Array.isArray(data) ? data : (data.runs ?? [data]);
+    provenance = {
+      mode: "replay",
+      inputHash: hash(data),
+      sourceHashVerified: data.sourceHash === sourceHash,
+    };
+  }
+  requireThat(Array.isArray(runs) && runs.length > 0, "No attempts");
+  const summary = summarize(runs, suite);
+  const result = {
+    version: 2,
+    suite: v.suite,
+    sourceHash,
+    labelHash: hash(suite.labels),
+    provenance,
+    runs,
+    summary,
+  };
+  const text = JSON.stringify(result, null, 2) + "\n";
+  if (v.out) await writeFile(v.out, text, { flag: "wx" });
+  else process.stdout.write(text);
+  if (summary.failed) process.exitCode = 2;
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => {
+    console.error(e.message);
+    process.exitCode = 1;
+  });
 }

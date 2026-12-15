@@ -1,48 +1,30 @@
 # 评测脚本
 
-三个脚本，用来量化「模型判得准不准」和「页面快不快」。技术报告第 5 节的数据就是这里跑出来的。
+## 关系判定评测
 
-> 这些脚本会**真实调用模型、消耗额度**。跑一轮关系评测约 3,300 tokens。
-
-## 前置
-
-服务要先跑起来（本地或线上都行）：
+从仓库根目录运行。需要 Node 20+，离线评测无需依赖。原报告的指标及新旧差异见[复核与验证方案](RELATIONS-AUDIT.md)。
 
 ```bash
-pnpm build && pnpm start        # 本地 http://127.0.0.1:3000
+node --test evals/relations.test.mjs
+python3 evals/relations-check.py
+node evals/relations.mjs --replay saved.json --suite audit
+node evals/relations.mjs --replay saved.json --suite bridge
 ```
 
-并确保服务端已配置 Key（见 `.env.example`）。
+输入支持单个 API 响应、响应数组或本工具的结果文件。每个响应需有 relations 数组，边包含 source、target、kind、strength。无输入哈希的旧文件需人工核实来源和顺序。audit 使用 20 条原材料和暂定标签，bridge 沿用五个历史正例供计分器对照。controls 使用另一组 8 条合成材料，单独运行。
 
-## 三种评测
-
-### 1. 关系判定质量
+以下为可选的真实请求，会消耗额度，需要先配置服务端模型。仅在明确要评测时执行。
 
 ```bash
-pnpm eval:relations
-
-# 指向线上、跑 6 轮
-EVAL_ENDPOINT=http://你的域名/api/relations EVAL_RUNS=6 pnpm eval:relations
+EVAL_RUNS=4 EVAL_ENDPOINT=http://127.0.0.1:3000/api/relations node evals/relations.mjs --live --out fresh.json
+node evals/relations.mjs --suite controls --live --out controls.json
 ```
 
-20 条人工设计素材，含 **2 对已知矛盾、1 对重复、2 对支持、7 条无关项**。输出：
+可用 EVAL_MODEL 和 EVAL_REVISION 记录实际服务配置，仅用于日志。输出文件不覆盖，勿重复命名。程序返回 1 代表参数或文件错误，2 代表有失败轮，需检查 summary.attempts。保存的结果可能含模型生成的理由，分享前请审核。
 
-```
-矛盾召回: 2.0 / 2
-矛盾误报: 0.3
-重复召回: 1.0 / 1
-E组误连（7 条无关素材间）: 4.0
-平均关系数: 13.0
-平均耗时: 12.3s
-平均tokens: 3302
-```
+## 其余评测
 
-关注两个数：
-
-- **矛盾召回**必须是 2/2——漏掉矛盾，核心功能就失效
-- **E 组误连**越低越好——它衡量"过度连接"
-
-脚本最后会打印未标注的关系，方便人工复核是否可辩护。
+问答与性能评测要求运行中的服务，涉及云模型时会消耗额度。
 
 ### 2. 问答质量
 
@@ -66,18 +48,3 @@ EVAL_BASE=http://你的域名 pnpm eval:perf
 ```
 
 模拟 **390×844 移动端 + 4G 网络 + 4 倍 CPU 降速**，输出落地页与工作台的 LCP、DCL、load。
-
-## 改完提示词怎么用
-
-1. 改 `app/api/relations/route.ts` 里的提示词
-2. 重新构建并部署
-3. `pnpm eval:relations` 跑同样 20 条
-4. 和上一次的数字对比
-
-**别只看单轮**——模型输出有随机性，至少跑 4 轮取平均，否则很容易把波动当改进。
-
-## 已知的评测局限
-
-- 20 条素材规模偏小，不能代表上百条的库
-- 真值由一个人标注，存在主观性
-- 只测了 DeepSeek-V4.1-Flash，换模型结论可能不同

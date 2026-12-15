@@ -74,7 +74,7 @@ pnpm build
 > 百分数是**本文库内的强度排名**，不是相似度评分——同一对素材换一批邻居，排名就会变。
 
 > 预置的 8 条素材全部是**真实公开材料**（Fortune / Anthropic / arXiv / APS），标题、日期、链接均可核对；正文为中文整理稿，引用以原文为准。
-> 其中 **s7（Copilot 提效 55.8%）与 s8（METR 实测慢 19%）是刻意选的一对矛盾证据**，用于演示冲突检测。
+> s7 的受控任务耗时缩短 55.8%，s8 的成熟仓库任务耗时增加 19%。请对照实验条件阅读，详见[评测复核](evals/RELATIONS-AUDIT.md)。
 
 ---
 
@@ -163,7 +163,7 @@ pnpm verify
 | `pnpm demo` | 构建后启动演示实例 |
 | `pnpm verify` | 设计规则 + 类型 + 单元测试 |
 | `pnpm test:e2e` | 浏览器冒烟测试（需先启动服务） |
-| `pnpm eval:relations` | 关系判定质量评测（20 条素材） |
+| `node evals/relations.mjs --live` | 关系判定质量评测（20 条素材） |
 | `pnpm eval:qa` | 问答质量抽测 |
 | `pnpm eval:perf` | 首屏性能测量（4G + 降速） |
 | `pnpm build:pdf` | 把技术报告渲染成 PDF |
