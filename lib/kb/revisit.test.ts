@@ -140,3 +140,28 @@ test("旧待补记录正常载入，新字段拒绝损坏数据且不保存正�
     );
   }
 });
+
+test("待补原文直查覆盖分词遗漏和特殊符号，限制为正文并保留可定位的上下文", () => {
+  for (const term of ["能耗", "C++", "证据", "AB[3]"]) {
+    const study = postpone(saved, 10, term);
+    const note = doc("n", "😃".repeat(110) + "此处提到" + term + "并附注。");
+    const found = first(study, [note]);
+    assert.equal(found.kind, "possible", term);
+    assert.ok(found.snippet?.includes(term));
+    assert.equal(resolveAnchor(found.anchor!, [note])?.quote, found.snippet);
+    assert.equal(first(dismiss(study, note), [note]).kind, "waiting");
+    assert.equal(first(study, [{ ...other, title: term, intent: term }]).kind, "waiting");
+  }
+  for (const term of ["AI", ".*", "a", "++"]) {
+    assert.equal(first(postpone(saved, 10, term), [doc("n", "email .* ++")]).kind, "waiting");
+  }
+});
+
+test("明确写出待补原话的正文优先，未找到原话时仍可用多个词项匹配", () => {
+  const q = postpone(saved, 10, "团队维护任务的记录");
+  const near = doc("near", "我们需要讨论维护文化的团队管理准则");
+  const exact = doc("exact", "本周团队维护任务的记录列在下方。");
+  assert.equal(first(q, [near, exact]).source?.id, "exact");
+  const evidence = doc("data", "维护任务清单和这周的团队记录。");
+  assert.equal(first(q, [evidence]).kind, "possible");
+});

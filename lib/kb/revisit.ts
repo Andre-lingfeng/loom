@@ -1,4 +1,5 @@
 import { anchorAt, resolveAnchor, validSet } from "./anchors.ts";
+import { contextRange, literalMatcher } from "./literal.ts";
 import { rank } from "./retrieval.ts";
 import { canonicalUrl } from "./source-url.ts";
 import type { Study } from "./study.ts";
@@ -159,10 +160,19 @@ function nextLead(study: Study, available: Source[], index: Map<string, Source>)
     } else fresh.push(s);
   }
   const docs = fresh.filter((s) => !knownText.has(body(s)) && !knownUrl.has(canonicalUrl(s.url)));
+  // The ranker intentionally omits some short or technical terms. An explicit
+  // gap such as "C++" still has a locatable answer when the body says it verbatim.
+  if ([...gap].length >= 2 && /[\p{L}\p{N}]/u.test(gap)) {
+    const find = literalMatcher(gap, true);
+    for (const s of docs) {
+      const match = find(s.text);
+      if (!match) continue;
+      const { start, end } = contextRange(s.text, match);
+      return describe(s, "possible", s.text.slice(start, end));
+    }
+  }
   for (const hit of matches(docs)) {
-    const source = index.get(hit.sourceId)!;
-    if (hit.hits >= 2 || (gap.length >= 2 && source.text.toLowerCase().includes(gap.toLowerCase())))
-      return describe(source, "possible", hit.snippet);
+    if (hit.hits >= 2) return describe(index.get(hit.sourceId)!, "possible", hit.snippet);
   }
   return waiting;
 }
