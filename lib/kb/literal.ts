@@ -5,9 +5,9 @@ export function literalMatcher(value: string, wholeToken = false) {
   const re = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
   const left = wholeToken && /^[a-z0-9]/i.test(term);
   const right = wholeToken && /[a-z0-9]$/i.test(term);
-  return (text: string) => {
+  return (text: string, from = 0) => {
     if (!term) return;
-    re.lastIndex = 0;
+    re.lastIndex = from;
     let hit;
     while ((hit = re.exec(text))) {
       const start = hit.index;

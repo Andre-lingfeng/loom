@@ -439,6 +439,28 @@ async function main() {
       s.history.length===1 && s.history[0].text==="先按任务分类。" && s.reviews.length===1;
   })()`);
   check("结束再恢复回顾，待补说明与原判断、核对记录分开保存", Boolean(revisitOpen && restored));
+  const beforeSearch = await page.evaluate('localStorage.getItem("loom.study.v1")');
+  await page.evaluate(`Array.from(document.querySelectorAll('aside nav button')).find(b=>b.textContent.includes("素材库"))?.click()`);
+  const openedLibrary = await page.waitFor(`!!document.querySelector('dialog[open] .lm-finder input')`);
+  const searchFor = (term) => page.evaluate(`(() => {
+    const input=document.querySelector(".lm-finder input");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,${JSON.stringify(term)});
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+  })()`);
+  let clue, foundText;
+  if (openedLibrary) {
+    await searchFor("正好是一对反证");
+    clue = await page.waitFor(`document.querySelector(".lm-library-preview b")?.textContent === "收藏理由"`);
+    await searchFor("55.8%");
+    await page.waitFor(`document.querySelector(".lm-library-preview b")?.textContent === "正文"`);
+    await page.evaluate(`document.querySelector(".lm-library-row .lm-option")?.click()`);
+    foundText = await page.waitFor(`document.querySelector(".lm-reading mark")?.textContent==="55.8%" &&
+      document.querySelector(".lm-match-tools")?.textContent.includes("第 3 段")`);
+    await page.evaluate(`document.querySelector('dialog [aria-label="关闭"]')?.click()`);
+    await page.waitFor(`!document.querySelector("dialog[open]")`);
+  }
+  const afterSearch = await page.evaluate('localStorage.getItem("loom.study.v1")');
+  check("收藏理由单列，正文搜索定位到第 3 段，浏览不修改判断", Boolean(clue && foundText && beforeSearch === afterSearch));
   const beforeCloud = await page.evaluate('localStorage.getItem("loom.study.v1")');
   await page.evaluate(`[...document.querySelectorAll(".lm-tabs button")].find(b=>b.textContent==="云端分析")?.click()`);
   const cloudOpen = await page.waitFor(

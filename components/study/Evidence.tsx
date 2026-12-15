@@ -126,23 +126,30 @@ export function Evidence({
 export function Reading({
   item,
   selected,
+  match,
+  attach,
+  metadata,
   cited,
   choose,
 }: {
   item: Source;
   selected?: Anchor;
+  match?: { start: number; end: number };
+  attach?: boolean;
+  metadata?: React.ReactNode;
   cited?: Anchor;
   choose?: (ref: Anchor) => void;
 }) {
   const paper = studyOf(item);
   const current = cited && resolveAnchor(cited, [item]) ? cited : null;
   const active = selected && resolveAnchor(selected, [item]) ? selected : null;
+  const range = match ?? (active?.kind === "text" ? active : undefined);
   return (
     <div className="lm-reading">
       <Emblem item={item} />
       <h2>{item.title}</h2>
       {item.thumbnail && <img src={item.thumbnail} alt="素材缩略图" />}
-      {item.intent && <p>收藏理由 · {item.intent}</p>}
+      {metadata ?? (item.intent && <p>收藏理由 · {item.intent}</p>)}
       {selected && !active && (
         <p role="alert" className="lm-warning">
           材料已变动，旧引用无法定位。请重新选择。
@@ -159,6 +166,7 @@ export function Reading({
               onClick={() => choose(anchorAt(item, 0, paper.excerpt.length, "paper"))}
             >
               <Quote size={14} />
+              {attach && "加入对照并"}
               {current?.kind === "paper" ? "已引用论文摘录" : "引用论文摘录"}
             </button>
           )}
@@ -177,17 +185,17 @@ export function Reading({
         {choose ? " · 可按段引用" : ""}
       </h3>
       {textParts(item.text).map(({ start, end }) => {
-        const marked = active?.kind === "text" && active.start < end && active.end > start;
+        const marked = range && range.start < end && range.end > start;
         return (
           <section key={start}>
             <p>
               {marked ? (
                 <>
-                  {item.text.slice(start, Math.max(start, active.start))}
+                  {item.text.slice(start, Math.max(start, range.start))}
                   <mark>
-                    {item.text.slice(Math.max(start, active.start), Math.min(end, active.end))}
+                    {item.text.slice(Math.max(start, range.start), Math.min(end, range.end))}
                   </mark>
-                  {item.text.slice(Math.min(end, active.end), end)}
+                  {item.text.slice(Math.min(end, range.end), end)}
                 </>
               ) : (
                 item.text.slice(start, end)
@@ -196,6 +204,7 @@ export function Reading({
             {choose && (
               <button className="lm-inline" onClick={() => choose(anchorAt(item, start, end))}>
                 <Quote size={14} />
+                {attach && "加入对照并"}
                 {current?.kind === "text" && current.start === start && current.end === end
                   ? "已引用此段"
                   : "引用此段"}

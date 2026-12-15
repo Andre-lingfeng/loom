@@ -56,8 +56,10 @@ import type { Notebook, Study } from "@/lib/kb/study";
 import type { Anchor } from "@/lib/kb/anchors";
 import { proposalsFor, resolveAnchor, validSet } from "@/lib/kb/anchors";
 import { LoomMark, Threadscape } from "./Threadscape";
-import { Emblem, Evidence, Reading } from "./Evidence";
+import { Evidence, Reading } from "./Evidence";
 
+import { Catalog, CatalogReader } from "./Catalog";
+import { addToStudy, citeFromLibrary, isArchived } from "@/lib/kb/catalog";
 import { Backlinks, RevisitPanel } from "./RevisitPanel";
 import { clearFollowUp, postpone, withMaterials } from "@/lib/kb/revisit";
 import { ReviewPanel, ReviewLog } from "./ReviewPanel";
@@ -245,7 +247,7 @@ export function StudyDesk() {
     setNotice(message);
     timer.current = setTimeout(() => setNotice(""), 2300);
   }
-  function persist(next: Notebook, volatile = false, sources?: Source[]) {
+  function persist(next: Notebook, volatile = false, sources?: Source[], metadataOnly = false) {
     if (!ready) return false;
     if (volatile) setBook(next);
     if (blocked.current) return false;
@@ -258,7 +260,10 @@ export function StudyDesk() {
         setError("本地研究已更新。请导出草稿，再刷新页面。");
         return false;
       }
-      writeChanges({ book: next, ...(sources ? { sources, edges: null } : {}) });
+      writeChanges({
+        book: next,
+        ...(sources ? { sources, ...(metadataOnly ? {} : { edges: null }) } : {}),
+      });
       saved.current = capture();
       if (sources) setAll(sources);
       if (!volatile) setBook(next);
@@ -580,9 +585,63 @@ export function StudyDesk() {
       .toLowerCase()
       .includes(filter.toLowerCase()),
   );
-  const materials = (mode === "choose" ? visible : all).filter((s) =>
-    [s.title, s.text, s.intent, ...s.tags].join(" ").toLowerCase().includes(filter.toLowerCase()),
-  );
+  const catalog =
+    mode === "read"
+      ? back === "library" || back === "choose"
+        ? back
+        : null
+      : mode === "library" || mode === "choose"
+        ? mode
+        : null;
+  function saveIntent(source: Source, value: string) {
+    if (isArchived(source)) return false;
+    const next = { ...source, intent: value || undefined };
+    if (
+      !persist(
+        book,
+        false,
+        all.map((s) => (s.id === source.id ? next : s)),
+        true,
+      )
+    )
+      return false;
+    setReading(next);
+    return true;
+  }
+  function attachCitation(source: Source, r: Anchor) {
+    if (
+      replacing(refs, [r]) &&
+      !window.confirm("用本次选段替换草稿中的旧引用吗？已保存的判断不受影响。")
+    )
+      return;
+    try {
+      if (!update(citeFromLibrary(notebook, source, r, Date.now()))) return;
+      setEditing(true);
+      setMode(null);
+      flash("已引用到判断草稿");
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLTextAreaElement>(".lm-editor textarea")?.focus(),
+      );
+    } catch {
+      setError("引用已失效，请回到素材库重新选段。");
+    }
+  }
+  function applySelection() {
+    const remaining = refs.filter((r) => selection.includes(r.sourceId));
+    if (
+      composing &&
+      remaining.length !== refs.length &&
+      !window.confirm("移出素材也会移除草稿中对应的引用。已保存的判断不受影响，继续吗？")
+    )
+      return;
+    if (
+      update({
+        ...withMaterials(notebook, selection, Date.now()),
+        refs: composing ? remaining : undefined,
+      })
+    )
+      setMode(null);
+  }
   const search = (placeholder: string) => (
     <label className="lm-search">
       <Search size={17} />
@@ -1066,13 +1125,15 @@ export function StudyDesk() {
       <dialog
         className={
           "lm-dialog" +
-          (mode === "menu"
-            ? " lm-menu"
-            : mode === "review"
-              ? " lm-review-dialog"
-              : mode === "revisit"
-                ? " lm-return-dialog"
-                : "")
+          (catalog
+            ? " lm-library-dialog"
+            : mode === "menu"
+              ? " lm-menu"
+              : mode === "review"
+                ? " lm-review-dialog"
+                : mode === "revisit"
+                  ? " lm-return-dialog"
+                  : "")
         }
         ref={dialog}
         aria-label={mode ? titles[mode] : "对话框"}
@@ -1192,82 +1253,31 @@ export function StudyDesk() {
                   </div>
                 </form>
               )}
-              {(mode === "library" || mode === "choose") && (
-                <>
-                  {search("搜索素材标题或正文")}
-                  <div className="lm-options">
-                    {materials.map((s) => {
-                      const checked = selection.includes(s.id);
-                      return (
-                        <button
-                          className="lm-option"
-                          key={s.id}
-                          aria-pressed={mode === "choose" ? checked : undefined}
-                          onClick={() =>
-                            mode === "library"
-                              ? showSource(s, "library")
-                              : setSelection(
-                                  checked
-                                    ? selection.filter((id) => id !== s.id)
-                                    : [...selection, s.id],
-                                )
-                          }
-                        >
-                          <Emblem item={s} />
-                          <span>
-                            {s.title}
-                            <small>
-                              {s.absorbedBy || s.supersededBy ? "已归档 · " : ""}
-                              {{ url: "网页", image: "图片", file: "文件", text: "文本" }[s.kind]}
-                              {s.intent ? " · " + s.intent : ""}
-                            </small>
-                          </span>
-                          {mode === "choose" ? (
-                            <i>{checked && <Check size={14} />}</i>
-                          ) : (
-                            <ChevronRight size={16} />
-                          )}
-                        </button>
-                      );
-                    })}
-                    {!materials.length && <p>没有找到相关素材</p>}
-                  </div>
-                  <div className="lm-actions">
-                    {mode === "choose" ? (
-                      <>
-                        <span>已选 {selection.length} 条</span>
-                        <button
-                          className="lm-primary"
-                          onClick={() => {
-                            if (
-                              update({
-                                ...withMaterials(notebook, selection, Date.now()),
-                                refs: composing
-                                  ? refs.filter((r) => selection.includes(r.sourceId))
-                                  : undefined,
-                              })
-                            )
-                              setMode(null);
-                          }}
-                        >
-                          应用选择
-                          <Check size={16} />
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        className="lm-primary"
-                        onClick={() => {
-                          open("add");
-                          setAttach(false);
-                        }}
-                      >
-                        <Plus size={16} />
-                        添加素材
-                      </button>
-                    )}
-                  </div>
-                </>
+              {catalog && (
+                <Catalog
+                  sources={all}
+                  studies={book.studies}
+                  current={notebook}
+                  choose={catalog === "choose"}
+                  selected={catalog === "choose" ? selection : notebook.ids}
+                  inspect={(source) => showSource(source, catalog)}
+                  hidden={mode === "read"}
+                  query={filter}
+                  setQuery={setFilter}
+                  locked={!ready || blocked.current}
+                  toggle={(s) => {
+                    if (catalog === "library") return update(addToStudy(notebook, s, Date.now()));
+                    setSelection((prev) =>
+                      prev.includes(s.id) ? prev.filter((id) => id !== s.id) : [...prev, s.id],
+                    );
+                    return true;
+                  }}
+                  apply={applySelection}
+                  add={() => {
+                    open("add");
+                    setAttach(false);
+                  }}
+                />
               )}
               {(mode === "notes" || mode === "find" || mode === "stars") && (
                 <>
@@ -1308,7 +1318,19 @@ export function StudyDesk() {
               {mode === "add" && (
                 <ImportSource add={add} attachDefault={attach} temporary={connection.temporary} />
               )}
-              {mode === "read" && reading && (
+              {mode === "read" && reading && catalog && (
+                <CatalogReader
+                  key={reading.id}
+                  source={reading}
+                  query={filter}
+                  locked={!ready || blocked.current}
+                  cited={refs.find((r) => r.sourceId === reading.id)}
+                  attached={notebook.ids.includes(reading.id)}
+                  save={catalog === "library" ? (value) => saveIntent(reading, value) : undefined}
+                  choose={catalog === "library" ? (r) => attachCitation(reading, r) : undefined}
+                />
+              )}
+              {mode === "read" && reading && !catalog && (
                 <Reading
                   item={reading}
                   selected={readingRef}
@@ -1316,7 +1338,7 @@ export function StudyDesk() {
                   choose={!back && notebook.ids.includes(reading.id) ? chooseRef : undefined}
                 />
               )}
-              {mode === "read" && reading && (
+              {mode === "read" && reading && catalog !== "choose" && (
                 <Backlinks source={reading} studies={book.studies} open={fromSource} />
               )}
               {mode === "history" && (
@@ -1358,6 +1380,12 @@ export function StudyDesk() {
               )}
               {mode === "help" && (
                 <div className="lm-log">
+                  <article>
+                    <h3>查找并引用素材</h3>
+                    <p>
+                      在素材库里输入原文中的字词。标题、正文优先显示，收藏理由和标签单列。点素材可切换匹配位置，按段引用。只点「加入对照」会保留原有引用。「已引用」统计能从正式判断定位到的有效引用，包含历史版本。
+                    </p>
+                  </article>
                   <article>
                     <h3>研究回顾</h3>
                     <p>
