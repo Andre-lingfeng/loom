@@ -1,8 +1,10 @@
 "use client";
 
+import { SidebarScroll } from "./SidebarScroll";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine,
+  DatabaseBackup,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
@@ -39,8 +41,6 @@ import {
 import type { FormEvent } from "react";
 import type { Source } from "@/lib/kb/types";
 import {
-  bookKey,
-  readBook,
   exampleBook,
   library,
   suggestEvidence,
@@ -59,7 +59,17 @@ import { Emblem, Evidence, Reading } from "./Evidence";
 import { CloudAnalysis } from "./CloudAnalysis";
 import { useStudyModel, ModelPanel } from "./ModelAccess";
 
+import { openWorkspace, isWorkspaceKey, pausedMessage } from "@/lib/kb/workspace";
+import { capture, ensureCurrent, persist as writeChanges } from "@/lib/kb/persistence";
+import type { RawState } from "@/lib/kb/persistence";
+import { getPoint, undo } from "@/lib/kb/checkpoint";
+import { isExample } from "@/lib/kb/papers";
+import { ImportSource } from "./ImportSource";
+import type { NewItem } from "./ImportSource";
+import { DataPanel } from "./DataPanel";
+
 const titles = {
+  data: "数据与备份",
   model: "模型接入",
   new: "新建研究",
   edit: "修改问题",
@@ -108,16 +118,18 @@ export function StudyDesk() {
   const [back, setBack] = useState<Mode | null>(null);
   const [attach, setAttach] = useState(true);
   const [custom, setCustom] = useState("");
-  const [formError, setFormError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
-  const saved = useRef<string | null>(null);
+  const saved = useRef<RawState | null>(null);
+  const [initialError, setInitialError] = useState("");
+  const [all, setAll] = useState(() => library(exampleBook()));
   const blocked = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const notebook = book.studies.find((s) => s.id === book.active) ?? book.studies[0];
-  const all = useMemo(() => library(book), [book.added]);
+  const visible = useMemo(() => all.filter((s) => !s.absorbedBy && !s.supersededBy), [all]);
   const picked = useMemo(
-    () => notebook.ids.map((id) => all.find((s) => s.id === id)).filter((s): s is Source => !!s),
-    [all, notebook.ids],
+    () =>
+      notebook.ids.map((id) => visible.find((s) => s.id === id)).filter((s): s is Source => !!s),
+    [visible, notebook.ids],
   );
   const proposals = useMemo(
     () => proposalsFor(notebook.question, picked),
@@ -147,28 +159,45 @@ export function StudyDesk() {
     (last.question !== notebook.question || last.ids?.join(",") !== notebook.ids.join(","));
   const withNotes = book.studies.filter((s) => s.history.length > 0);
   const pinned = book.studies.filter((s) => s.starred);
-  const selectedBoth = ["s7", "s8"].every((id) => notebook.ids.includes(id));
-  const relatedContext = ["s4", "s5"].every((id) => notebook.ids.includes(id));
+  const selectedBoth = ["s7", "s8"].every((id) => picked.some((s) => s.id === id && isExample(s)));
+  const relatedContext = ["s4", "s5"].every((id) =>
+    picked.some((s) => s.id === id && isExample(s)),
+  );
+  const copyLabel = (s: Study) => {
+    const suffix = s.id.match(/~(\d+)$/);
+    return suffix ? "导入副本 " + suffix[1] + " · " : "";
+  };
   const label = (s: Study) =>
     s.question === examples.find((q) => q.id === s.id)?.question ? exampleTitles[s.id] : s.question;
 
   useEffect(() => {
-    try {
-      saved.current = localStorage.getItem(bookKey);
-      setBook(readBook(saved.current));
-    } catch {
-      blocked.current = true;
-      setError("研究记录无法读取。已停止写入，当前显示示例。");
-    }
+    let current = true;
     function otherTab(e: StorageEvent) {
-      if (e.key === bookKey || e.key === null) {
-        blocked.current = true;
-        setError("另一页面更改了研究记录，请先导出本页草稿，再刷新页面。");
-      }
+      if (e.storageArea !== localStorage || !isWorkspaceKey(e.key) || !saved.current) return;
+      try {
+        ensureCurrent(saved.current);
+        return;
+      } catch {}
+      blocked.current = true;
+      setError("另一页面更新了素材或研究。请先导出未保存的草稿，再刷新页面。");
     }
     window.addEventListener("storage", otherTab);
-    setReady(true);
+    openWorkspace({ study: true })
+      .then((result) => {
+        if (!current) return;
+        saved.current = result.raw;
+        setAll(result.sources);
+        setBook(result.book);
+        if (result.migrating) flash("旧版研究已迁移，已保留还原点");
+        setReady(true);
+      })
+      .catch((e) => {
+        if (!current) return;
+        blocked.current = true;
+        setInitialError(e instanceof Error ? e.message : "无法读取本机数据");
+      });
     return () => {
+      current = false;
       window.removeEventListener("storage", otherTab);
       clearTimeout(timer.current);
     };
@@ -202,19 +231,22 @@ export function StudyDesk() {
     setNotice(message);
     timer.current = setTimeout(() => setNotice(""), 2300);
   }
-  function persist(next: Notebook, volatile = false) {
+  function persist(next: Notebook, volatile = false, sources?: Source[]) {
     if (!ready) return false;
     if (volatile) setBook(next);
     if (blocked.current) return false;
     try {
-      if (localStorage.getItem(bookKey) !== saved.current) {
+      if (!saved.current) return false;
+      try {
+        ensureCurrent(saved.current);
+      } catch {
         blocked.current = true;
         setError("本地研究已更新。请导出草稿，再刷新页面。");
         return false;
       }
-      const raw = JSON.stringify(next);
-      localStorage.setItem(bookKey, raw);
-      saved.current = raw;
+      writeChanges({ book: next, ...(sources ? { sources, edges: null } : {}) });
+      saved.current = capture();
+      if (sources) setAll(sources);
       if (!volatile) setBook(next);
       setError("");
       return true;
@@ -232,8 +264,7 @@ export function StudyDesk() {
   function open(next: Mode) {
     setFilter("");
     setCustom(next === "edit" ? notebook.question : "");
-    setSelection(notebook.ids);
-    setFormError("");
+    setSelection(picked.map((s) => s.id));
     setAttach(true);
     setBack(null);
     setMode(next);
@@ -279,38 +310,29 @@ export function StudyDesk() {
     setMode(null);
     window.scrollTo(0, 0);
   }
-  function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const values = new FormData(e.currentTarget);
-    const read = (name: string) => String(values.get(name) || "").trim();
-    const title = read("title"),
-      text = read("text"),
-      url = read("url");
-    if (!text || !title) {
-      setFormError("请填写标题和正文");
-      return;
+  function add(input: NewItem, attach: boolean) {
+    const same = all.find(
+      (s) =>
+        s.text === input.text &&
+        s.title === input.title &&
+        s.url === input.url &&
+        s.kind === input.kind &&
+        s.thumbnail === input.thumbnail,
+    );
+    if (same?.absorbedBy || same?.supersededBy) {
+      throw new Error("相同素材已归档，可在经典工作台查看。");
     }
-    if (url && !/^https?:\/\//i.test(url)) {
-      setFormError("仅支持 http 或 https 来源链接");
-      return;
+    if (same && (!attach || notebook.ids.includes(same.id))) {
+      throw new Error("这份素材已在库中，未重复保存。");
     }
-    const source: Source = {
-      id: uid(),
-      title,
-      kind: url ? "url" : "text",
-      url: url || undefined,
-      text,
-      tags: [],
-      summary: text.slice(0, 145) + (text.length > 145 ? "…" : ""),
-      createdAt: Date.now(),
-      openedAt: Date.now(),
-    };
+    const now = Date.now();
+    const source: Source = same ?? { ...input, id: uid(), createdAt: now, openedAt: now };
     const studies = book.studies.map((s) =>
       s.id === notebook.id && attach ? { ...s, ids: [...s.ids, source.id] } : s,
     );
-    if (persist({ ...book, added: [source, ...book.added], studies })) {
+    if (persist({ ...book, studies }, false, same ? undefined : [source, ...all])) {
       setMode(null);
-      flash(attach ? "已加入当前研究" : "素材已保存到本机");
+      flash(same ? "已从素材库加入对照" : attach ? "已加入当前研究" : "素材已保存到本机");
     }
   }
   function save() {
@@ -409,52 +431,61 @@ export function StudyDesk() {
       <button className="lm-primary lm-create" onClick={() => open("new")}>
         <Plus size={18} /> 新建研究
       </button>
-      <nav aria-label="研究区">
-        <button
-          className="lm-active"
-          onClick={() => {
-            setMode(null);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-        >
-          <PanelTop />
-          研究台
-        </button>
-        <button onClick={() => open("library")}>
-          <LibraryBig />
-          素材库<small>{all.length}</small>
-        </button>
-        <button onClick={() => open("notes")}>
-          <NotebookPen />
-          我的判断{withNotes.length > 0 && <small>{withNotes.length}</small>}
-        </button>
-        <button onClick={() => open("stars")}>
-          <Star />
-          星标研究{pinned.length > 0 && <small>{pinned.length}</small>}
-        </button>
-      </nav>
-      <div className="lm-side-label">
-        研究记录
-        <button title="查找研究  Ctrl / ⌘ K" aria-label="查找研究" onClick={() => open("find")}>
-          <Search size={16} />
-        </button>
-      </div>
-      <div className="lm-records">
-        {book.studies.map((s) => (
+      <SidebarScroll>
+        <nav aria-label="研究区">
           <button
-            key={s.id}
-            onClick={() => jump(s)}
-            aria-current={s.id === book.active ? "page" : undefined}
-            title={s.question}
+            className="lm-active"
+            onClick={() => {
+              setMode(null);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
           >
-            <MessageSquare size={15} />
-            <span>{label(s)}</span>
-            {s.deferred && <small className="lm-wait">待补</small>}
-            {s.starred && <Star size={13} fill="currentColor" />}
+            <PanelTop />
+            研究台
           </button>
-        ))}
-      </div>
+          <button onClick={() => open("library")}>
+            <LibraryBig />
+            素材库<small>{visible.length}</small>
+          </button>
+          <button onClick={() => open("notes")}>
+            <NotebookPen />
+            我的判断{withNotes.length > 0 && <small>{withNotes.length}</small>}
+          </button>
+          <button onClick={() => open("stars")}>
+            <Star />
+            星标研究{pinned.length > 0 && <small>{pinned.length}</small>}
+          </button>
+        </nav>
+        <div className="lm-side-label">
+          研究记录
+          <button title="查找研究  Ctrl / ⌘ K" aria-label="查找研究" onClick={() => open("find")}>
+            <Search size={16} />
+          </button>
+        </div>
+        <div className="lm-records">
+          {book.studies.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => jump(s)}
+              aria-current={s.id === book.active ? "page" : undefined}
+              title={copyLabel(s) + s.question}
+            >
+              <MessageSquare size={15} />
+              <span>
+                {copyLabel(s)}
+                {label(s)}
+              </span>
+              {s.deferred && <small className="lm-wait">待补</small>}
+              {s.starred && <Star size={13} fill="currentColor" />}
+            </button>
+          ))}
+        </div>
+      </SidebarScroll>
       <div className="lm-foot">
+        <button onClick={() => open("data")}>
+          <DatabaseBackup size={17} />
+          数据与备份
+        </button>
         <button onClick={() => open("model")}>
           <PlugZap size={17} /> 模型接入
         </button>
@@ -476,8 +507,8 @@ export function StudyDesk() {
   const matching = list.filter((s) =>
     (s.question + " " + (s.history[0]?.text ?? "")).toLowerCase().includes(filter.toLowerCase()),
   );
-  const materials = all.filter((s) =>
-    (s.title + " " + s.text).toLowerCase().includes(filter.toLowerCase()),
+  const materials = (mode === "choose" ? visible : all).filter((s) =>
+    [s.title, s.text, s.intent, ...s.tags].join(" ").toLowerCase().includes(filter.toLowerCase()),
   );
   const search = (placeholder: string) => (
     <label className="lm-search">
@@ -492,6 +523,58 @@ export function StudyDesk() {
       />
     </label>
   );
+  if (initialError) {
+    const paused = initialError === pausedMessage;
+    return (
+      <main className="loom-desk lm-rescue">
+        <section>
+          <LoomMark />
+          <h1>{paused ? "已回退到迁移前" : "本机数据未载入"}</h1>
+          <p>
+            {paused
+              ? "旧版原始数据已恢复。重新合并后即可继续使用共享素材库。"
+              : initialError + "。原数据已保留，本页已停止写入。"}
+          </p>
+          {paused ? (
+            <>
+              <button
+                className="lm-primary"
+                onClick={async () => {
+                  try {
+                    await openWorkspace({ resume: true, study: true });
+                    window.location.reload();
+                  } catch (e) {
+                    setInitialError((e as Error).message);
+                  }
+                }}
+              >
+                重新迁移
+              </button>
+              <button
+                className="lm-outline"
+                onClick={async () => {
+                  try {
+                    const previous = await getPoint();
+                    if (!previous) throw new Error("还原点不存在");
+                    await undo("last", previous.at);
+                    window.location.reload();
+                  } catch (e) {
+                    setInitialError((e as Error).message);
+                  }
+                }}
+              >
+                撤销回退
+              </button>
+            </>
+          ) : (
+            <button className="lm-outline" onClick={() => window.location.reload()}>
+              重新读取
+            </button>
+          )}
+        </section>
+      </main>
+    );
+  }
   return (
     <div className={"loom-desk" + (collapsed ? " lm-compact" : "")}>
       <aside className="lm-side">{sidebar}</aside>
@@ -547,7 +630,10 @@ export function StudyDesk() {
         <div className="lm-sheet">
           {error && (
             <p className="lm-warning" role="alert">
-              {error}
+              {error}{" "}
+              <button className="lm-inline" onClick={() => window.location.reload()}>
+                刷新页面
+              </button>
             </p>
           )}
           <section className="lm-hero">
@@ -580,6 +666,9 @@ export function StudyDesk() {
             </div>
           </section>
           <section aria-label="研究材料">
+            {picked.length < notebook.ids.length && (
+              <p className="lm-warning">已归档或缺失的素材已移出本次对照。历史判断仍可回看。</p>
+            )}
             <div className="lm-tabs">
               <button aria-pressed={view === "compare"} onClick={() => setView("compare")}>
                 <Columns2 />
@@ -587,7 +676,8 @@ export function StudyDesk() {
               </button>
               <button aria-pressed={view === "extract"} onClick={() => setView("extract")}>
                 <Quote />
-                {picked.length > 0 && picked.every((s) => s.id === "s7" || s.id === "s8")
+                {picked.length > 0 &&
+                picked.every((s) => isExample(s) && (s.id === "s7" || s.id === "s8"))
                   ? "原文摘录"
                   : "素材摘录"}
               </button>
@@ -936,8 +1026,15 @@ export function StudyDesk() {
                                 )
                           }
                         >
-                          <Emblem id={s.id} />
-                          <span>{s.title}</span>
+                          <Emblem item={s} />
+                          <span>
+                            {s.title}
+                            <small>
+                              {s.absorbedBy || s.supersededBy ? "已归档 · " : ""}
+                              {{ url: "网页", image: "图片", file: "文件", text: "文本" }[s.kind]}
+                              {s.intent ? " · " + s.intent : ""}
+                            </small>
+                          </span>
                           {mode === "choose" ? (
                             <i>{checked && <Check size={14} />}</i>
                           ) : (
@@ -994,6 +1091,7 @@ export function StudyDesk() {
                       <button key={s.id} className="lm-option" onClick={() => jump(s)}>
                         <BookOpen size={18} />
                         <span>
+                          {copyLabel(s)}
                           {s.question}
                           {s.history.length > 0 && <small>{s.history[0].text}</small>}
                         </span>
@@ -1015,52 +1113,14 @@ export function StudyDesk() {
                   )}
                 </>
               )}
+              {mode === "data" && (
+                <DataPanel
+                  disabled={blocked.current || !!error || !ready}
+                  baseline={saved.current}
+                />
+              )}
               {mode === "add" && (
-                <form onSubmit={add}>
-                  <label>
-                    标题
-                    <input
-                      required
-                      name="title"
-                      data-focus
-                      maxLength={180}
-                      placeholder="给素材起个名字"
-                    />
-                  </label>
-                  <label>
-                    素材正文
-                    <textarea
-                      required
-                      name="text"
-                      rows={5}
-                      placeholder="粘贴原文、读书笔记或访谈摘录…"
-                      maxLength={50000}
-                    />
-                  </label>
-                  <label>
-                    来源链接（选填）
-                    <input type="url" name="url" placeholder="https://" />
-                  </label>
-                  <label className="lm-tick">
-                    <input
-                      type="checkbox"
-                      checked={attach}
-                      onChange={(e) => setAttach(e.target.checked)}
-                    />
-                    加入当前研究
-                  </label>
-                  {formError && (
-                    <p role="alert" className="lm-warning">
-                      {formError}
-                    </p>
-                  )}
-                  <div className="lm-actions">
-                    <button className="lm-primary">
-                      <Plus size={16} />
-                      保存素材
-                    </button>
-                  </div>
-                </form>
+                <ImportSource add={add} attachDefault={attach} temporary={connection.temporary} />
               )}
               {mode === "read" && reading && (
                 <Reading
@@ -1106,7 +1166,8 @@ export function StudyDesk() {
                   <article>
                     <h3>从一个问题开始</h3>
                     <p>
-                      点击「新建研究」，从本机的示例和你添加的文本中检索。点「调整素材」可以自行选取来源，也可以在素材库中查看全文。
+                      点击「新建研究」，从共享素材库中检索。点「添加素材」可以粘贴文字、读取网页、导入
+                      PDF、文本文件或图片。点「调整素材」可以自行选取来源，也可以在素材库中查看全文。
                     </p>
                   </article>
                   <article>
@@ -1132,7 +1193,7 @@ export function StudyDesk() {
                   <article>
                     <h3>数据和快捷键</h3>
                     <p>
-                      预览使用独立的浏览器存储，和经典工作台互不影响。清除网站数据会丢失记录，请先用顶部导出按钮保留笔记。⌘
+                      研究台与经典工作台在同一浏览器站点共享素材，已归档材料不参与新研究。清除网站数据前，请从「数据与备份」导出完整备份。⌘
                       或 Ctrl + K 查找研究，⌘ 或 Ctrl + Enter 保存判断。
                     </p>
                   </article>

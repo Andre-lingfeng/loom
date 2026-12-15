@@ -12,9 +12,7 @@ async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
       await img.decode();
       return img;
     } catch {
-      throw new Error(
-        "这张图片浏览器无法解码，可能是 HEIC 或损坏文件。请换成 JPG / PNG 再试。",
-      );
+      throw new Error("这张图片浏览器无法解码，可能是 HEIC 或损坏文件。请换成 JPG / PNG 再试。");
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -22,9 +20,7 @@ async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
 }
 
 /** 一次解码，同时产出「送模型的清晰图」和「存本地的缩略图」 */
-async function toDataUrls(
-  file: File,
-): Promise<{ image: string; thumb: string }> {
+export async function toDataUrls(file: File): Promise<{ image: string; thumb: string }> {
   const bitmap = await decode(file);
   const naturalWidth = "naturalWidth" in bitmap ? bitmap.naturalWidth : bitmap.width;
   const naturalHeight = "naturalHeight" in bitmap ? bitmap.naturalHeight : bitmap.height;
@@ -88,8 +84,17 @@ export async function extractImageText(
 
   const { image, thumb } = await toDataUrls(file);
 
+  return recognizeImage({ image, thumb }, vision);
+}
+
+export async function recognizeImage(
+  { image, thumb }: { image: string; thumb: string },
+  vision: { apiKey: string; model: string; baseUrl: string },
+  signal?: AbortSignal,
+) {
   const response = await fetch("/api/vision", {
     method: "POST",
+    signal,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       image,

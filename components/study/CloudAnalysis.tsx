@@ -454,7 +454,7 @@ export function CloudAnalysis({
         <div className="lm-cloud-sources">
           {sources.map((s, i) => (
             <button key={s.id} onClick={() => inspect(s)} title={s.title}>
-              <Emblem id={s.id} />
+              <Emblem item={s} />
               <span>
                 [{i + 1}] {studyOf(s)?.name ?? s.title}
               </span>

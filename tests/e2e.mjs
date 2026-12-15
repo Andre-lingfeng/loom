@@ -345,7 +345,7 @@ async function main() {
     check("同 ID 备份导入恢复判断和双向归档", !!merged);
   }
 
-  /* ---------- 5. 新研究台可以核对原文，记录和经典版隔离 ---------- */
+  /* ---------- 5. 研究台与经典版共享素材，修改研究记录不应改写素材 ---------- */
   const classic = await page.evaluate('localStorage.getItem("loom.kb.v1")');
   await page.send("Page.navigate", { url: BASE + "/study" });
   const deskReady = await page.waitFor(
@@ -417,6 +417,59 @@ async function main() {
   check("云端分析三个入口就绪，切换功能不改研究记录", Boolean(cloudOpen && questionReady && briefReady && beforeCloud===unchanged));
   const afterDesk = await page.evaluate('localStorage.getItem("loom.kb.v1")');
   check("研究台星标不覆盖经典版知识库", Boolean(marked && classic && classic === afterDesk));
+  // Fill this isolated browser profile with enough records to force scrolling.
+  await page.evaluate(`(() => {
+    const b = JSON.parse(localStorage.getItem("loom.study.v1"));
+    for (let i=0; i<70; i++) b.studies.push({id:"test-"+i,question:"测试研究 "+i,ids:[],history:[]});
+    localStorage.setItem("loom.study.v1",JSON.stringify(b));
+    location.reload();
+  })()`);
+  const rail = await page.waitFor(`(() => {
+    const scroller = document.querySelector("aside .lm-scroll");
+    if (document.querySelectorAll("aside .lm-records button").length<70 ||
+        !scroller || scroller.scrollHeight<=scroller.clientHeight) return false;
+    const r = scroller.getBoundingClientRect();
+    return {x:Math.round(r.left+45), y:Math.round(r.top+55),
+      top:document.querySelector("aside .lm-create").getBoundingClientRect().top,
+      foot:document.querySelector("aside .lm-foot").getBoundingClientRect().top,body:scrollY};
+  })()`);
+  const scroller = 'document.querySelector("aside .lm-scroll")';
+  async function wheel(deltaY) {
+    await page.send("Input.dispatchMouseEvent", {
+      type: "mouseWheel", x: rail.x, y: rail.y, deltaX: 0, deltaY,
+    });
+  }
+  let independent = false;
+  let dragged = false;
+  if (rail) {
+    const stationary = `scrollY===${rail.body}
+      && document.querySelector("aside .lm-create").getBoundingClientRect().top===${rail.top}
+      && document.querySelector("aside .lm-foot").getBoundingClientRect().top===${rail.foot}`;
+    await wheel(700);
+    const down = await page.waitFor(`${scroller}.scrollTop>200`);
+    const pinned = await page.evaluate(stationary);
+    await wheel(-900);
+    const back = await page.waitFor(`${scroller}.scrollTop===0`);
+    independent = !!(down && pinned && back);
+
+    const initial = await page.evaluate('localStorage.getItem("loom.study.v1")');
+    const row = await page.evaluate(`(() => {
+      const b = document.querySelectorAll("aside .lm-records button")[2].getBoundingClientRect();
+      return {x: Math.round(b.left+40), y: Math.round(b.top+b.height/2)};
+    })()`);
+    const mouse = (type, dy) => page.send("Input.dispatchMouseEvent", {
+      type, x: row.x, y: row.y-dy, button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1,
+    });
+    await mouse("mousePressed", 0);
+    for (let dy = 10; dy <= 130; dy += 10) await mouse("mouseMoved", dy);
+    await mouse("mouseReleased", 130);
+    const panned = await page.waitFor(`${scroller}.scrollTop>100 && ${stationary}`);
+    const afterDrag = await page.evaluate('localStorage.getItem("loom.study.v1")');
+    dragged = !!(panned && initial === afterDrag);
+  }
+  check("长侧栏可独立上下滚动，正文、新建入口和底部工具保持原位", independent);
+  check("按住研究记录拖动侧栏不会误切换研究", dragged);
   page.close();
 
   const failed = results.filter((item) => !item.ok);

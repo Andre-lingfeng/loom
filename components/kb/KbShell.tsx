@@ -99,7 +99,7 @@ export function KbShell() {
 
       {storageError && (
         <p role="alert" className="relative z-20 mx-3 mb-2 rounded-lg bg-amber-400/15 px-3 py-2 text-xs text-amber-100">
-          {storageError}
+          {storageError} <a className="underline" href="/study">前往研究台检查</a>
         </p>
       )}
       <MobileNav />

@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Loader2, Upload } from "lucide-react";
 
-import { applyBackup, downloadBackup, parseBackup } from "@/lib/kb/backup";
+import { capture } from "@/lib/kb/persistence";
+import { restoreBackup, downloadBackup, parseBackup } from "@/lib/kb/backup";
 import type { BackupFile } from "@/lib/kb/backup";
 
 export function BackupActions() {
+  const snapshot = useRef<ReturnType<typeof capture> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
@@ -33,7 +35,9 @@ export function BackupActions() {
   const exportFile = () => {
     try {
       const counts = downloadBackup();
-      setNote(`已导出 ${counts.sources} 条素材、${counts.conflicts} 条冲突`);
+      setNote(
+        `已导出 ${counts.sources} 条素材、${counts.conflicts} 条冲突、${counts.studies ?? 0} 项研究`,
+      );
     } catch {
       setNote("无法导出，请检查本地数据和下载权限");
     }
@@ -43,6 +47,7 @@ export function BackupActions() {
     setBusy(true);
     setNote("");
     try {
+      snapshot.current = capture();
       setBackup(parseBackup(await file.text()));
       dialog.current?.showModal();
     } catch (error) {
@@ -52,15 +57,18 @@ export function BackupActions() {
     }
   };
 
-  function apply(mode: "merge" | "restore") {
-    if (!backup) return;
+  async function apply(mode: "merge" | "restore") {
+    if (!backup || busy || !snapshot.current) return;
     if (
       mode === "restore" &&
-      !window.confirm("完整恢复会替换本机所有素材和判断，无法撤销。已保存当前备份并确认继续？")
+      !window.confirm(
+        "将替换本机素材和冲突。第 2 版备份还会替换研究记录。系统会先保存还原点，确认继续？",
+      )
     )
       return;
     try {
-      const result = applyBackup(backup, mode);
+      setBusy(true);
+      const result = await restoreBackup(backup, mode, snapshot.current);
       const message =
         mode === "restore"
           ? "已完整恢复知识库"
@@ -74,6 +82,8 @@ export function BackupActions() {
       window.location.reload();
     } catch (error) {
       setNote(error instanceof Error ? error.message : "导入失败");
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -116,8 +126,9 @@ export function BackupActions() {
       >
         <h3 className="font-medium">导入知识库备份</h3>
         <p className="mt-2 text-sm text-white/70">
-          备份含 {backup?.counts.sources} 条素材、{backup?.counts.conflicts}{" "}
-          条冲突。不会更改模型配置。
+          备份含 {backup?.counts.sources} 条素材、{backup?.counts.conflicts} 条冲突、
+          {backup?.counts.studies ?? 0}{" "}
+          项研究。操作前会创建还原点，可在研究台「数据与备份」回退。模型设置保持不变。
         </p>
         <div className="mt-4 space-y-2">
           <button
@@ -135,7 +146,9 @@ export function BackupActions() {
           >
             完整恢复
             <span className="mt-1 block text-xs text-white/70">
-              用备份替换本机素材和判断。适合换设备，请先导出当前数据。
+              {backup?.version === 1
+                ? "旧版备份保留本机研究，缺少所引材料时将停止。"
+                : "替换本机素材、判断和研究，建议先导出当前数据。"}
             </span>
           </button>
         </div>

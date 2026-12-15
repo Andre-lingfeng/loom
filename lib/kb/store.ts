@@ -13,7 +13,10 @@ import { seedSources } from "./seed";
 import { estimateTags, summarize } from "./text";
 import type { Answer, Conflict, ConflictResolution, Source, SourceKind, View } from "./types";
 
-import { validateRecords } from "./backup";
+import { openWorkspace } from "./workspace";
+import { readBook } from "./study";
+import { capture, ensureCurrent } from "./persistence";
+import type { RawState } from "./persistence";
 import { assertAcyclic, deriveConflicts, projectJudgments, revise } from "./judgments";
 import { idsKey, keys, persist, readEdges, seedVersion } from "./persistence";
 import type { Changes } from "./persistence";
@@ -41,11 +44,37 @@ function clearOutputs() {
   };
 }
 
+let baseline: RawState | undefined;
 function commit(changes: Changes): boolean {
   const state = useKb.getState();
   try {
     if (state.storageBlocked) throw new Error("本地数据已变更或无法读取，请刷新后再试");
+    if (!baseline) throw new Error("正在载入素材，请稍后再试");
+    ensureCurrent({ ...baseline, book: localStorage.getItem(keys.book) });
+    if (changes.sources) {
+      const raw = localStorage.getItem(keys.book);
+      const keep = new Map(changes.sources.map((s) => [s.id, s]));
+      const removed = state.sources.filter((s) => {
+        const same = keep.get(s.id);
+        return !same || same.title !== s.title || same.text !== s.text || same.url !== s.url;
+      });
+      if (raw && removed.length) {
+        const book = readBook(raw);
+        const lost = new Set(removed.map((s) => s.id));
+        for (const item of book.studies) {
+          if (
+            (item.draft?.trim() && item.ids.some((id) => lost.has(id))) ||
+            item.refs?.some((r) => lost.has(r.sourceId)) ||
+            item.history.some((h) => (h.ids ?? item.ids).some((id) => lost.has(id)))
+          )
+            throw new Error("这份材料仍被研究草稿或历史判断引用，已保留原材料。");
+          item.ids = item.ids.filter((id) => !lost.has(id));
+        }
+        changes.book = book;
+      }
+    }
     persist(changes);
+    baseline = capture();
     useKb.setState({ storageError: null });
     return true;
   } catch (error) {
@@ -164,27 +193,11 @@ export const useKb = create<KbStore>()((set, get) => ({
   answerStatus: "idle",
   answerError: null,
 
-  hydrate: () => {
+  hydrate: async () => {
     if (get().hydrated) return;
     try {
-      const raw = localStorage.getItem(keys.sources);
-      const seeds = seedSources();
-      const data = validateRecords(
-        raw === null ? seeds : JSON.parse(raw),
-        JSON.parse(localStorage.getItem(keys.conflicts) ?? "[]"),
-      );
-      let sources = data.sources;
-      const conflicts = data.conflicts;
-      const version = Number(localStorage.getItem(keys.seed) ?? 0);
-      if (
-        raw !== null &&
-        version < seedVersion &&
-        sources.some((s) => seeds.some((seed) => seed.id === s.id))
-      ) {
-        const have = new Set(sources.map((s) => s.id));
-        sources = [...seeds.filter((seed) => !have.has(seed.id)), ...sources];
-      }
-      sources = projectJudgments(sources, conflicts);
+      const { sources, conflicts, raw } = await openWorkspace();
+      baseline = raw;
       const restored = readEdges(sources);
       const autoRecompute = localStorage.getItem(AUTO_KEY) === "1";
       const showReset = localStorage.getItem(SHOW_RESET_KEY) === "1";
@@ -199,15 +212,14 @@ export const useKb = create<KbStore>()((set, get) => ({
         edgeSavedAt: restored?.at ?? null,
         edgeTokens: restored?.tokens ?? null,
       });
-      // 旧记录中的缺失归档可由判断恢复。已主动清空的空数组不再播种。
-      if (raw !== JSON.stringify(sources) || version < seedVersion) {
-        commit({ sources, seed: seedVersion });
-      }
-    } catch {
+    } catch (error) {
       set({
         hydrated: true,
         storageBlocked: true,
-        storageError: "本地数据无法读取，已停止写入。请保留本页数据并检查浏览器存储",
+        storageError:
+          error instanceof Error
+            ? error.message
+            : "本地数据无法读取，已停止写入。请保留本页数据并检查浏览器存储",
       });
     }
   },

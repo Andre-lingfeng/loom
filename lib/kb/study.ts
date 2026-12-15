@@ -16,6 +16,8 @@ export type Study = {
 };
 export interface Notebook {
   studies: Study[];
+  /** Only legacy notebooks embedded source bodies. */
+  shared?: true;
   added: Source[];
   active: string;
 }
@@ -32,7 +34,7 @@ export function exampleBook(): Notebook {
   };
 }
 
-// Separate storage for the design trial. It never hydrates or changes the main library.
+// Keep the original key for continuity. Shared notebooks hold only references.
 export const bookKey = "loom.study.v1";
 function validRefs(refs?: Anchor[]) {
   return (
@@ -57,6 +59,7 @@ export function readBook(raw: string | null): Notebook {
   const book: Notebook = JSON.parse(raw);
   if (
     !Array.isArray(book.added) ||
+    (book.shared !== undefined && (book.shared !== true || book.added.length > 0)) ||
     !Array.isArray(book.studies) ||
     new Set(book.added.map((s) => s.id)).size !== book.added.length ||
     new Set(book.studies.map((s) => s.id)).size !== book.studies.length ||
@@ -65,7 +68,10 @@ export function readBook(raw: string | null): Notebook {
       (s) =>
         typeof s.question === "string" &&
         typeof s.id === "string" &&
+        !!s.id.trim() &&
+        (s.starred === undefined || typeof s.starred === "boolean") &&
         strings(s.ids) &&
+        new Set(s.ids).size === s.ids.length &&
         validRefs(s.refs) &&
         (s.draft === undefined || typeof s.draft === "string") &&
         (s.deferred === undefined || typeof s.deferred === "boolean") &&
@@ -85,7 +91,7 @@ export function readBook(raw: string | null): Notebook {
         typeof s.text === "string" &&
         strings(s.tags) &&
         typeof s.id === "string" &&
-        !s.id.startsWith("s") &&
+        !!s.id.trim() &&
         (s.url === undefined || (typeof s.url === "string" && /^https?:\/\//i.test(s.url))),
     )
   )

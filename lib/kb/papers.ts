@@ -1,3 +1,4 @@
+import { seedSources } from "./seed.ts";
 import type { Source } from "./types.ts";
 
 // Manually checked extracts for the two public demo papers. Never inferred from user text.
@@ -32,6 +33,12 @@ export const studies = {
   },
 };
 
+const originals = new Map(seedSources().map((s) => [s.id, s]));
+export function isExample(s: Source) {
+  const original = originals.get(s.id);
+  return original?.title === s.title && original.text === s.text && original.url === s.url;
+}
 export function studyOf(s: Source) {
+  if (!isExample(s)) return null;
   return s.id === "s7" || s.id === "s8" ? studies[s.id] : null;
 }

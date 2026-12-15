@@ -1,0 +1,61 @@
+/* A single independently scrollable area. Keep creation and utility actions reachable. */
+.loom-desk .lm-side {overflow:hidden}
+.lm-side>.lm-brand,.lm-side>.lm-create,.lm-side>.lm-foot {flex:none}
+.lm-side>.lm-create {margin-bottom:14px}
+.lm-scroll {flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#bccbc0 transparent;margin:0 -13px;padding:6px 13px 12px;scroll-padding:12px 0}
+.lm-scroll:focus-visible {outline-offset:-2px;border-radius:8px}
+.lm-scroll .lm-records {min-height:0;overflow:visible}
+.lm-scroll .lm-records button[aria-current] {background:#e7eee7}
+.lm-side>.lm-foot {margin-top:0;border-top:1px solid #dce1da;padding:9px 0 0}
+.lm-foot>div {margin-top:7px;padding:12px 6px 17px}
+@media(max-height:770px){
+ .lm-brand {padding:17px 9px 18px}
+ .lm-side>.lm-create {margin-bottom:8px;min-height:39px}
+ .lm-side>.lm-foot :is(button,a) {min-height:32px}
+ .lm-foot>div {padding:9px 6px}
+ .lm-side-label {margin-top:13px;padding-top:10px}
+ .lm-close {top:13px}
+}
+@media(max-height:580px) {
+ .lm-side>.lm-foot {display:grid;grid-template-columns:1fr 1fr;padding-bottom:8px}
+ .lm-side>.lm-foot :is(button,a) {padding:0 3px;gap:4px;font-size:12px}
+ .lm-foot>div {display:none}
+ .lm-side>.lm-brand {padding:10px 8px}
+ .lm-close {top:7px}
+}
+@media(max-height:300px){.loom-desk .lm-side{overflow:auto;overscroll-behavior:contain}.lm-scroll{flex:none;overflow:visible}}
+.lm-data,.lm-data section {display:grid;gap:18px;min-width:0}
+.lm-data section {gap:8px}
+.lm-data section+section {border-top:1px solid var(--line);padding-top:17px}
+.lm-data b,.lm-point,.lm-data-buttons,.lm-fetch {display:flex;align-items:center;gap:9px}
+.lm-point,.lm-fetch {justify-content:space-between}
+.lm-data b,.lm-data a,.lm-import .lm-drop {color:var(--dark)}
+.lm-point small,.lm-import small,.lm-drop span {color:var(--muted);font-weight:400;font-size:12px}
+.lm-point small {display:block}
+.lm-data-buttons {flex-wrap:wrap;margin:6px 0}
+.lm-data-buttons button,.lm-fetch button {font-size:13px;padding:0 12px}
+.lm-data a {justify-self:start;font-size:13px}
+.lm-review-backup {background:#eef5ec;border-radius:12px;padding:14px}
+.lm-dialog .lm-data .lm-cloud-error {color:#934726}
+.lm-dialog .lm-import {gap:12px;grid-template-columns:minmax(0,1fr)}
+.lm-file-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.lm-file-tabs button {padding:7px 0}
+.lm-import .lm-drop {min-height:112px;text-align:center;position:relative;cursor:pointer;background:#f1f6f0;padding:14px 7px;border:1px dashed #95b5a6;border-radius:11px;justify-items:center}
+.lm-drop input[type=file] {position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.lm-drop:focus-within {outline:2px solid var(--green)}
+.lm-drop img,.lm-reading img {max-width:100%;max-height:138px;border-radius:9px}
+.lm-import small {text-align:right;margin-top:-8px}
+.lm-import .lm-ingest-note {color:var(--dark);background:#e8f2ec;padding:7px 11px;border-radius:7px}
+.lm-import .lm-actions {flex-wrap:wrap}
+.lm-rescue {display:grid;place-items:center;padding:24px}
+.lm-rescue section {max-width:490px}
+.lm-rescue h1 {font:600 24px/2 var(--serif);margin-top:18px}
+.lm-rescue p {margin:15px 0;overflow-wrap:anywhere}
+.lm-rescue button {margin-right:10px}
+.lm-scroll {user-select:none}
+.lm-scroll[data-dragging],.lm-scroll[data-dragging] button {cursor:grabbing}
+.lm-scroll[data-dragging] button:not([aria-current]):not(.lm-active):hover {background:transparent}
+.lm-import .lm-actions {position:sticky;bottom:-24px;background:var(--paper);padding:12px 0 18px;border-top:1px solid var(--line);margin-bottom:-20px}
+@media(max-width:680px){.lm-import .lm-actions {bottom:-20px}}
+@media(max-height:480px){.lm-import .lm-actions {position:static}}
+@media(max-width:375px){.lm-import .lm-actions span{font-size:12px}.lm-import .lm-actions{gap:6px}}

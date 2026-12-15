@@ -1,3 +1,9 @@
+import { readBook } from "./study.ts";
+import type { Notebook, Study } from "./study.ts";
+import { resolveAnchor } from "./anchors.ts";
+import { capture, ensureCurrent } from "./persistence.ts";
+import type { RawState } from "./persistence.ts";
+import { checkpoint, exclusive } from "./checkpoint.ts";
 import type { Conflict, Judgment, Source } from "./types.ts";
 import { assertAcyclic, keyOf, projectJudgments } from "./judgments.ts";
 import {
@@ -12,9 +18,11 @@ import type { SavedEdges } from "./persistence.ts";
 
 export interface BackupFile {
   format: "loom-backup";
-  version: 1;
+  version: 1 | 2;
+  notebook?: Notebook | null;
+  checksum?: string;
   exportedAt: string;
-  counts: { sources: number; conflicts: number };
+  counts: { sources: number; conflicts: number; studies?: number; judgments?: number };
   sources: Source[];
   conflicts: Conflict[];
   edges: SavedEdges | null;
@@ -99,20 +107,62 @@ export function validateRecords(sources: unknown, conflicts: unknown) {
   return { sources: sources as Source[], conflicts: conflicts as Conflict[] };
 }
 
+function countBook(book: Notebook | null) {
+  return {
+    studies: book?.studies.length ?? 0,
+    judgments: book?.studies.reduce((n, s) => n + s.history.length, 0) ?? 0,
+  };
+}
+
+// Detection of accidental edits, not a signature or proof of authenticity.
+function checksum(file: BackupFile) {
+  const { checksum: ignored, ...payload } = file;
+  const text = JSON.stringify(payload);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+export function checkBook(book: Notebook, sources: Source[]) {
+  if (!book.shared || book.added.length) throw new Error("请先完成旧版研究记录迁移");
+  const ids = new Set(sources.map((s) => s.id));
+  const all = sources.map((s) => ({ ...s, absorbedBy: undefined, supersededBy: undefined }));
+  for (const study of book.studies) {
+    for (const item of [study, ...study.history]) {
+      const scope = item.ids ?? study.ids;
+      if (scope.some((id) => !ids.has(id))) throw new Error("研究引用的素材缺失，未修改数据");
+      if (item.refs?.some((r) => !scope.includes(r.sourceId) || !resolveAnchor(r, all)))
+        throw new Error("引用与材料版本或位置不匹配，未修改数据");
+    }
+  }
+}
 export function buildBackup(): BackupFile {
   const { sources, conflicts } = validateRecords(
     JSON.parse(localStorage.getItem(keys.sources) ?? "[]"),
     JSON.parse(localStorage.getItem(keys.conflicts) ?? "[]"),
   );
-  return {
+  const raw = localStorage.getItem(keys.book);
+  const notebook = raw ? readBook(raw) : null;
+  if (notebook) checkBook(notebook, sources);
+  const payload: BackupFile = {
     format: "loom-backup",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
-    counts: { sources: sources.length, conflicts: conflicts.length },
+    counts: { sources: sources.length, conflicts: conflicts.length, ...countBook(notebook) },
     sources,
     conflicts,
     edges: readEdges(sources),
+    notebook,
   };
+  // Backups never read model settings. Strip accidental credential fields in historical imports.
+  const file: BackupFile = JSON.parse(
+    JSON.stringify(payload, (name, value) =>
+      /^(?:vision)?(?:api[_-]?key|password|secret|access[_-]?token|authorization)$/i.test(name)
+        ? undefined
+        : value,
+    ),
+  );
+  file.checksum = checksum(file);
+  return file;
 }
 
 export function downloadBackup() {
@@ -136,9 +186,18 @@ export function parseBackup(text: string): BackupFile {
   } catch {
     throw new Error("文件不是合法的 JSON");
   }
-  if (!record(file) || file.format !== "loom-backup" || file.version !== 1) {
-    throw new Error("请使用织识导出的第 1 版 JSON 备份");
+  if (
+    !record(file) ||
+    file.format !== "loom-backup" ||
+    (file.version !== 1 && file.version !== 2)
+  ) {
+    throw new Error("请选择织识导出的第 1 或第 2 版 JSON 备份");
   }
+  if (
+    file.version === 2 &&
+    (typeof file.checksum !== "string" || file.checksum !== checksum(file as unknown as BackupFile))
+  )
+    throw new Error("备份校验不一致，文件可能已损坏或被修改");
   const { sources, conflicts } = validateRecords(file.sources, file.conflicts);
   if (
     record(file.counts) &&
@@ -146,21 +205,63 @@ export function parseBackup(text: string): BackupFile {
   ) {
     throw new Error("备份数量与内容不一致，未修改知识库");
   }
+  const edges = usableEdges(file.edges, sources);
+  if (file.version === 2) {
+    if (file.edges != null && !edges) throw new Error("关系缓存损坏");
+    const notebook = file.notebook === null ? null : readBook(JSON.stringify(file.notebook));
+    if (notebook) checkBook(notebook, sources);
+    const counts = { sources: sources.length, conflicts: conflicts.length, ...countBook(notebook) };
+    if (
+      !record(file.counts) ||
+      counts.studies !== file.counts.studies ||
+      counts.judgments !== file.counts.judgments
+    )
+      throw new Error("研究记录数量不符");
+    assertAcyclic(projectJudgments(sources, conflicts));
+    const parsed: BackupFile = {
+      format: "loom-backup",
+      version: 2,
+      counts,
+      sources,
+      conflicts,
+      edges,
+      notebook,
+      exportedAt: String(file.exportedAt),
+    };
+    return { ...parsed, checksum: checksum(parsed) };
+  }
   return {
     format: "loom-backup",
     version: 1,
-    exportedAt: typeof file.exportedAt === "string" ? file.exportedAt : "",
     counts: { sources: sources.length, conflicts: conflicts.length },
     sources,
     conflicts,
-    edges: usableEdges(file.edges, sources),
+    edges,
+    exportedAt: typeof file.exportedAt === "string" ? file.exportedAt : "",
   };
 }
 
+function mergeBooks(current?: Notebook | null, incoming?: Notebook | null) {
+  if (!current || !incoming) return current ?? incoming ?? null;
+  const studies = [...current.studies];
+  const signature = ({ id, ...rest }: Study) => JSON.stringify(rest);
+  for (const entry of incoming.studies) {
+    let id = entry.id;
+    let copy = 1;
+    while (studies.some((s) => s.id === id)) {
+      const other = studies.find((s) => s.id === id)!;
+      if (signature(entry) === signature(other)) break;
+      id = entry.id + "~" + ++copy;
+    }
+    if (!studies.some((s) => s.id === id)) studies.push({ ...entry, id });
+  }
+  return { ...current, studies };
+}
 export type ImportMode = "merge" | "restore";
 
-export function applyBackup(backup: BackupFile, mode: ImportMode = "merge") {
-  const current = mode === "merge" ? buildBackup() : null;
+function planBackup(backup: BackupFile, mode: ImportMode) {
+  const localBackup = buildBackup();
+  const current = mode === "merge" ? localBackup : null;
   const byId = new Map(current?.sources.map((s) => [s.id, s]));
   const pairs = new Map(current?.conflicts.map((c) => [keyOf(c), c]));
   let skipped = 0;
@@ -172,7 +273,13 @@ export function applyBackup(backup: BackupFile, mode: ImportMode = "merge") {
     if (!local) byId.set(s.id, s);
     else {
       // 同 ID 不同正文时，不能把外部判断错误地套在本地材料上。
-      if (local.text !== s.text || local.title !== s.title) {
+      if (
+        local.text !== s.text ||
+        local.title !== s.title ||
+        local.url !== s.url ||
+        local.kind !== s.kind ||
+        local.thumbnail !== s.thumbnail
+      ) {
         throw new Error("同一 ID 对应不同材料，合并已取消。请先分别备份并核实内容");
       }
       if (!local.intent && s.intent) byId.set(s.id, { ...local, intent: s.intent });
@@ -198,11 +305,58 @@ export function applyBackup(backup: BackupFile, mode: ImportMode = "merge") {
   assertAcyclic(sources);
   // 仅当整组素材一致才复用缓存。不把两次独立分析拼成一次。
   const edges = usableEdges(current?.edges, sources) ?? usableEdges(backup.edges, sources);
-  persist({ sources, conflicts, edges, seed: seedVersion });
+  const book =
+    mode === "merge"
+      ? mergeBooks(localBackup.notebook, backup.notebook)
+      : backup.version === 1
+        ? (localBackup.notebook ?? null)
+        : (backup.notebook ?? null);
+  if (book) {
+    checkBook(book, sources);
+    if (backup.version === 1 && mode === "restore") {
+      const referenced = new Set(
+        book.studies.flatMap((s) => [...s.ids, ...s.history.flatMap((h) => h.ids ?? [])]),
+      );
+      for (const s of localBackup.sources) {
+        if (!referenced.has(s.id)) continue;
+        const replacement = byId.get(s.id);
+        if (
+          !replacement ||
+          replacement.text !== s.text ||
+          replacement.title !== s.title ||
+          replacement.url !== s.url ||
+          replacement.kind !== s.kind ||
+          replacement.thumbnail !== s.thumbnail
+        )
+          throw new Error("旧版备份与本机研究引用的素材不一致，已取消恢复");
+      }
+    }
+  }
   return {
-    sources: sources.length - (current?.sources.length ?? 0),
-    conflicts: added,
-    skipped,
-    kept,
+    changes: { sources, conflicts, edges, seed: seedVersion, book },
+    result: {
+      sources: sources.length - (current?.sources.length ?? 0),
+      conflicts: added,
+      skipped,
+      kept,
+      studies: (book?.studies.length ?? 0) - (current?.notebook?.studies.length ?? 0),
+    },
   };
+}
+
+export function applyBackup(backup: BackupFile, mode: ImportMode = "merge") {
+  const plan = planBackup(backup, mode);
+  persist(plan.changes);
+  return plan.result;
+}
+export function restoreBackup(backup: BackupFile, mode: ImportMode, expected: RawState) {
+  return exclusive(async () => {
+    ensureCurrent(expected);
+    if (expected.paused) throw new Error("已回退，请在研究台重新迁移后再导入备份。");
+    const plan = planBackup(backup, mode);
+    await checkpoint(expected, mode === "merge" ? "合并备份前" : "完整恢复前", () =>
+      persist(plan.changes),
+    );
+    return plan.result;
+  });
 }

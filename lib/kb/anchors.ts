@@ -1,4 +1,4 @@
-import { studyOf } from "./papers.ts";
+import { studyOf, isExample } from "./papers.ts";
 import { rank } from "./retrieval.ts";
 import type { Source } from "./types.ts";
 
@@ -15,7 +15,7 @@ function origin(s: Source, kind: Anchor["kind"]) {
   const paper = studyOf(s);
   if (kind === "paper")
     return paper && { text: paper.excerpt, url: paper.link, label: paper.source };
-  return { text: s.text, url: s.url, label: s.id.startsWith("s") ? "中文整理" : "素材正文" };
+  return { text: s.text, url: s.url, label: isExample(s) ? "中文整理" : "素材正文" };
 }
 
 // Local revision check, not a cryptographic authenticity check. Never store a second copy of the source.

@@ -9,11 +9,12 @@ import {
 } from "lucide-react";
 import type { Source } from "@/lib/kb/types";
 
-import { studyOf } from "@/lib/kb/papers";
+import { studyOf, isExample } from "@/lib/kb/papers";
 import { resolveAnchor, anchorAt, textParts } from "@/lib/kb/anchors";
 import type { Anchor } from "@/lib/kb/anchors";
 
-export function Emblem({ id }: { id: string }) {
+export function Emblem({ item }: { item: Source }) {
+  const id = isExample(item) ? item.id : null;
   return (
     <span
       aria-hidden="true"
@@ -56,10 +57,10 @@ export function Evidence({
         if (event.target instanceof Element && event.target.closest("button,.lm-bars")) return;
         if (!window.getSelection()?.toString()) open();
       }}
-      className={"lm-card " + (item.id === "s8" ? "lm-rust" : "")}
+      className={"lm-card " + (paper && item.id === "s8" ? "lm-rust" : "")}
     >
       <div className="lm-card-head">
-        <Emblem id={item.id} />
+        <Emblem item={item} />
         <div className="lm-card-name">
           <h3>{paper?.name ?? item.title}</h3>
           <span>{paper?.by ?? (item.url ? "链接素材" : "文本素材")}</span>
@@ -70,7 +71,7 @@ export function Evidence({
         <div className="lm-quote">
           <Quote size={17} />
           <blockquote>{clip}</blockquote>
-          <p>{paper?.source ?? (item.id.startsWith("s") ? "中文整理 · 素材正文" : "素材正文")}</p>
+          <p>{paper?.source ?? (isExample(item) ? "中文整理 · 素材正文" : "素材正文")}</p>
         </div>
       ) : paper ? (
         <>
@@ -135,8 +136,10 @@ export function Reading({
   const active = selected && resolveAnchor(selected, [item]) ? selected : null;
   return (
     <div className="lm-reading">
-      <Emblem id={item.id} />
+      <Emblem item={item} />
       <h2>{item.title}</h2>
+      {item.thumbnail && <img src={item.thumbnail} alt="素材缩略图" />}
+      {item.intent && <p>收藏理由 · {item.intent}</p>}
       {selected && !active && (
         <p role="alert" className="lm-warning">
           材料已变动，旧引用无法定位。请重新选择。
@@ -167,7 +170,7 @@ export function Reading({
         </a>
       )}
       <h3>
-        {item.id.startsWith("s") ? "中文整理" : "素材正文"}
+        {isExample(item) ? "中文整理" : "素材正文"}
         {choose ? " · 可按段引用" : ""}
       </h3>
       {textParts(item.text).map(({ start, end }) => {

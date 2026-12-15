@@ -74,8 +74,7 @@ async function handle(request: Request) {
       .replace(/&gt;/g, ">")
       .replace(/[ \t]+/g, " ")
       .replace(/\n{2,}/g, "\n")
-      .trim()
-      .slice(0, 20000);
+      .trim();
 
     if (text.length < 80) {
       return NextResponse.json(
@@ -84,7 +83,7 @@ async function handle(request: Request) {
       );
     }
 
-    return NextResponse.json({ title, text });
+    return NextResponse.json({ title, text: text.slice(0, 20_000), truncated: text.length > 20_000 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     const blocked = /内网|本机|端口|域名解析/.test(message);
