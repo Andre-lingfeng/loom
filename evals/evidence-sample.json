@@ -1,0 +1,29 @@
+{
+  "documents": [
+    {
+      "id": "delta",
+      "title": "白鹭洲巡河日志",
+      "format": "markdown",
+      "text": "# 春季巡查\n\n🌿 沿岸观察记于三月。\n\n上游的水闸检修期间集中放水，白鹭洲的水位因此上升。"
+    },
+    {
+      "id": "bridge",
+      "title": "春日徒步",
+      "format": "markdown",
+      "text": "## 北岸\n河道封闭，绕行木桥。\n## 南岸\n河道封闭，绕行木桥。"
+    },
+    {
+      "id": "schedule",
+      "title": "海棠馆寒假开放公告",
+      "format": "txt",
+      "text": "海棠馆寒假每周一闭馆，其他日期正常开放。"
+    }
+  ],
+  "cases": [
+    { "question": "白鹭洲的水位为什么会上升？", "answers": [{ "delta": [3] }] },
+    { "question": "河道封闭时怎么绕行木桥？", "answers": [{ "bridge": [] }] },
+    { "question": "寒假期间海棠馆每周几闭馆？", "answers": [{ "schedule": [1] }] },
+    { "question": "海棠馆暑假的闭馆日是什么时候？", "answers": [{}] },
+    { "question": "火星土壤的酸碱度如何？", "answers": [{}] }
+  ]
+}
