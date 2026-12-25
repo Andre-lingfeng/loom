@@ -1,4 +1,8 @@
 import { joinPages, type PageStart } from "./pdf-pages.ts";
+let workerSource = "/pdf.worker.mjs";
+export function setPdfWorkerSource(src: string) {
+  workerSource = src;
+}
 /**
  * 浏览器内解析 PDF：文件不上传，因此没有服务端请求体大小限制。
  * 只有解析失败（加密、损坏、扫描件）时才由调用方决定是否回退。
@@ -9,8 +13,7 @@ export async function extractPdfText(
 ): Promise<{ text: string; pages: number; pageStarts: PageStart[] }> {
   const pdfjs = await import("pdfjs-dist/build/pdf.mjs");
 
-  // worker 由 scripts/copy-pdf-worker.mjs 复制到 public，固定路径最稳
-  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.mjs";
+  pdfjs.GlobalWorkerOptions.workerSrc = workerSource;
 
   const data = new Uint8Array(await file.arrayBuffer());
   const task = pdfjs.getDocument({ data, isEvalSupported: false });

@@ -12,7 +12,7 @@
 
 ## 对比与准备版本
 
-- 在可信仓库执行 `bash deploy/check-release.sh <项目目录>`。用同一脚本对照运行目录和准备发布的目录。它只对应用源码与四个构建配置文件做可重复校验，不证明进程正在运行该版本。构建 ID 的哈希只用来核对同一份构建。脚本依赖 Linux 的 GNU 工具。
+- 在可信仓库执行 `bash deploy/check-release.sh <项目目录>`。用同一脚本对照运行目录和准备发布的目录。它只对应用源码与六个构建配置文件做可重复校验，不证明进程正在运行该版本。构建 ID 的哈希只用来核对同一份构建。脚本依赖 Linux 的 GNU 工具。
 - 记录原 PM2 进程的用户、工作目录、启动命令、端口、启动时的环境来源和反向代理状态。保存可恢复的整版应用、.next、依赖、运行时版本和独立配置引用，验证备份可读。原目录保持原位，不能仅备份 .next。PM2 快照可能带有敏感信息，应私有保存。
 - 从已审查的提交创建新的独立目录。以下命令在已有可信 Git 仓库中执行，要求传入目标提交的完整 SHA 和已准备好的新版本父目录。首次部署也不覆盖此前的独立旧目录。
 
@@ -23,7 +23,7 @@ set -euo pipefail
 test "$(git rev-parse --verify "$REV^{commit}")" = "$REV"
 DEST="$RELEASE_ROOT/$REV"
 mkdir -- "$DEST"
-git archive "$REV" -- app components lib public types scripts tests deploy package.json pnpm-lock.yaml next.config.ts tsconfig.json postcss.config.mjs .nvmrc | tar -x -C "$DEST"
+git archive "$REV" -- app components lib public types scripts tests deploy package.json pnpm-lock.yaml pnpm-workspace.yaml next.config.ts tsconfig.json postcss.config.mjs .nvmrc | tar -x -C "$DEST"
 cd "$DEST"
 node -v
 pnpm --version
@@ -33,7 +33,7 @@ pnpm build
 bash deploy/check-release.sh .
 ```
 
-- 使用项目匹配的 Node 22 和经过验证的 pnpm 版本。构建节点内存不足时改在兼容的独立构建机进行。确认进程不需要构建时的生产密钥。单独保存构建日志与提交 SHA。
+- 使用 Node 22.18 以上的 22.x 版本和 pnpm 11.25.0。构建节点内存不足时改在兼容的独立构建机进行。确认进程不需要构建时的生产密钥。单独保存构建日志与提交 SHA。
 - 在独立空闲的回环端口启动候选版本，初次检查使用无密钥的隔离配置。检查首页、工作台、模型设置、健康接口、静态资源，使用全新浏览器配置运行 pnpm test:e2e。验证导出、导入、改判和归档。检查内存、进程与错误。不要把测试端口开放到公网。
 - 由运维在本机以受限方式接入生产配置，确认新进程的工作目录、端口和模型能力标志。若没有批准切换，至此停止。不要让 PM2 的自动启动配置提前指向候选进程。
 

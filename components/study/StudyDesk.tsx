@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocalFile } from "./runtime";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { useStudyModel } from "./ModelAccess";
@@ -15,18 +16,22 @@ import { Recovery } from "./desk/StudyHelp";
 
 export function StudyDesk() {
   const workspace = useWorkspace();
+  const localFile = useLocalFile();
   const { ready, notice, initialError, recover, paused, error } = workspace;
   const [editing, setEditing] = useState(false);
   const study = useActiveStudy(workspace, editing);
   const nav = useNavigation(workspace, setEditing, study.refs);
   const commands = studyCommands(workspace, study, nav);
-  const connection = useStudyModel(nav.view === "cloud" || nav.mode === "model");
+  const connection = useStudyModel(!localFile && (nav.view === "cloud" || nav.mode === "model"));
   if (initialError)
     return <Recovery initialError={initialError} recover={recover} paused={paused} />;
   const sidebar = <Sidebar workspace={workspace} study={study} nav={nav} />;
   const panels = { workspace, study, nav };
   return (
-    <div className={"loom-desk" + (nav.collapsed ? " lm-compact" : "")}>
+    <div
+      data-runtime={localFile ? "file" : "web"}
+      className={"loom-desk" + (nav.collapsed ? " lm-compact" : "")}
+    >
       <aside className="lm-side">{sidebar}</aside>
       <main className="lm-main" aria-busy={!ready}>
         <DeskHeader {...panels} download={commands.download} />

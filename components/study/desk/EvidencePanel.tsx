@@ -1,3 +1,4 @@
+import { useLocalFile } from "../runtime";
 import {
   BookOpenCheck,
   ChevronRight,
@@ -37,6 +38,7 @@ export function EvidencePanel({
   const { notebook, picked, clips } = study;
   const { view, setView, open, showSource, startCheck } = nav;
   const { flash, locked } = workspace;
+  const localFile = useLocalFile();
   // Only prepare model inputs after the first explicit visit. The parent
   // keys this panel to the study and its sources so stale results cannot leak.
   const [visited, setVisited] = useState(view === "cloud");
@@ -62,22 +64,24 @@ export function EvidencePanel({
               ? "原文摘录"
               : "素材摘录"}
           </button>
-          <button
-            aria-pressed={view === "cloud"}
-            onClick={() => {
-              setVisited(true);
-              setView("cloud");
-            }}
-          >
-            <Cloud />
-            云端分析
-          </button>
+          {!localFile && (
+            <button
+              aria-pressed={view === "cloud"}
+              onClick={() => {
+                setVisited(true);
+                setView("cloud");
+              }}
+            >
+              <Cloud />
+              云端分析
+            </button>
+          )}
           <button className="lm-adjust" onClick={() => open("choose")}>
             <ListFilter />
             调整素材
           </button>
         </div>
-        {visited && (
+        {visited && !localFile && (
           <div hidden={view !== "cloud"}>
             <Suspense fallback={<p role="status">正在打开云端分析…</p>}>
               <CloudAnalysis

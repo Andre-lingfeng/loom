@@ -4,8 +4,9 @@
 FROM node:22-slim AS deps
 WORKDIR /app
 RUN corepack enable
-COPY package.json pnpm-lock.yaml ./
-# postinstall 会尝试复制 pdfjs worker，此时 public 还不存在，脚本自带兜底
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY scripts/copy-pdf-worker.mjs ./scripts/
+# 依赖安装与正式构建都会运行 worker 复制脚本。
 RUN pnpm install --frozen-lockfile
 
 FROM node:22-slim AS builder
@@ -25,9 +26,10 @@ ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
 # standalone 已包含运行所需的 node_modules 子集
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
-COPY --from=builder /app/public ./public
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+COPY --from=builder --chown=node:node /app/public ./public
 
+USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

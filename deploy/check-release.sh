@@ -12,7 +12,7 @@ list_sources() {
 count=$(list_sources | tr -cd '\0' | wc -c)
 test "$count" -gt 0
 source_hash=$(list_sources | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
-config_hash=$(sha256sum pnpm-lock.yaml next.config.ts postcss.config.mjs tsconfig.json | sha256sum | cut -d' ' -f1)
+config_hash=$(sha256sum package.json pnpm-lock.yaml pnpm-workspace.yaml next.config.ts postcss.config.mjs tsconfig.json | sha256sum | cut -d' ' -f1)
 printf 'files=%s\nsource=%s\nconfig=%s\n' "$count" "$source_hash" "$config_hash"
 if test -d .git || test -f .git; then
   git rev-parse --verify HEAD

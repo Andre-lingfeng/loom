@@ -72,7 +72,8 @@ export async function readDocument(
     ).catch(() => {
       throw Error("无法在本机读取 PDF，请检查文件是否加密或损坏。");
     });
-    if (!result.text.trim()) throw Error("没有可复制的文字层。扫描件可用「图片」导入页面截图。");
+    if (!result.text.trim())
+      throw Error("没有可复制的文字层。请先识别扫描件文字，或在完整版的「图片」中导入页面截图。");
     return {
       title: fallback.slice(0, 180),
       text: result.text,

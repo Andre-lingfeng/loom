@@ -1,3 +1,4 @@
+import { useLocalFile } from "../runtime";
 import { SidebarScroll } from "../SidebarScroll";
 import {
   ArrowDownToLine,
@@ -35,6 +36,7 @@ export function Sidebar({
   nav: Pick<Navigation, "open" | "jump" | "setMode">;
 }) {
   const { book, error } = workspace;
+  const localFile = useLocalFile();
   const { visible, pinned, withNotes } = study;
   const { open, jump, setMode } = nav;
   return (
@@ -106,19 +108,23 @@ export function Sidebar({
           <DatabaseBackup size={17} />
           数据与备份
         </button>
-        <button onClick={() => open("model")}>
-          <PlugZap size={17} /> 模型接入
-        </button>
+        {!localFile && (
+          <button onClick={() => open("model")}>
+            <PlugZap size={17} /> 模型接入
+          </button>
+        )}
         <button onClick={() => open("help")}>
           <CircleHelp size={17} /> 使用说明
         </button>
-        <a href="/kb">
-          <ArrowUpRight size={17} /> 经典工作台
-        </a>
+        {!localFile && (
+          <a href="/kb">
+            <ArrowUpRight size={17} /> 经典工作台
+          </a>
+        )}
         <div>
           <span className={error ? "lm-unsaved" : ""} />
           {error ? "存储异常" : "本机存储"}
-          <span className="lm-version">网页版</span>
+          <span className="lm-version">{localFile ? "离线文件版" : "网页版"}</span>
         </div>
       </div>
     </>

@@ -1,6 +1,10 @@
 """Offline browser acceptance with generated files, isolated profiles and denied egress.
 
 Start Loom locally, then run python3 tests/workbench.py with Playwright installed.
+Set LOOM_LOCAL_FILE=out/loom-local.html for a network-disabled file test.
+Set LOOM_MEMORY_ORIGIN=1 to feed the exact HTML bytes in memory on managed browsers
+where file: navigation is disabled. Every other network request is still blocked.
+Set LOOM_RESTORE_WEB=1 too for an additional restore across the two modes.
 The browser test never needs a model key or a real personal document.
 """
 import io
@@ -17,6 +21,9 @@ BASE = os.getenv("E2E_BASE", "http://127.0.0.1:3000").rstrip("/")
 assert urlsplit(BASE).hostname in ("localhost", "127.0.0.1", "::1")
 CHROME = os.getenv("CHROME_PATH") or shutil.which("chromium")
 SHOTS = os.getenv("LOOM_TEST_SCREENSHOTS")
+FILE = os.getenv("LOOM_LOCAL_FILE")
+MEMORY = os.getenv("LOOM_MEMORY_ORIGIN") == "1"
+FILE_URL = ("https://local.loom.test/loom.html" if MEMORY else Path(FILE).resolve().as_uri()) if FILE else None
 WIDTHS = (1366, 768, 390, 320)
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -65,24 +72,28 @@ def screenshot(page, name):
 def browser_test(browser):
     denied, errors = [], []
 
-    def guard(route):
-        req = route.request
-        if req.method == "GET" and req.url.startswith(BASE + "/"):
-            return route.continue_()
-        denied.append((req.method, urlsplit(req.url).hostname))
-        return route.abort()
+    def open_page(local=bool(FILE)):
+        def guard(route):
+            req = route.request
+            ok = req.url == FILE_URL if local else req.url.startswith(BASE + "/")
+            if req.method == "GET" and ok:
+                if local and MEMORY:
+                    return route.fulfill(path=FILE, content_type="text/html; charset=utf-8")
+                return route.continue_()
+            denied.append((req.method, urlsplit(req.url).hostname))
+            return route.abort()
 
-    def open_page():
         context = browser.new_context(
             viewport={"width": 1366, "height": 930},
             permissions=["clipboard-read", "clipboard-write"],
-            service_workers="block",
+            offline=local, service_workers="block",
         )
         context.route("**/*", guard)
         page = context.new_page()
-        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+        page.on("console", lambda m: errors.append(m.text[:260]) if m.type == "error" else None)
         page.set_default_timeout(14000)
-        page.goto(BASE + "/study")
+        page.goto(FILE_URL if local else BASE + "/study")
         page.locator('main.lm-main[aria-busy=false]').wait_for(timeout=60000)
         return page
 
@@ -129,9 +140,16 @@ def browser_test(browser):
         click("引用选中文字")
         p.locator("dialog[open]").wait_for(state="hidden")
 
+    if FILE:
+        expect(p.locator(".lm-version")).to_have_text("离线文件版")
+        expect(button("模型接入")).to_have_count(0)
+        expect(p.locator("a[href^='/']")).to_have_count(0)
     baseline = state()
     click("添加素材")
     click("文件")
+    if FILE:
+        expect(button("网页")).to_have_count(0)
+        expect(button("图片")).to_have_count(0)
     md = "# 春日徒步\r\n## 北岸\r\n河道封闭，绕行木桥。\r\n## 南岸\r\n河道封闭，绕行木桥。\r\n观察结束。".encode()
     files = [
         upload("巡河日志.docx", docx(), W_TYPE),
@@ -210,21 +228,43 @@ def browser_test(browser):
     click("关闭")
     print("PASS repeated text is never guessed, exact second occurrence survives save")
 
+    # A two-page PDF created locally, not a mocked parser response.
+    printer = browser.new_page(offline=True)
+    printer.set_content('<p style="break-after:page">Marsh records</p><p>Water depth 1.27 m</p>')
+    pdf = printer.pdf()
+    printer.close()
+    click("添加素材")
+    click("文件")
+    p.locator("dialog input[type=file]").set_input_files(upload("marsh.pdf", pdf, "application/pdf"))
+    p.locator("dialog textarea:not(:placeholder-shown),dialog [role=alert]").first.wait_for()
+    assert p.locator("dialog [role=alert]").count() == 0, (p.locator("dialog").inner_text(), errors, denied)
+    click("保存素材")
+    p.locator("dialog[open]").wait_for(state="hidden")
+    doc = state()[0][0]
+    assert doc["format"] == "pdf" and "Marsh records" in doc["text"]
+    assert doc["pageStarts"] == [{"page": 1, "start": 0}, {"page": 2, "start": doc["text"].index("Water depth")}]
+    print("PASS real two-page PDF, text layer and original page offsets")
+
     originals = state()
     click("数据与备份")
     backup = save_file("导出完整备份")
     p.context.close()
-    p = open_page()
-    click("数据与备份")
-    p.locator("dialog input[type=file]").set_input_files(upload("backup.json", backup, "application/json"))
-    p.once("dialog", lambda d: d.accept())
-    with p.expect_navigation():
-        click("完整恢复")
-    p.locator("main.lm-main[aria-busy=false]").wait_for()
-    assert state() == originals
+    modes = [bool(FILE)]
+    if FILE and os.getenv("LOOM_RESTORE_WEB") == "1":
+        modes.append(False)
+    for is_file in modes:
+        p = open_page(is_file)
+        click("数据与备份")
+        p.locator("dialog input[type=file]").set_input_files(upload("backup.json", backup, "application/json"))
+        p.once("dialog", lambda d: d.accept())
+        with p.expect_navigation():
+            click("完整恢复")
+        p.locator("main.lm-main[aria-busy=false]").wait_for()
+        assert state() == originals
+        p.context.close()
+        print("PASS fresh profile backup restore to", "disconnected file" if is_file else "web app")
     assert not errors and not denied, (errors, denied)
-    print("PASS fresh profile backup restore, 4 widths, no uncaught errors or data egress")
-    p.context.close()
+    print("PASS 4 widths, no console errors, uncaught errors or data egress")
 
 
 if __name__ == "__main__":

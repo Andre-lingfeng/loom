@@ -1,4 +1,5 @@
 "use client";
+import { useLocalFile } from "./runtime";
 import { useEffect, useRef, useState } from "react";
 import { Check, FileUp, ImageIcon, Link2, LoaderCircle, Type, ScanText } from "lucide-react";
 import type { Source, SourceKind } from "@/lib/kb/types";
@@ -35,6 +36,7 @@ export function ImportSource({
   attachDefault: boolean;
   temporary: Credentials | null;
 }) {
+  const localFile = useLocalFile();
   const [kind, setKind] = useState<SourceKind>("text");
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
@@ -82,6 +84,10 @@ export function ImportSource({
     const input = list[0];
     const isImage =
       /^image\/(jpeg|webp|png)$/i.test(input.type) || /\.(jpe?g|webp|png)$/i.test(input.name);
+    if (isImage && list.length === 1 && localFile) {
+      setError("离线文件版支持文档和文字。图片识别请使用完整版。");
+      return;
+    }
     if ((body || image || title || url) && !window.confirm("选择新文件会替换现有内容，继续吗？"))
       return;
     if (list.length > 1) {
@@ -171,25 +177,27 @@ export function ImportSource({
       }}
     >
       <div className="lm-switch lm-file-tabs" role="group" aria-label="导入方式">
-        {options.map((tab) => (
-          <button
-            type="button"
-            key={tab.id}
-            disabled={!!busy}
-            aria-pressed={kind === tab.id}
-            onClick={() => {
-              if (
-                tab.id !== kind &&
-                (!(body || image || title || url) ||
-                  window.confirm("切换方式会清空当前素材内容，继续吗？"))
-              )
-                reset(tab.id);
-            }}
-          >
-            <tab.icon size={15} />
-            {tab.name}
-          </button>
-        ))}
+        {options
+          .filter((tab) => !localFile || tab.id === "file" || tab.id === "text")
+          .map((tab) => (
+            <button
+              type="button"
+              key={tab.id}
+              disabled={!!busy}
+              aria-pressed={kind === tab.id}
+              onClick={() => {
+                if (
+                  tab.id !== kind &&
+                  (!(body || image || title || url) ||
+                    window.confirm("切换方式会清空当前素材内容，继续吗？"))
+                )
+                  reset(tab.id);
+              }}
+            >
+              <tab.icon size={15} />
+              {tab.name}
+            </button>
+          ))}
       </div>
       {(kind === "file" || kind === "image") && (
         <label className="lm-drop">

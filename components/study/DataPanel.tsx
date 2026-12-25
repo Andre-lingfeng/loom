@@ -1,4 +1,5 @@
 "use client";
+import { useLocalFile } from "./runtime";
 import { useEffect, useRef, useState } from "react";
 import { ArchiveRestore, Download, FolderInput, History, RotateCcw } from "lucide-react";
 import { buildBackup, downloadBackup, parseBackup, restoreBackup } from "@/lib/kb/backup";
@@ -16,6 +17,7 @@ export function DataPanel({
   disabled: boolean;
   baseline: RawState | null;
 }) {
+  const localFile = useLocalFile();
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [counts, setCounts] = useState<BackupFile["counts"]>();
@@ -202,7 +204,11 @@ export function DataPanel({
           </div>
         ))}
       </section>
-      <a href="/kb">在经典工作台管理归档与冲突记录 →</a>
+      {localFile ? (
+        <p>移动或重命名 HTML 文件前，请先导出完整备份。浏览器可能按文件路径分开保存数据。</p>
+      ) : (
+        <a href="/kb">在经典工作台管理归档与冲突记录 →</a>
+      )}
     </div>
   );
 }
