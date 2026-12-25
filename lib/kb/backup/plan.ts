@@ -1,0 +1,113 @@
+import type { Notebook, Study } from "../study.ts";
+import { assertAcyclic, keyOf, projectJudgments } from "../judgments.ts";
+import { seedVersion, usableEdges } from "../storage/schema.ts";
+import { validateRecords, checkBook } from "./records.ts";
+import type { BackupFile } from "./format.ts";
+
+function mergeBooks(current?: Notebook | null, incoming?: Notebook | null) {
+  if (!current || !incoming) return current ?? incoming ?? null;
+  const studies = [...current.studies];
+  const signature = ({ id, ...rest }: Study) => JSON.stringify(rest);
+  for (const entry of incoming.studies) {
+    let id = entry.id;
+    let copy = 1;
+    while (studies.some((s) => s.id === id)) {
+      const other = studies.find((s) => s.id === id)!;
+      if (signature(entry) === signature(other)) break;
+      id = entry.id + "~" + ++copy;
+    }
+    if (!studies.some((s) => s.id === id)) studies.push({ ...entry, id });
+  }
+  return { ...current, studies };
+}
+export type ImportMode = "merge" | "restore";
+
+export function planBackup(localBackup: BackupFile, backup: BackupFile, mode: ImportMode) {
+  const current = mode === "merge" ? localBackup : null;
+  const byId = new Map(current?.sources.map((s) => [s.id, s]));
+  const pairs = new Map(current?.conflicts.map((c) => [keyOf(c), c]));
+  let skipped = 0;
+  let added = 0;
+  let kept = 0;
+
+  for (const s of backup.sources) {
+    const local = byId.get(s.id);
+    if (!local) byId.set(s.id, s);
+    else {
+      // 同 ID 不同正文时，不能把外部判断错误地套在本地材料上。
+      if (
+        local.text !== s.text ||
+        local.title !== s.title ||
+        local.url !== s.url ||
+        local.kind !== s.kind ||
+        JSON.stringify(local.pageStarts) !== JSON.stringify(s.pageStarts) ||
+        local.thumbnail !== s.thumbnail
+      ) {
+        throw new Error("同一 ID 对应不同材料，合并已取消。请先分别备份并核实内容");
+      }
+      if (!local.intent && s.intent) byId.set(s.id, { ...local, intent: s.intent });
+      skipped++;
+    }
+  }
+  for (const c of backup.conflicts) {
+    const local = pairs.get(keyOf(c));
+    if (!local || (local.status === "pending" && c.status === "resolved")) {
+      pairs.set(keyOf(c), c);
+      added++;
+    } else if (
+      local.status === "resolved" &&
+      c.status === "resolved" &&
+      (local.note !== c.note || local.resolution !== c.resolution || local.aId !== c.aId)
+    ) {
+      kept++;
+    }
+  }
+  const conflicts = [...pairs.values()];
+  const sources = projectJudgments([...byId.values()], conflicts, current ? backup.sources : []);
+  validateRecords(sources, conflicts);
+  assertAcyclic(sources);
+  // 仅当整组素材一致才复用缓存。不把两次独立分析拼成一次。
+  const edges = usableEdges(current?.edges, sources) ?? usableEdges(backup.edges, sources);
+  const book =
+    mode === "merge"
+      ? mergeBooks(localBackup.notebook, backup.notebook)
+      : backup.version === 1
+        ? (localBackup.notebook ?? null)
+        : (backup.notebook ?? null);
+  if (book) {
+    checkBook(book, sources);
+    if (backup.version === 1 && mode === "restore") {
+      const referenced = new Set(
+        book.studies.flatMap((s) => [
+          ...s.ids,
+          ...s.history.flatMap((h) => h.ids ?? []),
+          ...(s.reviews ?? []).flatMap((r) => r.ids),
+        ]),
+      );
+      for (const s of localBackup.sources) {
+        if (!referenced.has(s.id)) continue;
+        const replacement = byId.get(s.id);
+        if (
+          !replacement ||
+          replacement.text !== s.text ||
+          replacement.title !== s.title ||
+          replacement.url !== s.url ||
+          replacement.kind !== s.kind ||
+          JSON.stringify(replacement.pageStarts) !== JSON.stringify(s.pageStarts) ||
+          replacement.thumbnail !== s.thumbnail
+        )
+          throw new Error("旧版备份与本机研究引用的素材不一致，已取消恢复");
+      }
+    }
+  }
+  return {
+    changes: { sources, conflicts, edges, seed: seedVersion, book },
+    result: {
+      sources: sources.length - (current?.sources.length ?? 0),
+      conflicts: added,
+      skipped,
+      kept,
+      studies: (book?.studies.length ?? 0) - (current?.notebook?.studies.length ?? 0),
+    },
+  };
+}

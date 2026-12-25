@@ -15,6 +15,9 @@ const domain = [
   "cloud-analysis",
   "claims",
   "importing/plan",
+  "storage/workspace-plan",
+  "backup/format",
+  "backup/plan",
 ];
 const forbidden = new Set([
   "window",
