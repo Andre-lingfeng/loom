@@ -60,6 +60,10 @@ export function validateRecords(sources: unknown, conflicts: unknown) {
       typeof s.title !== "string" ||
       typeof s.text !== "string" ||
       (s.pageStarts !== undefined && (s.kind !== "file" || !validPages(s.text, s.pageStarts))) ||
+      (s.format !== undefined &&
+        (s.kind !== "file" ||
+          typeof s.format !== "string" ||
+          !["docx", "markdown", "txt", "pdf"].includes(s.format))) ||
       typeof s.summary !== "string" ||
       !strings(s.tags) ||
       typeof s.kind !== "string" ||

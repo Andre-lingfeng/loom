@@ -75,7 +75,7 @@ import type { RawState } from "@/lib/kb/persistence";
 import { getPoint, undo } from "@/lib/kb/checkpoint";
 import { isExample } from "@/lib/kb/papers";
 import { ImportSource } from "./ImportSource";
-import type { NewItem } from "./ImportSource";
+import {planImport,type AddItems} from "@/lib/kb/importing/plan";
 import { DataPanel } from "./DataPanel";
 
 const titles = {
@@ -382,31 +382,13 @@ export function StudyDesk() {
     setMode(null);
     window.scrollTo(0, 0);
   }
-  function add(input: NewItem, attach: boolean) {
-    const same = all.find(
-      (s) =>
-        s.text === input.text &&
-        s.title === input.title &&
-        s.url === input.url &&
-        s.kind === input.kind &&
-        s.thumbnail === input.thumbnail,
-    );
-    if (same?.absorbedBy || same?.supersededBy) {
-      throw new Error("相同素材已归档，可在经典工作台查看。");
-    }
-    if (same && (!attach || notebook.ids.includes(same.id))) {
-      throw new Error("这份素材已在库中，未重复保存。");
-    }
-    const now = Date.now();
-    const source: Source = same ?? { ...input, id: uid(), createdAt: now, openedAt: now };
-    const studies = book.studies.map((s) =>
-      s.id === notebook.id && attach ? withMaterials(s, [...s.ids, source.id], now) : s,
-    );
-    if (persist({ ...book, studies }, false, same ? undefined : [source, ...all])) {
-      setMode(null);
-      flash(same ? "已从素材库加入对照" : attach ? "已加入当前研究" : "素材已保存到本机");
-    }
-  }
+  const add:AddItems=(items,target)=>{
+    const next=planImport(book,all,items,target,Date.now(),uid);
+    if(!persist(next.book,false,next.sources))throw Error("导入未保存。请检查存储空间和其他标签页。");
+    if(target.kind==="study"){setView("compare");setEditing(false);window.scrollTo(0,0);}
+    setMode(null);
+    flash(!next.count?"已从素材库加入对照":target.kind==="study"?"已新建研究并加入 "+next.count+" 份素材":target.kind==="attach"?"已加入当前研究":"已保存 "+next.count+" 份素材到本机");
+  };
   function save() {
     if (!pending || !draft.trim() || blocked.current) return;
     const next = writeJudgment(notebook, draft, Date.now(), all);
@@ -574,7 +556,7 @@ export function StudyDesk() {
         <div>
           <span className={error ? "lm-unsaved" : ""} />
           {error ? "存储异常" : "本机存储"}
-          <span className="lm-version">设计预览</span>
+          <span className="lm-version">网页版</span>
         </div>
       </div>
     </>
@@ -1316,7 +1298,7 @@ export function StudyDesk() {
                 />
               )}
               {mode === "add" && (
-                <ImportSource add={add} attachDefault={attach} temporary={connection.temporary} />
+                <ImportSource existing={all} add={add} attachDefault={attach} temporary={connection.temporary} />
               )}
               {mode === "read" && reading && catalog && (
                 <CatalogReader
@@ -1400,7 +1382,7 @@ export function StudyDesk() {
                     <h3>从一个问题开始</h3>
                     <p>
                       点击「新建研究」，从共享素材库中检索。点「添加素材」可以粘贴文字、读取网页、导入
-                      PDF、文本文件或图片。点「调整素材」可以自行选取来源，也可以在素材库中查看全文。
+                      Word、PDF、文本文件或图片。点「调整素材」可以自行选取来源，也可以在素材库中查看全文。
                     </p>
                   </article>
                   <article>

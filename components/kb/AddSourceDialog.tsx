@@ -6,6 +6,7 @@ import { FileText, ImageIcon, Link2, Loader2, Type, X } from "lucide-react";
 import { isVisionConfigured, loadConfig, resolveVision } from "@/lib/kb/llm";
 import { useKb } from "@/lib/kb/store";
 import { extractImageText } from "@/lib/kb/vision";
+import { readDocument, documentAccept, type LocalDocument } from "@/lib/kb/importing/documents";
 import { cn } from "@/lib/utils";
 
 import { ErrorNote } from "./ErrorNote";
@@ -42,8 +43,9 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
   const [visionModel, setVisionModel] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
-  const [pdfProgress, setPdfProgress] = useState<{ page: number; total: number } | null>(null);
-  const [pdfTotal, setPdfTotal] = useState(0);
+  const [progress, setProgress] = useState("");
+  const [loaded, setLoaded] = useState<LocalDocument>();
+  const autoRecompute = useKb((s) => s.autoRecompute);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLInputElement>(null);
@@ -53,62 +55,29 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
     setVisionModel(isVisionConfigured(config) ? resolveVision(config).model : "");
   }, []);
 
-  /** 读 PDF：优先在浏览器里解析（无体积上限），失败再走服务端 */
-  const loadPdf = async (file: File) => {
-    if (!title) setTitle(file.name.replace(/\.[^.]+$/, ""));
+  useEffect(
+    () => () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+    },
+    [imagePreview],
+  );
+  async function loadDocument(file: File) {
+    if (loading) return;
     setError("");
     setLoading(true);
-    setPdfProgress(null);
-
+    setLoaded(undefined);
+    setProgress("在本机读取文件…");
     try {
-      const { extractPdfText } = await import("@/lib/kb/pdf");
-      const result = await extractPdfText(file, (page, total) => {
-        setPdfProgress({ page, total });
-      });
-
-      if (result.text.length >= 40) {
-        setBody(result.text);
-        setPdfTotal(result.text.length);
-        return;
-      }
-
-      // 抽不出文字：扫描件，明确告诉用户换路径
-      setBody("");
-      setError(
-        `这份 PDF 共 ${result.pages} 页，但没有文字层（可能是扫描件）。用「图片」页签导入前几页，或先用 OCR 转成文本。`,
-      );
-      return;
-    } catch {
-      // 本地解析失败（加密/损坏/浏览器兼容）→ 退回服务端，但受 4MB 限制
-      if (file.size > 4 * 1024 * 1024) {
-        setBody("");
-        setError(
-          `这份 PDF 有 ${(file.size / 1024 / 1024).toFixed(1)}MB，本地解析失败且超过服务端 4MB 上限。可以先压缩，或拆成几份。`,
-        );
-        return;
-      }
-
-      try {
-        const form = new FormData();
-        form.append("file", file);
-        const res = await fetch("/api/pdf", { method: "POST", body: form });
-        const data = (await res.json()) as { text?: string; error?: string };
-
-        if (!res.ok || !data.text) {
-          setBody("");
-          setError(data.error ?? "PDF 解析失败");
-          return;
-        }
-        setBody(data.text);
-      } catch {
-        setBody("");
-        setError("PDF 解析请求失败，检查网络后重试");
-      }
+      const doc = await readDocument(file, setProgress);
+      setLoaded(doc);
+      setTitle(doc.title);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "未能读取文档，请换用纯文本。");
     } finally {
+      setProgress("");
       setLoading(false);
-      setPdfProgress(null);
     }
-  };
+  }
 
   const canSubmit =
     !loading &&
@@ -116,7 +85,9 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
       ? url.trim().length > 8
       : tab === "image"
         ? Boolean(imageFile)
-        : body.trim().length > 20);
+        : tab === "file"
+          ? !!loaded
+          : body.trim().length > 0);
 
   /** 正文入库前的体积保护：localStorage 约 5MB，超长文档保留头部即可检索 */
   const LIMIT = 40_000;
@@ -156,8 +127,7 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
         title: data.title || target,
         text: safe.text,
         url: target,
-        intent:
-          intent || (safe.truncated ? `原文 ${safe.truncated} 字，已保留前 4 万字` : ""),
+        intent: intent || (safe.truncated ? `原文 ${safe.truncated} 字，已保留前 4 万字` : ""),
       });
     } catch {
       setError("网络异常，请改用粘贴");
@@ -193,17 +163,25 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
       } finally {
         setLoading(false);
       }
+    } else if (tab === "file") {
+      if (!loaded) return;
+      addSource({
+        kind: "file",
+        title: title.trim() || loaded.title,
+        text: loaded.text.trim(),
+        format: loaded.format,
+        pageStarts: loaded.pageStarts,
+        intent,
+      });
     } else {
       const safe = clamp(body);
       addSource({
-        kind: tab === "file" ? "file" : "text",
+        kind: "text",
         title,
         text: safe.text,
-        intent:
-          intent || (safe.truncated ? `原文 ${safe.truncated} 字，已保留前 4 万字` : ""),
+        intent: intent || (safe.truncated ? `原文 ${safe.truncated} 字，已保留前 4 万字` : ""),
       });
     }
-
   };
 
   return (
@@ -231,6 +209,7 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
             return (
               <button
                 key={item.key}
+                disabled={loading}
                 onClick={() => setTab(item.key)}
                 className={cn(
                   "flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors duration-200",
@@ -266,14 +245,13 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
                   if (!file) return;
 
                   const isPdf =
-                    file.type === "application/pdf" ||
-                    file.name.toLowerCase().endsWith(".pdf");
+                    file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 
                   // 误选 PDF：自动切到「文件」页签并按 PDF 解析，不用重新选
                   if (isPdf) {
                     setTab("file");
                     setError("");
-                    await loadPdf(file);
+                    await loadDocument(file);
                     return;
                   }
 
@@ -334,18 +312,18 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
             </>
           ) : tab === "text" ? (
             <>
-            <textarea
-              value={body}
-              onChange={(event) => setBody(event.target.value)}
-              rows={7}
-              placeholder="把正文粘贴进来…"
-              className="scrollbar-thin w-full resize-none rounded-xl bg-[var(--kb-input)] px-4 py-3 text-sm leading-relaxed text-white outline-none placeholder:text-white/25 focus:ring-2 focus:ring-white/20"
-            />
-            {looksLikeUrl(body) && (
-              <p className="text-2xs text-violet-300/80">
-                检测到链接：入库时会抓取网页正文，而不是把这行网址存下来
-              </p>
-            )}
+              <textarea
+                value={body}
+                onChange={(event) => setBody(event.target.value)}
+                rows={7}
+                placeholder="把正文粘贴进来…"
+                className="scrollbar-thin w-full resize-none rounded-xl bg-[var(--kb-input)] px-4 py-3 text-sm leading-relaxed text-white outline-none placeholder:text-white/25 focus:ring-2 focus:ring-white/20"
+              />
+              {looksLikeUrl(body) && (
+                <p className="text-2xs text-violet-300/80">
+                  检测到链接：入库时会抓取网页正文，而不是把这行网址存下来
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -359,24 +337,13 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
               <input
                 ref={fileRef}
                 type="file"
-                accept=".md,.txt,.text,.pdf,text/plain,application/pdf"
+                accept={documentAccept}
+                disabled={loading}
                 className="hidden"
-                onChange={async (event) => {
+                onChange={(event) => {
                   const file = event.target.files?.[0];
-                  if (!file) return;
-                  setError("");
-
-                  const isPdf =
-                    file.type === "application/pdf" ||
-                    file.name.toLowerCase().endsWith(".pdf");
-
-                  if (!isPdf) {
-                    if (!title) setTitle(file.name.replace(/\.[^.]+$/, ""));
-                    setBody(await file.text());
-                    return;
-                  }
-
-                  await loadPdf(file);
+                  event.target.value = "";
+                  if (file) void loadDocument(file);
                 }}
               />
 
@@ -384,20 +351,13 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
                 onClick={() => fileRef.current?.click()}
                 className="w-full rounded-xl border border-dashed border-white/10 py-8 text-xs text-white/35 transition-colors hover:border-white/30 hover:text-white/70"
               >
-                {pdfProgress
-                  ? `正在解析第 ${pdfProgress.page} / ${pdfProgress.total} 页…`
-                  : body
-                    ? `已读取 ${body.length} 字，点击可更换文件`
-                    : "选择 .md / .txt / PDF 文件"}
+                {progress ||
+                  (loaded
+                    ? "已读取 " + loaded.text.length.toLocaleString("zh-CN") + " 字，点击更换文件"
+                    : "选择 Word (.docx)、Markdown、TXT 或 PDF")}
               </button>
-
-              <p className="text-2xs leading-relaxed text-white/25">
-                PDF 在浏览器内解析，不受上传大小限制；扫描件没有文字层时会提示改用图片。
-                {pdfTotal > 40_000 && (
-                  <span className="mt-1 block text-amber-300/70">
-                    原文 {pdfTotal.toLocaleString()} 字，入库会保留前 4 万字（浏览器存储上限所限）。
-                  </span>
-                )}
+              <p className="text-2xs leading-relaxed text-white/40">
+                {loaded?.hint ?? "文档仅在本机读取。多个文件可在研究台批量导入。"}
               </p>
             </>
           )}
@@ -415,11 +375,13 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
             />
           </div>
 
+          {autoRecompute && (
+            <p className="text-xs text-amber-300">
+              已开启自动重算。配置模型后，入库可能将素材片段发送到模型服务。
+            </p>
+          )}
           {error && (
-            <ErrorNote
-              message={error}
-              hint="检查上面的地址与 Key；实在不行可以先把正文粘贴进来"
-            />
+            <ErrorNote message={error} hint="检查上面的地址与 Key；实在不行可以先把正文粘贴进来" />
           )}
         </div>
 

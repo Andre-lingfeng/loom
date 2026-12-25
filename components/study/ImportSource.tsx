@@ -5,7 +5,9 @@ import type { Source, SourceKind } from "@/lib/kb/types";
 import type { Credentials } from "@/lib/kb/study-cloud";
 import { loadConfig, resolveVision } from "@/lib/kb/llm";
 import { toDataUrls, recognizeImage } from "@/lib/kb/vision";
-import { estimateTags, summarize } from "@/lib/kb/text";
+import { material, prepareFiles, type Entry, type AddItems } from "@/lib/kb/importing/plan";
+import { documentAccept, readDocument } from "@/lib/kb/importing/documents";
+import { FileBatch } from "./intake/FileBatch";
 
 const options = [
   { id: "text", name: "粘贴", icon: Type },
@@ -13,7 +15,6 @@ const options = [
   { id: "url", name: "网页", icon: Link2 },
   { id: "image", name: "图片", icon: ImageIcon },
 ] as const;
-export type NewItem = Omit<Source, "id" | "createdAt" | "openedAt">;
 
 function address(value: string) {
   try {
@@ -24,10 +25,12 @@ function address(value: string) {
 }
 export function ImportSource({
   add,
+  existing,
   attachDefault,
   temporary,
 }: {
-  add: (source: NewItem, attach: boolean) => void;
+  add: AddItems;
+  existing: Source[];
   attachDefault: boolean;
   temporary: Credentials | null;
 }) {
@@ -35,6 +38,8 @@ export function ImportSource({
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [body, setBody] = useState("");
+  const [batch, setBatch] = useState<Entry[]>();
+  const [format, setFormat] = useState<Source["format"]>();
   const [pages, setPages] = useState<Source["pageStarts"]>();
   const [intent, setIntent] = useState("");
   const [error, setError] = useState("");
@@ -46,6 +51,8 @@ export function ImportSource({
   useEffect(() => () => request.current?.abort(), []);
   function reset(tab: SourceKind) {
     setKind(tab);
+    setFormat(undefined);
+    setBatch(undefined);
     setHint("");
     setError("");
     setBody("");
@@ -69,59 +76,36 @@ export function ImportSource({
       request.current = null;
     }
   }
-  function file(input: File) {
-    if (input.size === 0) {
-      setError("文件为空，无法导入。");
-      return;
-    }
+  function files(list: File[]) {
+    if (busy || !list.length) return;
+    const input = list[0];
     const isImage =
       /^image\/(jpeg|webp|png)$/i.test(input.type) || /\.(jpe?g|webp|png)$/i.test(input.name);
-    const pdf = /\.pdf$/i.test(input.name) || input.type === "application/pdf";
-    if (!isImage && !pdf && !/\.(txt|md|markdown)$/i.test(input.name)) {
-      setError("支持 PDF、TXT、Markdown、JPG、PNG 和 WebP 文件。");
+    if ((body || image || title || url) && !window.confirm("选择新文件会替换现有内容，继续吗？"))
+      return;
+    if (list.length > 1) {
+      reset("file");
+      void read("正在本机读取…", async (signal) => {
+        const entries = await prepareFiles(list, existing, signal, setBusy);
+        if (!signal.aborted) setBatch(entries);
+      });
       return;
     }
-    if ((body || image) && !window.confirm("选择新文件会替换现有内容，继续吗？")) return;
     reset(isImage ? "image" : "file");
-    setTitle(input.name.replace(/\.[^.]+$/, "").slice(0, 180));
-    void read("正在本机读取…", async () => {
+    void read("正在本机读取…", async (signal) => {
+      if (!input.size) throw Error("文件为空，无法导入。");
       if (isImage) {
-        const prepared = await toDataUrls(input);
-        setImage(prepared);
+        setTitle(input.name.replace(/\.[^.]+$/, "").slice(0, 180));
+        setImage(await toDataUrls(input));
         return;
       }
-      if (pdf) {
-        try {
-          const { extractPdfText } = await import("@/lib/kb/pdf");
-          const result = await extractPdfText(input, (page, total) =>
-            setBusy("正在读取第 " + page + " / " + total + " 页"),
-          );
-          if (!result.text.trim()) {
-            setError("没有可复制的文字层。扫描件可用「图片」导入页面截图。");
-            return;
-          }
-          setBody(result.text);
-          setPages(result.pageStarts);
-          setHint("PDF · " + result.pages + " 页 · 本机解析完成");
-          return;
-        } catch {
-          throw new Error("无法在本机读取 PDF，请检查文件是否加密或损坏。");
-        }
-      }
-      const data = await input.arrayBuffer();
-      let text = "";
-      try {
-        text = new TextDecoder("utf-8", { fatal: true }).decode(data);
-      } catch {
-        try {
-          text = new TextDecoder("gb18030", { fatal: true }).decode(data);
-        } catch {
-          throw new Error("无法读取文字，请另存为 UTF-8 文本。");
-        }
-      }
-      if (!text.trim() || text.includes("\0")) throw new Error("没有可用文本，请检查文件编码。");
-      setBody(text);
-      setHint("已在本机读取全文");
+      const doc = await readDocument(input, setBusy);
+      if (signal.aborted) return;
+      setTitle(doc.title);
+      setBody(doc.text);
+      setHint(doc.hint);
+      setPages(doc.pageStarts);
+      setFormat(doc.format);
     });
   }
   async function fetchUrl(signal: AbortSignal) {
@@ -145,6 +129,7 @@ export function ImportSource({
   }
   const vision = temporary ?? resolveVision(loadConfig());
   const hasKey = !!vision.apiKey.trim();
+  if (batch) return <FileBatch entries={batch} add={add} reset={() => reset("file")} />;
   return (
     <form
       className="lm-import"
@@ -160,18 +145,19 @@ export function ImportSource({
           const link = url.trim() ? address(url.trim()) : undefined;
           setError("");
           add(
-            {
-              title: name,
-              text,
-              ...(pages ? { pageStarts: pages } : {}),
-              kind: kind === "text" && link ? "url" : kind,
-              url: link,
-              intent: intent.trim() || undefined,
-              thumbnail: image?.thumb,
-              tags: estimateTags(name, text),
-              summary: summarize(text).slice(0, 230) || text.slice(0, 145),
-            },
-            attach,
+            [
+              material({
+                ...(format ? { format } : {}),
+                title: name,
+                text,
+                ...(pages ? { pageStarts: pages } : {}),
+                kind: kind === "text" && link ? "url" : kind,
+                url: link,
+                intent: intent.trim() || undefined,
+                thumbnail: image?.thumb,
+              }),
+            ],
+            { kind: attach ? "attach" : "library" },
           );
         } catch (e) {
           setError((e as Error).message);
@@ -180,8 +166,7 @@ export function ImportSource({
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        if (!busy && e.dataTransfer.files.length === 1) file(e.dataTransfer.files[0]);
-        else setError("请每次选择一个文件。");
+        files(Array.from(e.dataTransfer.files));
       }}
     >
       <div className="lm-switch lm-file-tabs" role="group" aria-label="导入方式">
@@ -212,17 +197,15 @@ export function ImportSource({
           <span>
             {kind === "image"
               ? "JPG、PNG 或 WebP · 仅在本机生成缩略图"
-              : "PDF、TXT 或 Markdown · 文件在本机读取"}
+              : "Word (.docx)、PDF、TXT、Markdown · 可多选，仅本机读取"}
           </span>
           <input
             type="file"
             disabled={!!busy}
-            accept={
-              kind === "image" ? "image/jpeg,image/png,image/webp" : ".pdf,.txt,.md,.markdown"
-            }
+            multiple={kind === "file"}
+            accept={kind === "image" ? "image/jpeg,image/png,image/webp" : documentAccept}
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) file(f);
+              files(Array.from(e.target.files ?? []));
               e.target.value = "";
             }}
           />
@@ -312,6 +295,7 @@ export function ImportSource({
           value={body}
           onChange={(e) => {
             setBody(e.target.value);
+            if (format) setFormat(undefined);
             if (pages) {
               setPages(undefined);
               setHint("正文已编辑，保存后按段定位。重新导入原文件可保留 PDF 页码。");
@@ -351,7 +335,7 @@ export function ImportSource({
         </p>
       )}
       <div className="lm-actions">
-        <span>保存至共享素材库</span>
+        <span>保存至本机素材库</span>
         <button className="lm-primary" disabled={!!busy}>
           <Check size={16} />
           保存素材

@@ -10,7 +10,7 @@ import { isConfigured, loadConfig } from "./llm";
 import { suggestSources, type SuggestedSource } from "./suggest";
 import { requestRelations } from "./relations";
 import { seedSources } from "./seed";
-import { estimateTags, summarize } from "./text";
+import { material } from "./importing/plan";
 import type { Answer, Conflict, ConflictResolution, Source, SourceKind, View } from "./types";
 
 import { openWorkspace } from "./workspace";
@@ -87,6 +87,8 @@ function commit(changes: Changes): boolean {
 }
 
 interface AddInput {
+  format?:Source["format"];
+  pageStarts?:Source["pageStarts"];
   title: string;
   text: string;
   kind: SourceKind;
@@ -266,16 +268,9 @@ export const useKb = create<KbStore>()((set, get) => ({
     const now = Date.now();
     const source: Source = {
       id: `s${now.toString(36)}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`,
-      kind: input.kind,
-      title: input.title.trim() || "未命名素材",
-      url: input.url,
-      thumbnail: input.thumbnail,
-      text: input.text,
+      ...material({...input,title: input.title.trim() || "未命名素材",intent:input.intent?.trim() || undefined}),
       createdAt: now,
       openedAt: now,
-      intent: input.intent?.trim() || undefined,
-      tags: estimateTags(input.title, input.text),
-      summary: summarize(input.text) || input.text.slice(0, 80),
     };
     const sources = [source, ...get().sources];
     if (!commit({ sources, edges: null })) return "";

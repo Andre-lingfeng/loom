@@ -141,11 +141,11 @@ html:has(.lm-dialog[open]) {overflow:hidden}
 .lm-dialog form {display:grid;gap:16px}
 .lm-dialog form label {font-size:14px;font-weight:500;color:var(--body);display:grid;gap:7px}
 .lm-dialog p {color:var(--muted);font-size:13px;line-height:1.8}
-.lm-dialog form textarea,.lm-dialog form input:not([type=checkbox]),.lm-search {display:flex;background:white;border:1px solid #d7ded6;border-radius:10px;font-weight:400;font-size:15px;padding:11px 14px;width:100%;color:var(--ink);outline:none;resize:vertical}
+.lm-dialog form textarea,.lm-dialog form input:not([type=checkbox],[type=radio]),.lm-search {display:flex;background:white;border:1px solid #d7ded6;border-radius:10px;font-weight:400;font-size:15px;padding:11px 14px;width:100%;color:var(--ink);outline:none;resize:vertical}
 .lm-search {align-items:center;gap:10px}
 .lm-search svg {color:var(--muted)}
 .lm-search input {min-width:0;outline:0;flex:1}
-.lm-dialog form :is(input:not([type=checkbox]),textarea):focus,.lm-search:focus-within {border-color:#59907e;box-shadow:0 0 0 3px #33815c0b}
+.lm-dialog form :is(input:not([type=checkbox],[type=radio]),textarea):focus,.lm-search:focus-within {border-color:#59907e;box-shadow:0 0 0 3px #33815c0b}
 .lm-dialog form label.lm-tick {display:flex;gap:8px;align-items:center}
 .lm-tick input {accent-color:var(--green);width:16px;height:16px}
 .lm-actions {display:flex;align-items:center;justify-content:flex-end;gap:12px}
@@ -277,7 +277,7 @@ html:has(.lm-dialog[open]) {overflow:hidden}
   .lm-editor .lm-primary {padding:6px 10px}
   .lm-dialog:not(.lm-menu) {padding:0 18px 20px}
   .lm-dialog-title {padding:16px 0}
-  .lm-dialog form textarea,.lm-dialog form input:not([type=checkbox]),.lm-search,.lm-editor textarea {font-size:16px}
+  .lm-dialog form textarea,.lm-dialog form input:not([type=checkbox],[type=radio]),.lm-search,.lm-editor textarea {font-size:16px}
   .lm-reading h2 {font-size:20px}
   .lm-saved>div span {font-size:11px}
 }

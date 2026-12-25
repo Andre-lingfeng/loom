@@ -1,8 +1,11 @@
 export type SourceKind = "text" | "file" | "url" | "image";
 
+export type DocumentFormat = "docx" | "markdown" | "txt" | "pdf";
+
 export interface Source {
   id: string;
   kind: SourceKind;
+  format?: DocumentFormat;
   title: string;
   url?: string;
   /** 原文纯文本 */
