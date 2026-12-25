@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { ErrorNote } from "./ErrorNote";
 import { card } from "./theme";
 import { RelationList } from "./graph/RelationList";
-import { BLOOM, PARTICLE_FRAGMENT, PARTICLE_VERTEX, buildFibrous, makeCoreTexture, makeDotTexture, makeFlareTexture, readPalette, type Mode } from "./graph/visual";
+import { BLOOM, PARTICLE_FRAGMENT, PARTICLE_VERTEX, makeCoreTexture, makeDotTexture, makeFlareTexture, readPalette, type Mode } from "./graph/visual";
 
 function ago(ts: number) {
   const minutes = Math.round((Date.now() - ts) / 60000);

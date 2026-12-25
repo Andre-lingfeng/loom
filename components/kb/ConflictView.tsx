@@ -10,7 +10,7 @@ import { useKb } from "@/lib/kb/store";
 import type { Conflict, ConflictResolution, Source } from "@/lib/kb/types";
 import { cn } from "@/lib/utils";
 
-import { card, ghost, input, primary } from "./theme";
+import { card, ghost, primary } from "./theme";
 
 const RESOLUTIONS: { key: ConflictResolution; label: string; hint: string }[] = [
   { key: "a", label: "采纳前者", hint: "后者并入前者，作为反方证据保留" },

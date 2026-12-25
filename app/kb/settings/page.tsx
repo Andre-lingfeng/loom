@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
   ArrowLeft,
   Check,
   Eye,
@@ -22,7 +21,6 @@ import {
   PROVIDERS,
   VISION_PRESETS,
   hasDedicatedVision,
-  isVisionConfigured,
   resolveVision,
   clearConfig,
   isConfigured,

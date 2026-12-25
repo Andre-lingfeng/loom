@@ -5,13 +5,7 @@ import Link from "next/link";
 import { BackupActions } from "./BackupActions";
 import {
   Settings,
-  FolderOpen,
-  Inbox,
-  Newspaper,
   RotateCcw,
-  Search,
-  Share2,
-  Target,
 } from "lucide-react";
 
 import { useKb } from "@/lib/kb/store";

@@ -6,7 +6,7 @@ import { Activity, ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-import { card, ghost, input, primary } from "@/components/kb/theme";
+import { card, input, primary } from "@/components/kb/theme";
 
 interface RouteStat {
   route: string;

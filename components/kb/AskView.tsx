@@ -99,12 +99,6 @@ export function AskView() {
   const answerStatus = useKb((s) => s.answerStatus);
   const answerError = useKb((s) => s.answerError);
   const generateCloudAnswer = useKb((s) => s.generateCloudAnswer);
-  const suggestions = useKb((s) => s.suggestions);
-  const suggestStatus = useKb((s) => s.suggestStatus);
-  const suggestError = useKb((s) => s.suggestError);
-  const suggestAdding = useKb((s) => s.suggestAdding);
-  const findMissingSources = useKb((s) => s.findMissingSources);
-  const addSuggested = useKb((s) => s.addSuggested);
 
   const ask = (value: string) => {
     setQuestion(value);
@@ -125,7 +119,7 @@ export function AskView() {
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               submit();
             }

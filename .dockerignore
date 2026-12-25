@@ -12,3 +12,9 @@ deploy
 .env*.local
 npm-debug.log*
 .tmp-*
+
+.env*
+**/.env*
+release
+docs/report
+public/aurora-bg.webp

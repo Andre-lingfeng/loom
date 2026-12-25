@@ -15,7 +15,7 @@ import { buildBrief } from "@/lib/kb/brief";
 import { useKb } from "@/lib/kb/store";
 import type { Source } from "@/lib/kb/types";
 
-import { PassCard } from "./PassCard";
+import { BriefSources } from "./BriefSources";
 import { card } from "./theme";
 import { Badge } from "./ui";
 
@@ -56,7 +56,11 @@ export function BriefView() {
   const briefError = useKb((s) => s.briefError);
   const generateBriefSummary = useKb((s) => s.generateBriefSummary);
   const pending = conflicts.filter((c) => c.status === "pending").length;
-  const brief = useMemo(() => buildBrief(sources.filter(s => !s.absorbedBy)), [sources]);
+  const activeSources = useMemo(
+    () => sources.filter((s) => !s.absorbedBy && !s.supersededBy),
+    [sources],
+  );
+  const brief = useMemo(() => buildBrief(activeSources), [activeSources]);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-6">
@@ -105,7 +109,13 @@ export function BriefView() {
         </div>
       )}
 
-      <div className={pending > 0 ? "pointer-events-none flex items-start gap-5 opacity-30 select-none" : "flex items-start gap-5"}>
+      <div
+        className={
+          pending > 0
+            ? "pointer-events-none flex items-start gap-5 opacity-30 select-none"
+            : "flex items-start gap-5"
+        }
+      >
         {pending > 0 && <span className="sr-only">简报已锁定</span>}
         <div className="min-w-0 flex-1">
           <div className={`${card} p-5`}>
@@ -147,10 +157,7 @@ export function BriefView() {
               <div className="mb-2 flex items-center gap-1.5">
                 <Inbox size={12} className="text-amber-300" />
                 <span className="text-2xs text-white/45">等你消化</span>
-                <Badge
-                  tone={brief.backlog.length > 0 ? "warn" : "neutral"}
-                  className="ml-auto"
-                >
+                <Badge tone={brief.backlog.length > 0 ? "warn" : "neutral"} className="ml-auto">
                   {brief.backlog.length}
                 </Badge>
               </div>
@@ -202,17 +209,7 @@ export function BriefView() {
           </div>
         </div>
 
-        <div className="hero-ticket hidden shrink-0 lg:block" aria-hidden="true">
-          <PassCard
-            data={{
-              holder: "我",
-              workspace: `${sources.length} 条`,
-              status: "已同步",
-              code: "LOOM-2026-0042",
-              type: "知识库",
-            }}
-          />
-        </div>
+        <BriefSources sources={activeSources} />
       </div>
     </div>
   );

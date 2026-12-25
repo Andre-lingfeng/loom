@@ -2,7 +2,7 @@ import { validPages } from "./pdf-pages.ts";
 import { readBook } from "./study.ts";
 import type { Notebook, Study } from "./study.ts";
 import { resolveAnchor } from "./anchors.ts";
-import { capture, ensureCurrent } from "./persistence.ts";
+import { ensureCurrent } from "./persistence.ts";
 import type { RawState } from "./persistence.ts";
 import { checkpoint, exclusive } from "./checkpoint.ts";
 import type { Conflict, Judgment, Source } from "./types.ts";
