@@ -25,7 +25,7 @@ const hills = [
   "M0 168 C55 152 145 147 227 125 S316 117 339 119 C383 123 435 84 473 79 S549 122 679 98",
   "M155 173 Q252 137 332 133 C413 129 438 117 478 107 S560 61 609 80 S647 92 684 89",
 ];
-export function Threadscape() {
+export function Threadscape({ prefix = "lm" }: { prefix?: string }) {
   return (
     <svg
       className="lm-scape"
@@ -34,33 +34,39 @@ export function Threadscape() {
       preserveAspectRatio="xMidYMid meet"
     >
       <defs>
-        <linearGradient id="lm-horizon">
+        <linearGradient id={prefix + "-horizon"}>
           <stop stopColor="white" stopOpacity="0" />
           <stop offset=".23" stopColor="white" stopOpacity=".5" />
           <stop offset=".5" stopColor="white" />
           <stop offset=".85" stopColor="white" />
           <stop offset="1" stopColor="white" stopOpacity="0" />
         </linearGradient>
-        <linearGradient id="lm-fog" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={prefix + "-fog"} x1="0" y1="0" x2="0" y2="1">
           <stop stopColor="white" />
           <stop offset=".6" stopColor="white" />
           <stop offset=".98" stopColor="white" stopOpacity="0" />
         </linearGradient>
-        <mask id="lm-edge">
-          <rect width="640" height="175" fill="url(#lm-horizon)" />
+        <mask id={prefix + "-edge"}>
+          <rect width="640" height="175" fill={"url(#" + prefix + "-horizon)"} />
         </mask>
-        <mask id="lm-valley">
-          <rect width="640" height="175" fill="url(#lm-fog)" />
+        <mask id={prefix + "-valley"}>
+          <rect width="640" height="175" fill={"url(#" + prefix + "-fog)"} />
         </mask>
         {hills.map((d, i) => (
-          <path d={d} id={"lm-slope" + i} key={d} />
+          <path d={d} id={prefix + "-slope" + i} key={d} />
         ))}
-        <g id="lm-bird" fill="none" stroke="rgb(42 80 71)" strokeWidth="1.1" strokeLinecap="round">
+        <g
+          id={prefix + "-bird"}
+          fill="none"
+          stroke="rgb(42 80 71)"
+          strokeWidth="1.1"
+          strokeLinecap="round"
+        >
           <path d="M0 0q5 -1 8 3q2 -5 8 -6" />
         </g>
       </defs>
-      <g mask="url(#lm-valley)">
-        <g mask="url(#lm-edge)">
+      <g mask={"url(#" + prefix + "-valley)"}>
+        <g mask={"url(#" + prefix + "-edge)"}>
           <circle cx="318" cy="54" r="25" fill="rgb(230 168 103)" opacity=".85" />
           {hills.map((d, i) => (
             <g key={d}>
@@ -73,7 +79,7 @@ export function Threadscape() {
                   return (
                     <use
                       key={n}
-                      href={"#lm-slope" + i}
+                      href={"#" + prefix + "-slope" + i}
                       transform={`translate(${x} ${y}) scale(${1 - x / 1100} ${1 - n * 0.002})`}
                     />
                   );
@@ -81,9 +87,9 @@ export function Threadscape() {
               </g>
             </g>
           ))}
-          <use href="#lm-bird" transform="translate(228 51) rotate(-8) scale(.74)" />
-          <use href="#lm-bird" transform="translate(244 37) rotate(4) scale(.96)" />
-          <use href="#lm-bird" transform="translate(264 42) rotate(9) scale(.56)" />
+          <use href={"#" + prefix + "-bird"} transform="translate(228 51) rotate(-8) scale(.74)" />
+          <use href={"#" + prefix + "-bird"} transform="translate(244 37) rotate(4) scale(.96)" />
+          <use href={"#" + prefix + "-bird"} transform="translate(264 42) rotate(9) scale(.56)" />
         </g>
       </g>
     </svg>
