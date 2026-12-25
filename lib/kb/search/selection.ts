@@ -28,7 +28,7 @@ export function selectSources(plan: QueryPlan, rows: Candidate[], sources: Sourc
   const selected: Candidate[] = [];
   const seenText = new Set<string>();
   const urls = new Set<string>();
-  const limit = comparing && /两(?:步|项研究|篇文章|份报告|组实验)/.test(query) ? 2 : 3;
+  const limit = comparing && /两(?:步|项研究|篇|份|组实验|条记录)/.test(query) ? 2 : 3;
   const add = (row: Candidate) => {
     const url = canonicalUrl(byId.get(row.doc.id)?.url);
     if (url && urls.has(url)) return;
@@ -123,7 +123,13 @@ export function selectSources(plan: QueryPlan, rows: Candidate[], sources: Sourc
   }
   for (const row of rows) {
     if (selected.length >= limit) break;
-    if (row.score >= rows[0].score * (comparing ? 0.4 : 0.42)) add(row);
+    const complementary =
+      plan.multiple &&
+      row.nearby &&
+      rows[0].nearby &&
+      row.nearby >= 4 &&
+      row.nearby >= rows[0].nearby * 0.58;
+    if (complementary || row.score >= rows[0].score * (comparing ? 0.4 : 0.42)) add(row);
   }
 
   // 只扩一跳，且必须仍有主题关联。保留已登记的一对，最多 4 个出处。

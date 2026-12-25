@@ -1,3 +1,4 @@
+import { phraseFeatures } from "./proximity.ts";
 import { calendar, scopeFor } from "../scope.ts";
 import { termsFor, type Term } from "../retrieval-terms.ts";
 const compare =
@@ -8,6 +9,13 @@ export const core = (t: Term) => t.kind !== "soft" && t.kind !== "metric";
 
 // 仅对问答使用：问题明确要求某个量时，不能拿只有主题名的段落充数。
 const facets: [RegExp, RegExp][] = [
+  [/多少(?:个)?分钟|几分钟/, /(?:\d+(?:\.\d+)?|[一二三四五六七八九十百两半]+)\s*分钟/],
+  [/多少(?:个)?小时|几小时/, /(?:\d+(?:\.\d+)?|[一二三四五六七八九十百两半]+)\s*小时/],
+  [
+    /多少(?:公)?斤|多少千克/,
+    /(?:\d+(?:\.\d+)?|[一二三四五六七八九十百两半]+)\s*(?:公斤|千克|斤|kg)/,
+  ],
+  [/百分之几|多少个百分点/, /\d+(?:\.\d+)?\s*(?:%|个百分点)|百分之[零一二三四五六七八九十百两\d]/],
   [/品牌|牌子|厂牌/, /品牌|牌子|厂牌/],
   [/成本|花费/, /成本|花费|费用|\d+\s*(?:元|美元)|免费|价格/],
   [
@@ -59,7 +67,13 @@ export function parseQuestion(query: string) {
   const entities = names.filter((t) => !/^\d/.test(t.raw));
   const subjects = entities.length + anchors.filter((t) => t.kind === "topic").length;
   const scope = scopeFor(q);
+  const phrases = phraseFeatures(q);
+  const multiple =
+    /哪(?:家|个|种|一项)[^？。]{1,28}哪(?:家|个|种|一项)|两(?:篇|份|条)(?:笔记|材料|记录|报告|文章)?|几篇|多(?:份|篇)材料|哪些(?:笔记|文章)/.test(
+      q,
+    );
   const comparing =
+    multiple ||
     (scope?.count ?? 0) > 1 ||
     compare.test(q) ||
     (subjects > 1 && /和|与|、|以及|跟|各自|分别|&/.test(q));
@@ -76,6 +90,8 @@ export function parseQuestion(query: string) {
     subjects,
     scope,
     comparing,
+    phrases,
+    multiple,
     multiPart,
     numeric,
     wants,

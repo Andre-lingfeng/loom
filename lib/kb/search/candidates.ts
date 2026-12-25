@@ -1,3 +1,4 @@
+import { refine } from "./proximity.ts";
 import { scoreDocuments } from "./scoring.ts";
 import { windows } from "./passages.ts";
 import type { QueryPlan } from "./query.ts";
@@ -57,7 +58,16 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
     row.focus.has(category) &&
     (row.body.split(category.raw, 3).length === 3 ||
       /两种|两类|分为|分别为|包括|另一种|另一类/.test(row.body));
+  // A shared noun repeated on both sides of a comparison is a constraint.
+  // Matching only the contrasting modifiers doesn't identify the subject.
+  const repeated =
+    answering && comparing && !plan.multiple && !topics.length && !named.length
+      ? supported.filter(
+          (t) => t.kind === "word" && t.raw.length >= 2 && q.split(t.raw, 3).length >= 3,
+        )
+      : [];
   const pool = rows.filter((row) => {
+    if (repeated.length && !repeated.some((term) => row.focus.has(term))) return false;
     if (singleStudy && row !== primary[0]) return false;
     if (answering && approx && !(comparing && subjects > 1) && !row.body.includes(approx[0])) {
       const nearby = [...row.body.matchAll(/(\d+(?:\.\d+)?)\s*%/g)].some((m) =>
@@ -138,6 +148,7 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
     row.score *= 0.55 + 0.45 * coverage;
     return comparing || row.focus.size >= Math.ceil(bestCoverage * 0.6);
   });
+  if (answering) refine(ranked, plan);
   ranked.sort(
     (a, b) =>
       b.score - a.score ||

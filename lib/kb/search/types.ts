@@ -17,6 +17,7 @@ export type Candidate = {
   body: string;
   scope?: (text: string) => number[];
   groups: Set<number>;
+  nearby?: number;
   matched: Set<Term>;
   focus: Set<Term>;
   score: number;

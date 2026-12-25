@@ -1,32 +1,40 @@
+import { phraseHits } from "./proximity.ts";
 import { normalize } from "../retrieval-terms.ts";
 import type { Candidate, Ranked } from "./types.ts";
 import type { QueryPlan } from "./query.ts";
 const quantitative = /\d+(?:\.\d+)?\s*(?:%|倍|分钟|小时|秒|人|位|个|件|元|天|万|亿)/;
 const outcome = /实测|观察到|实际|发现|结果|表明|导致|反而|结论|影响|证明/;
 // 在原文上切有重叠的窗口。NFKC 与空白折叠会改变下标，归一化后的下标不能用来截原文。
-export function* windows(text: string, width: number) {
-  for (const sentence of text.split(/(?<=[。！？；\n])/u)) {
+function* spans(text: string, width: number) {
+  if (width < 2 || !Number.isInteger(width)) throw new RangeError("原文窗口至少需要两个字符");
+  for (const match of text.matchAll(/[^。！？；\n]*[。！？；\n]|[^。！？；\n]+$/gu)) {
+    const sentence = match[0];
     const s = sentence.trim();
     if (!s) continue;
+    const initial = match.index + sentence.length - sentence.trimStart().length;
     const end = Math.max(0, s.length - width);
     for (let start = 0; ; start = Math.min(end, start + Math.floor(width / 2))) {
       const from = start + Number(/[\uDC00-\uDFFF]/.test(s[start]));
       const to = start + width - Number(/[\uD800-\uDBFF]/.test(s[start + width - 1]));
-      const value = s.slice(from, to).trim();
-      if (value) yield value;
+      const cut = s.slice(from, to);
+      const value = cut.trim();
+      if (value) {
+        const offset = initial + from + cut.length - cut.trimStart().length;
+        yield { value, offset };
+      }
       if (start === end) break;
     }
   }
 }
 
+export function* windows(text: string, width: number) {
+  for (const span of spans(text, width)) yield span.value;
+}
+
 // 评分与展示分离：引用一定是原文里的连续片段，不能把同义词当成原话。
-function passage(
-  row: Candidate,
-  numeric: boolean,
-  width: number,
-  wants: RegExp[],
-  query: string,
-): string {
+function passage(row: Candidate, plan: QueryPlan, width: number): string {
+  const { q: query, numeric, wants, phrases } = plan;
+  const prose = !plan.scope && !plan.names.length && !plan.metrics && plan.subjects < 2;
   const bibliographic =
     /作者|谁写|谁提出|谁发表|哪年|几月|何时|时间线|发表|提交|年份|日期|发布|推出|哪天/.test(query);
   const combining = /平均|抵掉|抵消|相抵|加权|外推/.test(query) && /[%％]|实验|研究/.test(query);
@@ -39,14 +47,16 @@ function passage(
     /机制|流程|技术方案|实施方案|步骤|工作原理|技术|标准|规范|怎么走|排查|如何实现|怎样实现|各靠/.test(
       query,
     );
+  const quoteRequested = /原话|说的|说过|所说|讲的|提到的|怎么说|怎么讲|怎么写/.test(query);
   let best = "";
+  let position = -1;
   let bestScore = -1;
   const namesInTitle = new Set(
     [...row.matched].filter(
       (t) => t.kind === "name" && !/^\d/.test(t.raw) && t.pattern.test(row.title),
     ),
   );
-  for (const raw of windows(row.doc.text, width)) {
+  for (const { value: raw, offset } of spans(row.doc.text, width)) {
     if (row.scope && !row.scope(raw).length) continue;
     const s = normalize(raw);
     let score = 0;
@@ -57,6 +67,21 @@ function passage(
       const repeated = namesInTitle.has(t) && (numeric || row.matched.size > 1);
       score += t.weight * (hit[0] === t.raw ? 1 : 0.8) * (repeated ? 0.35 : 1);
     }
+    // A heading can match every term and still contain none of the answer.
+    // Look for the explanation immediately following a heading or a question.
+    const isHeading = /^#{1,6}\s/.test(raw);
+    const isPrompt = /[?？:：]$/.test(raw);
+    if (prose && phrases.length > 1) {
+      const shared = phraseHits(phrases, s);
+      score += Math.min(5, shared * 0.35);
+      if (shared > 0 && raw.length < width) {
+        const context = row.doc.text.slice(Math.max(0, offset - 55), offset + raw.length + 55);
+        const covered = phraseHits(phrases, normalize(context));
+        score += Math.min(3, (covered - shared) * 0.33);
+      }
+      if (quoteRequested && /[「“‘《].+[」”’》]/u.test(raw) && shared > 0) score += 2;
+      if (reason && shared < 2) score *= 0.65;
+    }
     for (const expectation of wants) if (expectation.test(s)) score += 4;
     if (numeric && quantitative.test(s)) score += 1.2;
     if (outcome.test(s)) score += numeric ? 1.5 : 0.35;
@@ -66,22 +91,58 @@ function passage(
     if (combining && /随机|任务是|对照试验/.test(s)) score += 8;
     if (design && /随机|任务[是为]|实验设计|研究方法|问卷|访谈|样本|参与者|招募|设计了/.test(s))
       score += 3;
-    if (reason && /原因|解释|归因|障碍|瓶颈|问题在于|主要是因为/.test(s)) score += 3.2;
+    if (reason && /原因|解释|归因|障碍|瓶颈|问题在于|主要是因为/.test(s))
+      score += !prose || score >= 2 ? 3.2 : 0.4;
     if (mechanism && /方案|做法|定义|定位是|旨在|原理|用于|先.{1,18}再/.test(s)) score += 2;
+    let quote = raw;
+    if (!plan.scope && (isHeading || isPrompt || /^(?:[一二三四五六七八九十]+、)/.test(raw))) {
+      const after = row.doc.text
+        .slice(offset + raw.length, offset + raw.length + width)
+        .trimStart();
+      // Quote the answer instead of a Markdown heading. For enumerations
+      // and questions preserve the lead-in if the two fit together.
+      const first = after.match(/^[^。！？\n]+[。！？]?/u)?.[0]?.trim() ?? "";
+      if (first && !/^#{1,6}\s/.test(first)) {
+        if (isHeading) {
+          quote = first.slice(0, width).replace(/[\uD800-\uDBFF]$/u, "");
+          // A title may refer to the section as a whole. Favor a body
+          // sentence that independently explains the requested detail.
+          score *= 0.62;
+        } else {
+          const follow = row.doc.text
+            .slice(offset, offset + width)
+            .replace(/[\uD800-\uDBFF]$/u, "");
+          const end = follow.lastIndexOf("。") + 1;
+          if (end > raw.length) quote = follow.slice(0, end);
+          else score *= 0.55;
+        }
+      } else score *= 0.45;
+    }
     if (score > bestScore) {
-      best = raw;
+      best = quote;
+      position = quote === raw ? offset : -1;
       bestScore = score;
+    }
+  }
+  // Keep the contiguous example or qualification after the winning sentence
+  // when it supplies a missing concept. Never splice unrelated text together.
+  if (prose && position >= 0 && /[。！？；]$/u.test(best) && best.length < width) {
+    const rest = row.doc.text.slice(position + best.length, position + width);
+    const extra = rest.match(/^\s*[^。！？；\n]+[。！？；]/u)?.[0];
+    if (extra && !/^\s*(?:#{1,6}\s|[一二三四五六七八九十]+、)/u.test(extra)) {
+      const a = normalize(best),
+        b = normalize(extra);
+      if ([...row.focus].some((t) => !t.pattern.test(a) && t.pattern.test(b))) return best + extra;
     }
   }
   return best;
 }
 
 export function result(row: Candidate, plan: QueryPlan, width: number): Ranked {
-  const { q, numeric, wants } = plan;
   return {
     sourceId: row.doc.id,
     hits: row.matched.size,
     score: row.score,
-    snippet: passage(row, numeric, width, wants, q),
+    snippet: passage(row, plan, width),
   };
 }
