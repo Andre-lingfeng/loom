@@ -2,7 +2,7 @@ import { useLocalFile } from "../runtime";
 import { useEffect, useRef, useState } from "react";
 import type { Source, SourceKind } from "@/lib/kb/types";
 import type { Credentials } from "@/lib/kb/cloud-analysis";
-import { loadConfig, resolveVision } from "@/lib/kb/llm";
+import { loadConfig, needsVisionKey, resolveVision } from "@/lib/kb/llm";
 import { toDataUrls, recognizeImage } from "@/lib/kb/vision";
 import { prepareFiles, type Entry } from "@/lib/kb/importing/batch";
 import { material, type AddItems } from "@/lib/kb/importing/plan";
@@ -99,7 +99,9 @@ export function useSourceIntake({ add, existing, attachDefault, temporary }: Int
     });
   }
   // No model settings are needed to paste, read or store a document.
-  const vision = image && !localFile ? (temporary ?? resolveVision(loadConfig())) : null;
+  const savedVision = image && !localFile && !temporary ? loadConfig() : null;
+  const missingVisionKey = !!savedVision && needsVisionKey(savedVision);
+  const vision = savedVision ? resolveVision(savedVision) : temporary;
   const visionName = vision?.apiKey.trim() ? " " + vision.model + " " : "已配置的服务端视觉模型";
   function fetchUrl() {
     if (localFile || kind !== "url") return;
@@ -117,7 +119,7 @@ export function useSourceIntake({ add, existing, attachDefault, temporary }: Int
     });
   }
   function transcribe() {
-    if (!image || !vision || localFile) return;
+    if (!image || !vision || localFile || missingVisionKey) return;
     if (body && !window.confirm("识别结果将替换下方正文，继续吗？")) return;
     void read("正在识别图片…", async (signal) => {
       try {
@@ -187,6 +189,7 @@ export function useSourceIntake({ add, existing, attachDefault, temporary }: Int
     setAttach,
     image,
     visionName,
+    missingVisionKey,
     reset,
     files,
     fetchUrl,

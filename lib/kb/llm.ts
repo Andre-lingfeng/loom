@@ -1,20 +1,16 @@
-/**
- * 大模型接入配置。
- * 只存在浏览器 localStorage —— 不上传、不进仓库、随时可清。
- * 服务端部署时优先读环境变量（见 .env.example），前端配置仅用于本机演示。
- */
-
-export interface LlmConfig {
-  provider: string;
-  baseUrl: string;
-  model: string;
-  apiKey: string;
-
-  /** 视觉模型独立配置：留空则复用上面的 baseUrl / apiKey */
-  visionBaseUrl: string;
-  visionModel: string;
-  visionApiKey: string;
-}
+// The classic workspace saves configuration only on explicit user action.
+// Requests using these credentials pass through the app server to that provider.
+import type { LlmConfig } from "./model-config.ts";
+export {
+  changeConfig,
+  resolveVision,
+  needsVisionKey,
+  isConfigured,
+  isVisionConfigured,
+  hasDedicatedVision,
+  maskKey,
+  type LlmConfig,
+} from "./model-config.ts";
 
 export const PROVIDERS: {
   key: string;
@@ -28,28 +24,28 @@ export const PROVIDERS: {
     label: "DeepSeek",
     baseUrl: "https://api.deepseek.com/v1",
     model: "deepseek-flash",
-    note: "国内直连，便宜；V4.1-Flash 支持图片输入",
+    note: "请以服务商控制台中的可用模型名为准",
   },
   {
     key: "zhipu",
     label: "智谱",
     baseUrl: "https://open.bigmodel.cn/api/paas/v4",
     model: "glm-4-flash",
-    note: "国内直连，有免费额度；视觉用 glm-4v-flash",
+    note: "如需视觉功能，可在下方单独选择视觉模型",
   },
   {
     key: "dashscope",
     label: "通义千问",
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     model: "qwen-plus",
-    note: "国内直连；视觉用 qwen-vl-plus / qwen-vl-max",
+    note: "如需视觉功能，请核对所选模型是否支持图片",
   },
   {
     key: "openai",
     label: "OpenAI",
     baseUrl: "https://api.openai.com/v1",
     model: "gpt-4o-mini",
-    note: "需自备网络环境，评审可能打不开",
+    note: "当前环境需能访问服务商接口",
   },
   {
     key: "custom",
@@ -60,7 +56,7 @@ export const PROVIDERS: {
   },
 ];
 
-/** 视觉模型预设：只需要选模型名，Key 默认复用主模型的 */
+/** 视觉模型预设。不同地址需要单独配置密钥。 */
 export const VISION_PRESETS: {
   key: string;
   label: string;
@@ -141,54 +137,21 @@ export function loadConfig(): LlmConfig {
   }
 }
 
-export function saveConfig(config: LlmConfig) {
+export function saveConfig(config: LlmConfig): boolean {
   try {
-    localStorage.setItem(KEY, JSON.stringify(config));
+    const value = JSON.stringify(config);
+    localStorage.setItem(KEY, value);
+    return localStorage.getItem(KEY) === value;
   } catch {
-    /* 隐私模式下可能不可写 */
+    return false;
   }
 }
 
-export function clearConfig() {
+export function clearConfig(): boolean {
   try {
     localStorage.removeItem(KEY);
+    return localStorage.getItem(KEY) === null;
   } catch {
-    /* ignore */
+    return false;
   }
-}
-
-export function isConfigured(config: LlmConfig | null): boolean {
-  return Boolean(config?.apiKey && config.baseUrl && config.model);
-}
-
-/** 视觉调用的实际参数：vision* 留空则回落到主配置 */
-export function resolveVision(config: LlmConfig): {
-  baseUrl: string;
-  model: string;
-  apiKey: string;
-} {
-  return {
-    baseUrl: (config.visionBaseUrl || config.baseUrl).replace(/\/+$/, ""),
-    // 主模型本身支持图片时，不必重复配置视觉模型
-    model: config.visionModel || config.model,
-    apiKey: config.visionApiKey || config.apiKey,
-  };
-}
-
-export function isVisionConfigured(config: LlmConfig | null): boolean {
-  if (!config) return false;
-  const vision = resolveVision(config);
-  // 只要主模型可用就算可用；真不支持图片时会在调用时报错并给提示
-  return Boolean(vision.model && vision.baseUrl && vision.apiKey);
-}
-
-/** 是否显式配置了独立的视觉模型（用于界面文案） */
-export function hasDedicatedVision(config: LlmConfig | null): boolean {
-  return Boolean(config?.visionModel);
-}
-
-export function maskKey(key: string): string {
-  if (!key) return "";
-  if (key.length <= 8) return "•".repeat(key.length);
-  return `${key.slice(0, 3)}${"•".repeat(Math.min(18, key.length - 6))}${key.slice(-3)}`;
 }

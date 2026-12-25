@@ -1,4 +1,5 @@
-import { addTokens } from "./metrics";
+import { addTokens } from "./metrics.ts";
+import { normalizedEndpoint } from "../kb/model-config.ts";
 
 /**
  * 服务端专用：模型凭证解析 + 简易限流。
@@ -26,13 +27,14 @@ export function resolveTextModel(payload: {
   const clientKey = clean(payload.apiKey);
   if (clientKey && clean(payload.baseUrl) && clean(payload.model)) {
     return {
-      baseUrl: clean(payload.baseUrl).replace(/\/+$/, ""),
+      baseUrl: normalizedEndpoint(clean(payload.baseUrl)),
       apiKey: clientKey,
       model: clean(payload.model),
       shared: false,
     };
   }
 
+  if (clientKey) return null;
   const envKey = clean(process.env.DEEPSEEK_API_KEY);
   if (!envKey) return null;
 
@@ -55,26 +57,24 @@ export function resolveVisionModel(payload: {
   const clientKey = clean(payload.apiKey);
   if (clientKey && clean(payload.baseUrl) && clean(payload.model)) {
     return {
-      baseUrl: clean(payload.baseUrl).replace(/\/+$/, ""),
+      baseUrl: normalizedEndpoint(clean(payload.baseUrl)),
       apiKey: clientKey,
       model: clean(payload.model),
       shared: false,
     };
   }
 
-  const envKey = clean(process.env.VISION_API_KEY) || clean(process.env.DEEPSEEK_API_KEY);
-  if (!envKey) return null;
-
-  return {
-    baseUrl: (
-      clean(process.env.VISION_BASE_URL) ||
-      clean(process.env.DEEPSEEK_BASE_URL) ||
-      "https://api.deepseek.com/v1"
-    ).replace(/\/+$/, ""),
-    apiKey: envKey,
-    model: clean(process.env.VISION_MODEL),
-    shared: true,
-  };
+  if (clientKey) return null;
+  const mainUrl = normalizedEndpoint(
+    clean(process.env.DEEPSEEK_BASE_URL) || "https://api.deepseek.com/v1",
+  );
+  const visionUrl = normalizedEndpoint(clean(process.env.VISION_BASE_URL) || mainUrl);
+  const envKey =
+    clean(process.env.VISION_API_KEY) ||
+    (visionUrl === mainUrl ? clean(process.env.DEEPSEEK_API_KEY) : "");
+  const model = clean(process.env.VISION_MODEL);
+  if (!envKey || !model) return null;
+  return { baseUrl: visionUrl, apiKey: envKey, model, shared: true };
 }
 
 /* ------------------------------------------------------------------ */
@@ -115,16 +115,11 @@ const TOKEN_BUDGET_PER_DAY = Number(process.env.DEMO_TOKEN_BUDGET ?? 900_000);
 
 /** 共享 Key 当天已消耗的 token（进程内计数，重启清零） */
 
-
 const FETCH_PER_IP_PER_DAY = Number(process.env.FETCH_PER_IP_PER_DAY ?? 60);
 const FETCH_GLOBAL_PER_DAY = Number(process.env.FETCH_GLOBAL_PER_DAY ?? 600);
 
-
-
 /** 抓取 / 解析类接口的额度（与模型额度分开计数） */
-export function consumeFetchQuota(
-  ip: string,
-): { ok: true } | { ok: false; reason: string } {
+export function consumeFetchQuota(ip: string): { ok: true } | { ok: false; reason: string } {
   const day = today();
 
   if (store.fetchGlobal.day !== day) store.fetchGlobal = { day, count: 0 };
@@ -135,7 +130,10 @@ export function consumeFetchQuota(
   const bucket = store.fetchPerIp.get(ip);
   const count = bucket && bucket.day === day ? bucket.count : 0;
   if (count >= FETCH_PER_IP_PER_DAY) {
-    return { ok: false, reason: `今天的抓取次数已用完（${FETCH_PER_IP_PER_DAY} 次），改用「粘贴」不受影响` };
+    return {
+      ok: false,
+      reason: `今天的抓取次数已用完（${FETCH_PER_IP_PER_DAY} 次），改用「粘贴」不受影响`,
+    };
   }
 
   store.fetchPerIp.set(ip, { day, count: count + 1 });

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { tokenBudgetState } from "@/lib/server/model";
+import { tokenBudgetState, resolveTextModel, resolveVisionModel } from "@/lib/server/model";
 
 export const dynamic = "force-dynamic";
 
@@ -9,10 +9,8 @@ export const dynamic = "force-dynamic";
  * 不返回任何密钥内容，只说"有 / 没有"。
  */
 export async function GET() {
-  const textKey = Boolean(process.env.DEEPSEEK_API_KEY);
-  const visionKey = Boolean(process.env.VISION_API_KEY || process.env.DEEPSEEK_API_KEY);
-  const visionModel = Boolean(process.env.VISION_MODEL);
-
+  const textKey = !!resolveTextModel({});
+  const vision = !!resolveVisionModel({});
   return NextResponse.json(
     {
       ok: true,
@@ -24,12 +22,12 @@ export async function GET() {
         cloud: {
           relations: textKey,
           generate: textKey,
-          vision: visionKey && visionModel,
+          vision,
         },
       },
       hint: textKey
-        ? "云端能力已就绪"
-        : "未配置服务端 Key：云端功能会提示用户自行填 Key，本地功能不受影响",
+        ? "服务端模型已配置，实际可用性需连接测试确认"
+        : "未配置共享文本模型，可自行接入模型。本地功能不受影响",
     },
     { headers: { "cache-control": "no-store" } },
   );

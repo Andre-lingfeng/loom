@@ -13,7 +13,8 @@ import type { RelationKind } from "./graph.ts";
 import type { Source } from "./types.ts";
 
 export type CloudTask = "relations" | "answer" | "studyBrief";
-export type Credentials = { model: string; baseUrl: string; apiKey: string };
+import type { Credentials } from "./model-config.ts";
+export { checkCredentials, type Credentials } from "./model-config.ts";
 export type ModelAccess = {
   name: string;
   credentials?: Credentials;
@@ -77,25 +78,6 @@ export function cloudInput(task: CloudTask, sources: Source[], question: string)
   return prepareCloud(task, sources, question).input;
 }
 export type CloudInput = ReturnType<typeof cloudInput>;
-
-export function checkCredentials(value: Credentials): Credentials {
-  const apiKey = value.apiKey.trim(),
-    model = value.model.trim();
-  const baseUrl = value.baseUrl
-    .trim()
-    .replace(/\/+$/, "")
-    .replace(/\/chat\/completions$/i, "");
-  if (!apiKey || !model || !baseUrl) throw new Error("请填写服务地址、模型名和 API Key。");
-  let url: URL;
-  try {
-    url = new URL(baseUrl);
-  } catch {
-    throw new Error("请检查模型服务地址。");
-  }
-  if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.search || url.hash)
-    throw new Error("请使用不含凭据、查询参数或锚点的 HTTP 或 HTTPS 地址。");
-  return { model, apiKey, baseUrl };
-}
 
 export { quoteRange } from "./passage.ts";
 export function bindWindows(value: CloudResult, sources: Source[], windows: Span[]): CloudResult {

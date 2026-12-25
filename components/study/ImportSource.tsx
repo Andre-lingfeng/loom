@@ -32,6 +32,7 @@ export function ImportSource(props: IntakeOptions) {
     setAttach,
     image,
     visionName,
+    missingVisionKey,
     reset,
     files,
     fetchUrl,
@@ -128,10 +129,18 @@ export function ImportSource(props: IntakeOptions) {
       {image && (
         <div className="lm-fetch">
           <p>
-            可手动填写正文。点击识别后会将压缩图片发送给
-            {visionName}，可能计费。
+            {missingVisionKey ? (
+              "视觉模型使用独立地址，请先在经典工作台填写对应密钥，或手动输入正文。"
+            ) : (
+              <>可手动填写正文。点击识别后会将压缩图片发送给{visionName}，可能计费。</>
+            )}
           </p>
-          <button type="button" className="lm-outline" disabled={!!busy} onClick={transcribe}>
+          <button
+            type="button"
+            className="lm-outline"
+            disabled={!!busy || missingVisionKey}
+            onClick={transcribe}
+          >
             <ScanText size={15} />
             识别文字
           </button>

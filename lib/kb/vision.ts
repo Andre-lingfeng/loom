@@ -1,4 +1,4 @@
-import { loadConfig, resolveVision } from "./llm.ts";
+import { loadConfig, needsVisionKey, resolveVision } from "./llm.ts";
 
 /** 解码：优先 createImageBitmap，失败再退回 <img>（HEIC / 特殊编码常能救回来） */
 async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
@@ -80,6 +80,7 @@ export async function extractImageText(
   signal?: AbortSignal,
 ): Promise<{ text: string; thumb: string; tokens: number | null; model: string }> {
   const config = loadConfig();
+  if (needsVisionKey(config)) throw Error("请为视觉模型的独立地址填写专用密钥。");
   const vision = resolveVision(config);
 
   if (!vision.model) {
