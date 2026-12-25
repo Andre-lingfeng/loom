@@ -1,3 +1,4 @@
+import { pdfLabel } from "@/lib/kb/pdf-pages";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -188,6 +189,7 @@ export function Reading({
         const marked = range && range.start < end && range.end > start;
         return (
           <section key={start}>
+            {item.pageStarts && <small>{pdfLabel(item.pageStarts, start, end)}</small>}
             <p>
               {marked ? (
                 <>

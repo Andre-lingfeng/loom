@@ -1,3 +1,4 @@
+import { scopeFor } from "./scope.ts";
 import { canonicalUrl } from "./source-url.ts";
 import { normalize, termsFor } from "./retrieval-terms.ts";
 import type { Term } from "./retrieval-terms.ts";
@@ -17,6 +18,8 @@ type Candidate = {
   doc: Document;
   title: string;
   body: string;
+  scope?: (text: string) => number[];
+  groups: Set<number>;
   matched: Set<Term>;
   focus: Set<Term>;
   score: number;
@@ -39,12 +42,21 @@ const facets: [RegExp, RegExp][] = [
     /价格|成本为|月费|资费|免费|收费|定价|报价|费用|售价|付费|计费|[$¥€]|\d\s*(?:元|美元)/,
   ],
   [
-    /多少人|几人|多少位|多少名|几位|多少个?参与者|多少个?开发者/,
+    /多少人|几个?人|多少位|多少名|几位|多少个?参与者|多少个?开发者/,
     /\d+\s*(?:名|人|位)|[一二三四五六七八九十百千万两]+(?:人|名|位)/,
   ],
-  [/哪年|哪一年|何时|什么时候|发表日期|发布日期|提交日期|几月/, /(?:19|20)\d\d年?|\d{1,2}月/],
+  [/哪年|哪一年|发表日期|发布日期|提交日期|几月/, /(?:19|20)\d\d年?|\d{1,2}月/],
+  [
+    /何时|什么时候/,
+    /(?:19|20)\d\d年?|\d{1,2}月|周[一二三四五六日天末]|星期|工作日|\d{1,2}:\d\d|[一二三四五六七八九十两\d]点/,
+  ],
   [/漏洞|安全性|安全隐患|信息安全/, /漏洞|安全|风险|攻击/],
   [/缺陷|错误率|bug\b/, /缺陷|错误率|出错|故障率|\bbugs?\b/],
+  [/怎么分组|如何分组|如何随机|按什么.{0,8}随机|抽签/, /分组|随机|抽签|对照组|实验组|试验组/],
+  [
+    /怎么评|如何评|评测方法|评价指标/,
+    /指标|测量|实验|测验|测试|准确率|精度|召回率|结果|得分|任务|分数|效果/,
+  ],
   [/复杂度/, /复杂度|\bo\s*\(/],
   [/显存|内存|硬件配置/, /显存|内存|硬件配置|\d\s*[gmk]b\b/],
   [/年龄|岁数|多大年纪/, /年龄|岁数|\d+\s*岁/],
@@ -57,17 +69,38 @@ const facets: [RegExp, RegExp][] = [
 
 function candidates(query: string, docs: Document[], answering: boolean) {
   const q = normalize(query.slice(0, 512));
-  const terms = termsFor(q);
+  // “公司把…接到…” describes an actor, not a request for business metrics.
+  const search = /模型|上下文/.test(q) ? q.replace(/全文(?!输入)/g, "全文输入") : q;
+  const terms = termsFor(search).filter(
+    (t) =>
+      t.raw !== "人的" &&
+      !(/^(公司|企业)$/.test(t.raw) && /(?:公司|企业)(?:把|将|想把|需要把)/.test(q)),
+  );
+  const approx = q.match(/([一二两三四五六七八九])成(多|左右|上下)?(?!本|功|果|就|绩|员|立|熟)/);
+  const percent = approx
+    ? "一二三四五六七八九".indexOf(approx[1].replace("两", "二")) * 10 + 10
+    : 0;
   const anchors = terms.filter(core);
   const names = anchors.filter((t) => t.kind === "name");
   const metrics = terms.some((t) => t.kind === "metric");
   const entities = names.filter((t) => !/^\d/.test(t.raw));
   const subjects = entities.length + anchors.filter((t) => t.kind === "topic").length;
-  const comparing = compare.test(q) || (subjects > 1 && /和|与|、|以及|跟|各自|分别|&/.test(q));
+  const scope = scopeFor(q);
+  const comparing =
+    (scope?.count ?? 0) > 1 ||
+    compare.test(q) ||
+    (subjects > 1 && /和|与|、|以及|跟|各自|分别|&/.test(q));
   const multiPart = comparing || (names.length >= 2 && /另一|两(?:次|者|项|篇)/.test(q));
   const numeric = metrics || numericQuestion.test(q);
   const wants = facets.filter(([request]) => request.test(q)).map(([, expectation]) => expectation);
-  const empty = { rows: [] as Candidate[], comparing, numeric, metrics, wants };
+  const empty = {
+    groupCount: scope?.count,
+    rows: [] as Candidate[],
+    comparing,
+    numeric,
+    metrics,
+    wants,
+  };
   if (!terms.length || !docs.length) return empty;
   const ai = terms.find((t) => t.kind === "soft" && t.pattern.test("ai"));
   if (answering && !anchors.length && !(ai && metrics)) return empty;
@@ -78,6 +111,8 @@ function candidates(query: string, docs: Document[], answering: boolean) {
     doc,
     title: normalize(doc.title),
     body: normalize(doc.text),
+    scope: scope?.forTitle(doc.title),
+    groups: new Set(),
     matched: new Set(),
     focus: new Set(),
     score: 0,
@@ -141,8 +176,26 @@ function candidates(query: string, docs: Document[], answering: boolean) {
   const versions = names.filter((t) => /^\d+\.\d+$/.test(t.raw));
   const compareVersions = versions.length > 1 && /比|对比|相比|差距|分别/.test(q);
   const mixed = multiPart && topics.length + names.length >= 2 && !singleStudy;
+  // A generic “两种 X” asks for a distinction. When a source actually
+  // enumerates the alternatives, prefer it over a passing mention of one X.
+  const category =
+    !named.length &&
+    supported.find((t) => q.includes("两种" + t.raw) || q.includes("两类" + t.raw));
+  const enumerates = (row: Candidate) =>
+    category &&
+    row.focus.has(category) &&
+    (row.body.split(category.raw, 3).length === 3 ||
+      /两种|两类|分为|分别为|包括|另一种|另一类/.test(row.body));
   const pool = rows.filter((row) => {
     if (singleStudy && row !== primary[0]) return false;
+    if (answering && approx && !(comparing && subjects > 1) && !row.body.includes(approx[0])) {
+      const nearby = [...row.body.matchAll(/(\d+(?:\.\d+)?)\s*%/g)].some((m) =>
+        approx[2] === "多"
+          ? +m[1] > percent && +m[1] < percent + 10
+          : Math.abs(+m[1] - percent) <= 5,
+      );
+      if (!nearby) return false;
+    }
     // A mention of several version numbers does not measure the difference between them.
     if (
       answering &&
@@ -198,10 +251,18 @@ function candidates(query: string, docs: Document[], answering: boolean) {
       ![...row.focus][0].pattern.test(row.title)
     )
       return false;
+    if (row.scope) {
+      for (const chunk of windows(row.doc.text, answering ? 120 : 110)) {
+        for (const group of row.scope(chunk)) row.groups.add(group);
+      }
+      if (!row.groups.size) return false;
+    }
     return true;
   });
+  const classified = answering && category && pool.some(enumerates);
   const bestCoverage = pool.reduce((m, r) => Math.max(m, r.focus.size), 0);
   const ranked = pool.filter((row) => {
+    if (classified && !enumerates(row)) return false;
     const coverage = row.focus.size / Math.max(1, supported.length);
     row.score *= 0.55 + 0.45 * coverage;
     return comparing || row.focus.size >= Math.ceil(bestCoverage * 0.6);
@@ -220,7 +281,7 @@ function candidates(query: string, docs: Document[], answering: boolean) {
               ? 1
               : 0),
   );
-  return { rows: ranked, comparing, numeric, metrics, wants };
+  return { rows: ranked, comparing, numeric, metrics, wants, groupCount: scope?.count };
 }
 
 // 在原文上切有重叠的窗口。NFKC 与空白折叠会改变下标，归一化后的下标不能用来截原文。
@@ -249,6 +310,7 @@ function passage(
 ): string {
   const bibliographic =
     /作者|谁写|谁提出|谁发表|哪年|几月|何时|时间线|发表|提交|年份|日期|发布|推出|哪天/.test(query);
+  const combining = /平均|抵掉|抵消|相抵|加权|外推/.test(query) && /[%％]|实验|研究/.test(query);
   const design =
     /分组|抽签|实验设计|什么任务|哪些任务|几种任务|哪两种|样本|参与者|多少人|几个人|随机|研究方法|怎么测|如何测|怎么查/.test(
       query,
@@ -266,6 +328,7 @@ function passage(
     ),
   );
   for (const raw of windows(row.doc.text, width)) {
+    if (row.scope && !row.scope(raw).length) continue;
     const s = normalize(raw);
     let score = 0;
     for (const t of row.matched) {
@@ -281,6 +344,7 @@ function passage(
     // Prefer evidence about the requested aspect over bibliographic metadata
     // or a passing product mention. These are ranking cues, not truth labels.
     if (!bibliographic && /(?:等人|《.{8,}》).{0,45}(?:提交|发表|修订|接收)/u.test(s)) score -= 2.5;
+    if (combining && /随机|任务是|对照试验/.test(s)) score += 8;
     if (design && /随机|任务[是为]|实验设计|研究方法|问卷|访谈|样本|参与者|招募|设计了/.test(s))
       score += 3;
     if (reason && /原因|解释|归因|障碍|瓶颈|问题在于|主要是因为/.test(s)) score += 3.2;
@@ -330,12 +394,13 @@ function direction(row: Candidate): number {
 }
 
 export function citationRows(query: string, sources: Source[]): Ranked[] {
-  const { rows, comparing, numeric, metrics, wants } = candidates(query, sources, true);
+  const { rows, comparing, numeric, metrics, wants, groupCount } = candidates(query, sources, true);
   if (!rows.length) return [];
   const byId = new Map(sources.map((s) => [s.id, s]));
   const selected: Candidate[] = [];
   const seenText = new Set<string>();
   const urls = new Set<string>();
+  const limit = comparing && /两(?:步|项研究|篇文章|份报告|组实验)/.test(query) ? 2 : 3;
   const add = (row: Candidate) => {
     const url = canonicalUrl(byId.get(row.doc.id)?.url);
     if (url && urls.has(url)) return;
@@ -345,13 +410,28 @@ export function citationRows(query: string, sources: Source[]): Ranked[] {
       if (url) urls.add(url);
     }
   };
+  if (groupCount && groupCount > 1) {
+    if (groupCount > 3) return [];
+    for (let group = 0; group < groupCount; group++) {
+      const before = selected.length;
+      for (const row of rows) {
+        if (row.groups.has(group)) add(row);
+        if (selected.length > before) break;
+      }
+      if (selected.length === before) return [];
+      const row = selected.at(-1)!;
+      const matches = row.scope!;
+      row.scope = (text) => matches(text).filter((i) => i === group);
+    }
+    return selected.map((row) => result(row, numeric, 120, wants, query));
+  }
   add(rows[0]);
 
   // 比较问题让独立主题有机会进入前三；其余只保留有竞争力的候选。
   if (comparing) {
     // 另一篇综述可能提到所有名字，不能因此挤走被点名的原文。
     for (const row of rows) {
-      if (selected.length >= 3) break;
+      if (selected.length >= limit) break;
       if (
         [...row.focus].some(
           (t) =>
@@ -367,7 +447,7 @@ export function citationRows(query: string, sources: Source[]): Ranked[] {
     const specific = new Map<Term, number>();
     // 标题直接命中的主题，不能被同时提到几个主题的综述挤掉。
     for (const row of rows) {
-      if (selected.length >= 3) break;
+      if (selected.length >= limit) break;
       if (
         [...row.focus].some(
           (t) =>
@@ -386,7 +466,7 @@ export function citationRows(query: string, sources: Source[]): Ranked[] {
       }
     }
     for (const row of rows) {
-      if (selected.length === 3) break;
+      if (selected.length >= limit) break;
       if (
         [...row.focus].some(
           (t) =>
@@ -397,7 +477,7 @@ export function citationRows(query: string, sources: Source[]): Ranked[] {
         add(row);
     }
   }
-  if (metrics && !comparing && selected.length < 3) {
+  if (metrics && !comparing && selected.length < limit) {
     // 首条也可能是中性综述。在有足够相关度的候选中各取方向最明确的一条。
     let faster: Candidate | undefined;
     let slower: Candidate | undefined;
@@ -408,13 +488,13 @@ export function citationRows(query: string, sources: Source[]): Ranked[] {
       if (sign === -1) slower ??= row;
       if (faster && slower) {
         if (!selected.some((s) => direction(s) === 1)) add(faster);
-        if (selected.length < 3 && !selected.some((s) => direction(s) === -1)) add(slower);
+        if (selected.length < limit && !selected.some((s) => direction(s) === -1)) add(slower);
         break;
       }
     }
   }
   for (const row of rows) {
-    if (selected.length >= 3) break;
+    if (selected.length >= limit) break;
     if (row.score >= rows[0].score * (comparing ? 0.4 : 0.42)) add(row);
   }
 

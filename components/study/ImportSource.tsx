@@ -35,6 +35,7 @@ export function ImportSource({
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [body, setBody] = useState("");
+  const [pages, setPages] = useState<Source["pageStarts"]>();
   const [intent, setIntent] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -48,6 +49,7 @@ export function ImportSource({
     setHint("");
     setError("");
     setBody("");
+    setPages(undefined);
     setTitle("");
     setImage(null);
     setUrl("");
@@ -99,6 +101,7 @@ export function ImportSource({
             return;
           }
           setBody(result.text);
+          setPages(result.pageStarts);
           setHint("PDF · " + result.pages + " 页 · 本机解析完成");
           return;
         } catch {
@@ -160,6 +163,7 @@ export function ImportSource({
             {
               title: name,
               text,
+              ...(pages ? { pageStarts: pages } : {}),
               kind: kind === "text" && link ? "url" : kind,
               url: link,
               intent: intent.trim() || undefined,
@@ -306,7 +310,13 @@ export function ImportSource({
           required
           disabled={!!busy}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => {
+            setBody(e.target.value);
+            if (pages) {
+              setPages(undefined);
+              setHint("正文已编辑，保存后按段定位。重新导入原文件可保留 PDF 页码。");
+            }
+          }}
           rows={5}
           placeholder="粘贴原文、读书笔记或访谈摘录…"
         />

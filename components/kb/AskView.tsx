@@ -163,9 +163,9 @@ export function AskView() {
 
       {answer?.empty && (
         <div className="mt-5 rounded-2xl border border-dashed border-white/10 p-10 text-center">
-          <p className="text-sm text-white/50">库里没有相关内容</p>
+          <p className="text-sm text-white/50">暂未找到符合条件的依据</p>
           <p className="mt-1 text-2xs text-white/25">
-            这不是坏消息——去「缺口」看看该补哪一块，比硬编一个答案好。
+            请检查对象与时间范围，或到「缺口」查看还需补充哪些材料。
           </p>
           <button
             onClick={() => void generateCloudAnswer()}

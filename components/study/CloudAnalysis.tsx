@@ -21,18 +21,22 @@ import {
 } from "lucide-react";
 import {
   briefHeadings,
-  cloudInput,
+  prepareCloud,
+  bindWindows,
   cloudIssue,
   requestCloud,
   quoteRange,
 } from "@/lib/kb/study-cloud";
 import type { CloudResult, CloudTask, Pair } from "@/lib/kb/study-cloud";
 import type { Source } from "@/lib/kb/types";
-import { anchorAt } from "@/lib/kb/anchors";
+import { pdfLabel } from "@/lib/kb/pdf-pages";
+import type { Window as PassageWindow } from "@/lib/kb/passage";
+import { anchorAt, textParts } from "@/lib/kb/anchors";
 import type { Anchor } from "@/lib/kb/anchors";
 import type { StudyModel } from "./ModelAccess";
 import { studyOf } from "@/lib/kb/papers";
 import { Conditions } from "./ReviewPanel";
+import { ClaimPanel } from "./ClaimPanel";
 import { Emblem } from "./Evidence";
 
 const tasks = {
@@ -95,7 +99,7 @@ function PairView({
         {[pair.left, pair.right].map((index, i) => {
           const s = sources[index];
           const quote = pair.evidence?.[i];
-          const range = quote ? quoteRange(s.text, quote) : undefined;
+          const range = quote ? quoteRange(s.text, quote, pair.windows?.[i]) : undefined;
           const anchor = range ? anchorAt(s, range.start, range.end) : undefined;
           return (
             <button key={index} onClick={() => inspect(s, anchor)}>
@@ -124,8 +128,56 @@ function PairView({
   );
 }
 
+function WindowPicker({
+  item,
+  span,
+  index,
+  busy,
+  change,
+  inspect,
+}: {
+  item: Source;
+  span: PassageWindow;
+  index: number;
+  busy: boolean;
+  change: (start?: number) => void;
+  inspect: Inspect;
+}) {
+  const parts = useMemo(() => textParts(item.text), [item.text]);
+  const label = pdfLabel(item.pageStarts, span.start, span.end);
+  return (
+    <div className="lm-window">
+      <span>
+        {span.mode === "match" ? "按问题选段" : span.mode === "manual" ? "手动选段" : "正文开头"} ·{" "}
+        {label || "第 " + (span.start + 1) + "–" + span.end + " 字"}
+      </span>
+      <select
+        aria-label={"更换素材 " + (index + 1) + " 的选段"}
+        disabled={busy}
+        value={span.mode === "manual" ? String(span.start) : "auto"}
+        onChange={(e) => change(e.target.value === "auto" ? undefined : Number(e.target.value))}
+      >
+        <option value="auto">自动选段</option>
+        {parts.map(({ start, end }, n) => (
+          <option key={start} value={start}>
+            {n === 0 ? "从开头" : "从片段 " + (n + 1)} · {pdfLabel(item.pageStarts, start, end)}{" "}
+            {item.text.slice(start, Math.min(end, start + 17))}…
+          </option>
+        ))}
+      </select>
+      <button
+        className="lm-inline"
+        onClick={() => inspect(item, anchorAt(item, span.start, span.end))}
+      >
+        查看原文 <ArrowUpRight size={13} />
+      </button>
+    </div>
+  );
+}
+
 function Results({
   value,
+  snapshot,
   question,
   sources,
   inspect,
@@ -133,6 +185,7 @@ function Results({
   review,
 }: {
   value: CloudResult;
+  snapshot: ReturnType<typeof prepareCloud>;
   question: string;
   sources: Source[];
   inspect: Inspect;
@@ -145,13 +198,14 @@ function Results({
       const token = part.match(/^\[(\d+)\]$/);
       if (!token) return part;
       const source = sources[Number(token[1]) - 1];
+      const span = snapshot.windows[Number(token[1]) - 1];
       return (
         <button
           key={i}
           className="lm-citation"
           title={source.title}
           aria-label={"核对素材 " + token[1]}
-          onClick={() => inspect(source)}
+          onClick={() => inspect(source, anchorAt(source, span.start, span.end))}
         >
           {part}
         </button>
@@ -270,10 +324,12 @@ export function CloudAnalysis({
   const activeQuestion = task === "answer" ? ask : question;
   const access = connection.accessFor(task === "relations" ? "relations" : "generate");
   const issue = cloudIssue(task, sources, activeQuestion);
-  const input = useMemo(
-    () => (issue ? null : cloudInput(task, sources, activeQuestion)),
-    [task, activeQuestion, issue, sources],
+  const [choices, setChoices] = useState<Partial<Record<CloudTask, (number | undefined)[]>>>({});
+  const snapshot = useMemo(
+    () => (issue ? null : prepareCloud(task, sources, activeQuestion, choices[task])),
+    [task, activeQuestion, issue, sources, choices],
   );
+  const input = snapshot?.input;
   const info = tasks[task];
   const result = results[task];
   useEffect(
@@ -290,7 +346,7 @@ export function CloudAnalysis({
     setFailure("已停止等待。本次请求可能已发送并计费。");
   }
   async function run() {
-    if (!input || controller.current || blocked) return;
+    if (!snapshot || !input || controller.current || blocked) return;
     if (!access) {
       configure();
       return;
@@ -301,7 +357,11 @@ export function CloudAnalysis({
     setFailure("");
     setBusy(true);
     try {
-      const value = await requestCloud(task, input, access, handle.signal);
+      const value = bindWindows(
+        await requestCloud(task, input, access, handle.signal),
+        sources,
+        snapshot.windows,
+      );
       if (controller.current === handle && !handle.signal.aborted)
         setResults((old) => ({ ...old, [task]: value }));
     } catch (e) {
@@ -372,13 +432,14 @@ export function CloudAnalysis({
               placeholder="就当前对照素材提问…"
               onChange={(e) => {
                 setAsk(e.target.value);
+                setChoices((old) => ({ ...old, answer: undefined }));
                 setFailure("");
                 setResults((old) => ({ ...old, answer: undefined }));
               }}
             />
           </label>
         )}
-        {input ? (
+        {snapshot && input ? (
           <details className="lm-cloud-input" key={task}>
             <summary>
               <BookOpen size={16} />
@@ -394,6 +455,22 @@ export function CloudAnalysis({
                 <b>
                   [{i + 1}] {source.title}
                 </b>
+                {snapshot.windows[i].mode !== "full" && (
+                  <WindowPicker
+                    item={sources[i]}
+                    span={snapshot.windows[i]}
+                    busy={busy}
+                    index={i}
+                    inspect={inspect}
+                    change={(start) => {
+                      const next = [...(choices[task] ?? [])];
+                      next[i] = start;
+                      setChoices((old) => ({ ...old, [task]: next }));
+                      setResults((old) => ({ ...old, [task]: undefined }));
+                      setFailure("");
+                    }}
+                  />
+                )}
                 <p>{source.text}</p>
               </section>
             ))}
@@ -424,8 +501,8 @@ export function CloudAnalysis({
                 </span>
               )}
               <small>
-                仅发送{task === "relations" ? "" : "问题、"}对照素材的标题和前{" "}
-                {task === "relations" ? 520 : 900} 字，不含笔记或历史。
+                仅发送{task === "relations" ? "" : "问题、"}标题和预览片段，每份最多{" "}
+                {task === "relations" ? 520 : 900} 字。长文可在上方换段，笔记和历史留在本机。
               </small>
             </div>
             {!access && !connection.checking ? (
@@ -465,15 +542,33 @@ export function CloudAnalysis({
           </p>
         )}
       </div>
-      {result && (
+      {result && snapshot && (
         <Results
           key={result.at}
           question={question}
           value={result}
+          snapshot={snapshot}
           review={review}
           sources={sources}
           inspect={inspect}
           flash={flash}
+        />
+      )}
+      {snapshot && task !== "relations" && (
+        <ClaimPanel
+          key={JSON.stringify([task, activeQuestion, choices[task], result?.at])}
+          text={
+            result?.task === "answer"
+              ? result.grounded
+              : result?.task === "studyBrief"
+                ? result.sections.join("\n")
+                : ""
+          }
+          sources={sources}
+          snapshot={snapshot}
+          inspect={inspect}
+          access={access}
+          disabled={blocked || busy}
         />
       )}
       {!result && input && (

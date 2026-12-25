@@ -42,8 +42,8 @@ export function validateReview(r: Review, sources: Source[]) {
   if (!isReview(r) || !validSet(r.refs, r.ids, sources))
     throw Error("核对记录中的两段引用缺失或已变动，请重新选取。");
 }
-export function fromQuote(s: Source, q?: string) {
-  const range = q ? quoteRange(s.text, q) : undefined;
+export function fromQuote(s: Source, q?: string, span?: import("./passage.ts").Span) {
+  const range = q ? quoteRange(s.text, q, span) : undefined;
   return range ? anchorAt(s, range.start, range.end) : undefined;
 }
 export function combineRefs(existing: Anchor[], next: Anchor[]) {

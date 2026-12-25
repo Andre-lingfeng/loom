@@ -1,4 +1,5 @@
 "use client";
+import { pdfLabel } from "@/lib/kb/pdf-pages";
 import { useMemo, useRef, useState, useEffect } from "react";
 import {
   ArrowUpRight,
@@ -422,7 +423,16 @@ export function CatalogReader({
         <div className="lm-match-tools">
           <span>
             {matches.length
-              ? "正文匹配 " + (at + 1) + " / " + matches.length + " · 第 " + paragraph + " 段"
+              ? "正文匹配 " +
+                (at + 1) +
+                " / " +
+                matches.length +
+                " · 第 " +
+                paragraph +
+                " 段" +
+                (source.pageStarts
+                  ? " · " + pdfLabel(source.pageStarts, matches[at].start, matches[at].end)
+                  : "")
               : "仅标题或收藏线索匹配，正文中未找到原词。"}
           </span>
           {matches.length > 1 && (

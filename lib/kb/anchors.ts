@@ -1,3 +1,4 @@
+import { pdfLabel } from "./pdf-pages.ts";
 import { studyOf, isExample } from "./papers.ts";
 import { rank } from "./retrieval.ts";
 import type { Source } from "./types.ts";
@@ -28,6 +29,7 @@ function revision(s: Source, kind: Anchor["kind"]) {
     s.title,
     s.url ?? "",
     s.text,
+    ...(s.pageStarts ? [JSON.stringify(s.pageStarts)] : []),
     kind,
     paper?.excerpt ?? "",
     paper?.link ?? "",
@@ -71,7 +73,10 @@ export function resolveAnchor(ref: Anchor, sources: Source[]) {
   const label =
     ref.kind === "paper"
       ? source.label
-      : source.label + " · 第 " + prefix.split(/\n\s*\n/).length + " 段";
+      : (pdfLabel(s.pageStarts, ref.start, ref.end) || source.label) +
+        " · 第 " +
+        prefix.split(/\n\s*\n/).length +
+        " 段";
   return { s, label, quote, url: source.url };
 }
 

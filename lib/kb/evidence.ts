@@ -12,10 +12,10 @@ export function scopeOf(row: Record<string, unknown>): Scope {
 
 // An exact substring can still silently turn 不合格 into 合格 or 112 into 12.
 // Reject ambiguous passages and obvious clipped boundaries. This checks location, not truth.
-export function locateQuote(text: string, value: unknown) {
+export function locateQuote(text: string, value: unknown, limit = 520) {
   if (typeof value !== "string") return;
   const q = value.trim().replace(/\s+/g, " ");
-  const src = excerpt(text);
+  const src = text.replace(/\s+/g, " ").slice(0, limit);
   const start = src.indexOf(q),
     end = start + q.length;
   if (q.length < 4 || q.length > 120 || start < 0 || src.indexOf(q, start + 1) >= 0) return;

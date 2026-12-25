@@ -7,6 +7,7 @@ export interface Source {
   url?: string;
   /** 原文纯文本 */
   text: string;
+  pageStarts?: import("./pdf-pages").PageStart[];
   createdAt: number;
   openedAt: number;
   /** 意图门：为什么存它。空 = 未消化 */

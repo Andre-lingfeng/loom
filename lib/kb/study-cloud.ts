@@ -1,3 +1,5 @@
+import { verifyClaim } from "./claims.ts";
+import { selectWindow, rangeInWindow, type Span } from "./passage.ts";
 import type { Scope } from "./evidence.ts";
 import {
   excerpt,
@@ -24,6 +26,7 @@ export type Pair = {
   reason: string;
   evidence?: [string, string];
   scope?: Scope;
+  windows?: [Span, Span];
 };
 export type CloudContent =
   | { task: "relations"; pairs: Pair[] }
@@ -47,20 +50,32 @@ export function cloudIssue(task: CloudTask, sources: Source[], question: string)
 
 // Only these fields can leave the notebook. Use the very same snapshot for
 // the disclosure and the POST. The local item ID, URL, notes and history stay local.
-export function cloudInput(task: CloudTask, sources: Source[], question: string) {
+export function prepareCloud(
+  task: CloudTask,
+  sources: Source[],
+  question: string,
+  overrides: (number | undefined)[] = [],
+) {
   const issue = cloudIssue(task, sources, question);
   if (issue) throw new Error(issue);
-  return {
+  const limit = task === "relations" ? 520 : 900;
+  const windows = sources.map((s, i) => selectWindow(s, question, limit, overrides[i]));
+  const input = {
     ...(task === "relations" ? {} : { task, question: question.trim() }),
-    sources: sources.map((s, i) => ({
-      id: "doc-" + (i + 1),
-      title: s.title,
-      text: (task === "relations" ? excerpt(s.text) : s.text.slice(0, 900)).replace(
-        /[\uD800-\uDBFF]$/u,
-        "",
-      ),
-    })),
+    sources: sources.map((s, i) => {
+      const { start, end } = windows[i];
+      const raw = s.text.slice(start, end);
+      return {
+        id: "doc-" + (i + 1),
+        title: s.title,
+        text: task === "relations" ? excerpt(raw) : raw,
+      };
+    }),
   };
+  return { input, windows };
+}
+export function cloudInput(task: CloudTask, sources: Source[], question: string) {
+  return prepareCloud(task, sources, question).input;
 }
 export type CloudInput = ReturnType<typeof cloudInput>;
 
@@ -85,24 +100,29 @@ export function checkCredentials(value: Credentials): Credentials {
 
 // The relationship endpoint folds whitespace. Map a unique quotation back
 // to original UTF-16 offsets; never guess which of two identical passages is meant.
-export function quoteRange(text: string, quote: string) {
-  const sent = excerpt(text);
-  const begin = sent.indexOf(quote);
-  if (!quote.trim() || begin < 0 || sent.indexOf(quote, begin + 1) >= 0) return;
-  let normalized = 0,
-    start = 0;
-  for (let i = 0; i < text.length; ) {
-    if (normalized === begin) start = i;
-    if (/\s/.test(text[i])) {
-      do {
-        i++;
-      } while (i < text.length && /\s/.test(text[i]));
-    } else {
-      i++;
-    }
-    normalized++;
-    if (normalized === begin + quote.length) return { start, end: i };
+export function quoteRange(text: string, quote: string, span?: Span) {
+  if (!span) {
+    const folded = excerpt(text);
+    if (!folded.includes(quote)) return;
+    return rangeInWindow(text, quote, { start: 0, end: text.length });
   }
+  return rangeInWindow(text, quote, span);
+}
+
+export function bindWindows(value: CloudResult, sources: Source[], windows: Span[]): CloudResult {
+  if (value.task !== "relations") return value;
+  const pairs = value.pairs.map((pair) => {
+    const indexes = [pair.left, pair.right];
+    if (
+      pair.evidence &&
+      !indexes.every((id, i) => quoteRange(sources[id].text, pair.evidence![i], windows[id]))
+    ) {
+      throw Error("引文在选段边界无法安全定位，请换段后重试。");
+    }
+    const spans: [Span, Span] = [windows[pair.left], windows[pair.right]];
+    return { ...pair, windows: spans };
+  });
+  return { ...value, pairs };
 }
 
 export function parseCloud(
@@ -170,12 +190,12 @@ export function parseCloud(
   return { task, sections };
 }
 
-export async function requestCloud(
-  task: CloudTask,
-  input: CloudInput,
+async function sendToModel(
+  task: CloudTask | "checkClaim",
+  input: CloudInput | { task: "checkClaim"; question: string; sources: CloudInput["sources"] },
   access: ModelAccess,
   signal: AbortSignal,
-): Promise<CloudResult> {
+) {
   const creds = access.credentials ? checkCredentials(access.credentials) : {};
   const response = await fetch(task === "relations" ? "/api/relations" : "/api/generate", {
     method: "POST",
@@ -185,6 +205,8 @@ export async function requestCloud(
   });
   if (!response.ok) {
     // Upstream errors may contain excerpts, endpoint details or secrets.
+    if (response.status === 422)
+      throw new Error("模型未给出可定位的原话或输出格式不正确。请更换片段后重试。");
     if (response.status === 429)
       throw new Error("请求频繁或共享额度已用完。请稍后重试，也可以接入自己的模型。");
     if (response.status === 400) throw new Error("请检查模型配置和所选材料后再试。");
@@ -192,6 +214,35 @@ export async function requestCloud(
   }
   const data = await response.json();
   if (!data || typeof data !== "object") throw new Error("没有收到可用的模型结果。");
+  return data;
+}
+
+export async function requestCheck(
+  statement: string,
+  sources: CloudInput["sources"],
+  access: ModelAccess,
+  signal: AbortSignal,
+) {
+  const input = {
+    task: "checkClaim" as const,
+    question: statement,
+    sources: sources.map(({ title, text }, i) => ({ id: "doc-" + (i + 1), title, text })),
+  };
+  const data = await sendToModel("checkClaim", input, access, signal);
+  return {
+    ...verifyClaim(statement, input.sources, data.check),
+    tokens: Number.isSafeInteger(data.tokens) && data.tokens >= 0 ? data.tokens : null,
+    via: access.name,
+  };
+}
+
+export async function requestCloud(
+  task: CloudTask,
+  input: CloudInput,
+  access: ModelAccess,
+  signal: AbortSignal,
+): Promise<CloudResult> {
+  const data = await sendToModel(task, input, access, signal);
   return {
     ...parseCloud(task, input, data),
     tokens: Number.isSafeInteger(data.tokens) && data.tokens >= 0 ? data.tokens : null,

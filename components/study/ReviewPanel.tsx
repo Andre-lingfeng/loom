@@ -161,7 +161,7 @@ export function ReviewPanel({
         const source = sources.find((s) => s.id === id)!;
         const hint =
           initial && source.id === sources[i ? initial.right : initial.left].id
-            ? fromQuote(source, initial.evidence?.[i])
+            ? fromQuote(source, initial.evidence?.[i], initial.windows?.[i])
             : undefined;
         return { source, hint };
       }),

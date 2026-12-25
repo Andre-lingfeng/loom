@@ -52,6 +52,10 @@ const mock = createServer(async (req, res) => {
           },
         ],
       })
+    : messages[0].content.includes("核查单句结论")
+      ? JSON.stringify({
+          verdict:"supported",reason:"时长减少",evidence:[{source:1,quote:calls.length===7?"不在原文里的话":"平均节省两分钟"}],
+        })
     : messages[0].content.includes("研究简报")
       ? "【主要发现】两组耗时不同 [1][2]。【适用范围】任务需要核对 [1]。【待核对】补充样本信息 [2]。"
       : "【库中依据】两份记录的耗时方向不同 [1][2]。【库外补充】无";
@@ -77,8 +81,8 @@ const next = spawn(
       DEEPSEEK_API_KEY: key,
       DEEPSEEK_MODEL: "test-model",
       DEEPSEEK_BASE_URL: "http://127.0.0.1:" + mockPort + "/v1",
-      DEMO_QUOTA_PER_IP: "4",
-      DEMO_QUOTA_GLOBAL: "4",
+      DEMO_QUOTA_PER_IP: "6",
+      DEMO_QUOTA_GLOBAL: "6",
     },
     stdio: ["ignore", "ignore", "inherit"],
   },
@@ -125,16 +129,34 @@ try {
   assert.deepEqual(conflict.evidence, ["平均节省两分钟", "平均多用五分钟"]);
   assert.match((await run("answer")).grounded, /\[1\]\[2\]/);
   assert.equal((await run("studyBrief")).sections.length, 3);
+  const check = async (question, sources, status) => {
+    const response = await fetch(root + "/api/generate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({task:"checkClaim",question,sources,notes:["私人备注"],history:[{role:"user",text:"私人历史"}]}),
+    });
+    assert.equal(response.status,status);
+    return response.json();
+  };
+  const parts=cloudInput("answer",docs.slice(0,1),"test").sources;
+  await check("",parts,400);
+  await check("检查",Array(9).fill(parts[0]),400);
+  await check("检查",[{...parts[0],text:"文".repeat(901)}],400);
+  const result=await check("平均节省两分钟",parts,200);
+  assert.equal(result.check.verdict,"supported");
+  assert.equal(result.check.evidence[0].quote,"平均节省两分钟");
+  assert.doesNotMatch(JSON.stringify(calls[5].messages),/私人备注|私人历史|多用五分钟/);
+  assert.doesNotMatch(JSON.stringify(await check("不在原文里的话",parts,422)),/不在原文里的话/);
   assert.match((await run("answer", 429)).error, /额度/);
-  assert.equal(calls.length, 5);
-  assert.equal((await health()).quota.used, 56);
+  assert.equal(calls.length, 7);
+  assert.equal((await health()).quota.used, 80);
   for (const call of calls) {
     assert.equal(call.url, "/v1/chat/completions");
     assert.equal(call.model, "test-model");
     assert.equal(call.token, "Bearer " + key);
     assert.doesNotMatch(JSON.stringify(call.messages), /个人记录|alpha|beta/);
   }
-  console.log("通过 · 共享模型、条件核对、冲突双引、问答、研究简报、用量与限额");
+  console.log("通过 · 共享模型、条件核对、冲突双引、问答、研究简报、单句核查与错引拒绝、用量与限额");
 } finally {
   next.kill("SIGTERM");
   mock.close();

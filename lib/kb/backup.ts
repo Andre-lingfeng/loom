@@ -1,3 +1,4 @@
+import { validPages } from "./pdf-pages.ts";
 import { readBook } from "./study.ts";
 import type { Notebook, Study } from "./study.ts";
 import { resolveAnchor } from "./anchors.ts";
@@ -58,6 +59,7 @@ export function validateRecords(sources: unknown, conflicts: unknown) {
       ids.has(s.id) ||
       typeof s.title !== "string" ||
       typeof s.text !== "string" ||
+      (s.pageStarts !== undefined && (s.kind !== "file" || !validPages(s.text, s.pageStarts))) ||
       typeof s.summary !== "string" ||
       !strings(s.tags) ||
       typeof s.kind !== "string" ||
@@ -278,6 +280,7 @@ function planBackup(backup: BackupFile, mode: ImportMode) {
         local.title !== s.title ||
         local.url !== s.url ||
         local.kind !== s.kind ||
+        JSON.stringify(local.pageStarts) !== JSON.stringify(s.pageStarts) ||
         local.thumbnail !== s.thumbnail
       ) {
         throw new Error("同一 ID 对应不同材料，合并已取消。请先分别备份并核实内容");
@@ -330,6 +333,7 @@ function planBackup(backup: BackupFile, mode: ImportMode) {
           replacement.title !== s.title ||
           replacement.url !== s.url ||
           replacement.kind !== s.kind ||
+          JSON.stringify(replacement.pageStarts) !== JSON.stringify(s.pageStarts) ||
           replacement.thumbnail !== s.thumbnail
         )
           throw new Error("旧版备份与本机研究引用的素材不一致，已取消恢复");
