@@ -51,8 +51,8 @@ export function checkCredentials(value: Credentials): Credentials {
   } catch {
     throw new Error("请检查模型服务地址。");
   }
-  if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.search || url.hash)
-    throw new Error("请使用不含凭据、查询参数或锚点的 HTTP 或 HTTPS 地址。");
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
+    throw new Error("请使用不含凭据、查询参数或锚点的公网 HTTPS 地址。");
   return { model, apiKey, baseUrl };
 }
 

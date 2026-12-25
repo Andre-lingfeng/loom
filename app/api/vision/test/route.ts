@@ -1,3 +1,4 @@
+import { modelFetch, readProbe } from "@/lib/server/model-transport";
 import { NextResponse } from "next/server";
 
 import { explainProviderError } from "@/lib/server/errors";
@@ -17,40 +18,20 @@ const TEST_IMAGE =
  * 与纯文本测试的区别：真的带上一张图片，能测出「模型支不支持图片输入」。
  */
 export async function POST(request: Request) {
-  let payload: { baseUrl?: string; apiKey?: string; model?: string };
-  try {
-    payload = (await request.json()) as typeof payload;
-  } catch {
-    return NextResponse.json({ ok: false, error: "请求格式不正确" }, { status: 400 });
-  }
-
-  // 容错：有人会把完整的 /chat/completions 粘进来，这里自动去掉
-  let baseUrl = (payload.baseUrl ?? "").trim().replace(/\/+$/, "");
-  if (/\/chat\/completions$/i.test(baseUrl)) {
-    baseUrl = baseUrl.replace(/\/chat\/completions$/i, "");
-  }
-  const apiKey = (payload.apiKey ?? "").trim();
-  const model = (payload.model ?? "").trim();
-
-  if (!baseUrl || !apiKey || !model) {
+  const config = await readProbe(request);
+  if (!config)
     return NextResponse.json(
-      { ok: false, error: "需要 Base URL、API Key 和视觉模型名" },
+      { ok: false, error: "请填写公网 HTTPS 模型地址、模型名和密钥。内网模型请在服务器配置。" },
       { status: 400 },
     );
-  }
-  if (!/^https?:\/\//i.test(baseUrl)) {
-    return NextResponse.json(
-      { ok: false, error: "Base URL 需要以 http(s):// 开头" },
-      { status: 400 },
-    );
-  }
+  const { baseUrl, apiKey, model, provider } = config;
 
   const startedAt = Date.now();
 
   /** 只挑看起来是视觉模型的 id，避免一次列几百个 */
   const listVisionModels = async (): Promise<string[]> => {
     try {
-      const res = await fetch(`${baseUrl}/models`, {
+      const res = await modelFetch(provider, "models", {
         headers: { authorization: `Bearer ${apiKey}` },
         signal: AbortSignal.timeout(8_000),
       });
@@ -67,7 +48,7 @@ export async function POST(request: Request) {
 
   try {
     const endpoint = `${baseUrl}/chat/completions`;
-    const response = await fetch(endpoint, {
+    const response = await modelFetch(provider, "chat/completions", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -109,7 +90,7 @@ export async function POST(request: Request) {
         endpoint,
         error: looksUnsupported
           ? "这个模型不接受图片输入，换一个视觉模型"
-          : baseHint || `上游返回 ${response.status}：${text.slice(0, 120)}`,
+          : baseHint || `上游返回 ${response.status}，请检查配置`,
         suggestions,
       });
     }
@@ -126,7 +107,9 @@ export async function POST(request: Request) {
         ? content.trim()
         : Array.isArray(content)
           ? content
-              .map((part) => (typeof part === "object" && part && "text" in part ? String(part.text) : ""))
+              .map((part) =>
+                typeof part === "object" && part && "text" in part ? String(part.text) : "",
+              )
               .join("")
               .trim()
           : "";

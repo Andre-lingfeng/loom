@@ -1,3 +1,4 @@
+import { checkCredentials, type Credentials } from "@/lib/kb/model-config";
 import { useEffect, useState, useRef } from "react";
 import {
   EMPTY_CONFIG,
@@ -66,7 +67,18 @@ export function useModelSettings() {
     });
   };
 
+  function validConnection(data: Credentials) {
+    try {
+      checkCredentials(data);
+      setStorageError("");
+      return true;
+    } catch (error) {
+      setStorageError(error instanceof Error ? error.message : "请检查模型设置。");
+      return false;
+    }
+  }
   const test = async () => {
+    if (!validConnection(config)) return;
     const version = revision.current;
     setResult({ kind: "running" });
     setSuggestions([]);
@@ -121,6 +133,7 @@ export function useModelSettings() {
   const visionReady = Boolean(vision.baseUrl && vision.apiKey && vision.model);
 
   const testVision = async () => {
+    if (!validConnection(vision)) return;
     const version = revision.current;
     setVisionTest({ kind: "running" });
 
@@ -167,7 +180,7 @@ export function useModelSettings() {
   };
 
   const save = () => {
-    setStorageError("");
+    if (!validConnection(config) || (visionReady && !validConnection(vision))) return;
     if (!saveConfig(config)) {
       setDirty(true);
       setSaved(false);

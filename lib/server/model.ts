@@ -39,9 +39,8 @@ export function resolveTextModel(payload: {
   if (!envKey) return null;
 
   return {
-    baseUrl: (clean(process.env.DEEPSEEK_BASE_URL) || "https://api.deepseek.com/v1").replace(
-      /\/+$/,
-      "",
+    baseUrl: normalizedEndpoint(
+      clean(process.env.DEEPSEEK_BASE_URL) || "https://api.deepseek.com/v1",
     ),
     apiKey: envKey,
     model: clean(process.env.DEEPSEEK_MODEL) || "deepseek-flash",

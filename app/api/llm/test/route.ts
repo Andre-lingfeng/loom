@@ -1,3 +1,4 @@
+import { modelFetch, readProbe } from "@/lib/server/model-transport";
 import { NextResponse } from "next/server";
 
 import { explainProviderError } from "@/lib/server/errors";
@@ -10,41 +11,20 @@ export const maxDuration = 30;
  * 注意：密钥只在本次请求内使用，不落库、不回显、不打日志。
  */
 export async function POST(request: Request) {
-  let payload: { baseUrl?: string; apiKey?: string; model?: string };
-  try {
-    payload = (await request.json()) as typeof payload;
-  } catch {
-    return NextResponse.json({ ok: false, error: "请求格式不正确" }, { status: 400 });
-  }
-
-  // 容错：有人会把完整的 /chat/completions 粘进来，这里自动去掉
-  let baseUrl = (payload.baseUrl ?? "").trim().replace(/\/+$/, "");
-  if (/\/chat\/completions$/i.test(baseUrl)) {
-    baseUrl = baseUrl.replace(/\/chat\/completions$/i, "");
-  }
-  const apiKey = (payload.apiKey ?? "").trim();
-  const model = (payload.model ?? "").trim();
-
-  if (!baseUrl || !apiKey || !model) {
+  const config = await readProbe(request);
+  if (!config)
     return NextResponse.json(
-      { ok: false, error: "Base URL、API Key、模型名都不能为空" },
+      { ok: false, error: "请填写公网 HTTPS 模型地址、模型名和密钥。内网模型请在服务器配置。" },
       { status: 400 },
     );
-  }
-
-  if (!/^https?:\/\//i.test(baseUrl)) {
-    return NextResponse.json(
-      { ok: false, error: "Base URL 需要以 http(s):// 开头" },
-      { status: 400 },
-    );
-  }
+  const { baseUrl, apiKey, model, provider } = config;
 
   const startedAt = Date.now();
 
   /** 列出该端点可用的模型（只在模型名疑似写错时才调用） */
   const listModels = async (): Promise<string[]> => {
     try {
-      const res = await fetch(`${baseUrl}/models`, {
+      const res = await modelFetch(provider, "models", {
         headers: { authorization: `Bearer ${apiKey}` },
         signal: AbortSignal.timeout(8_000),
       });
@@ -61,7 +41,7 @@ export async function POST(request: Request) {
 
   try {
     const endpoint = `${baseUrl}/chat/completions`;
-    const response = await fetch(endpoint, {
+    const response = await modelFetch(provider, "chat/completions", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -118,7 +98,7 @@ export async function POST(request: Request) {
         endpoint,
         reason: codeHint || reason,
         keyHint,
-        detail: text.slice(0, 120),
+
         suggestions,
       });
     }
@@ -137,13 +117,10 @@ export async function POST(request: Request) {
   } catch (error) {
     const latencyMs = Date.now() - startedAt;
     const name = error instanceof Error ? error.name : "Error";
-    const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost|0\.0\.0\.0)/i.test(baseUrl);
     const message =
       name === "TimeoutError"
-        ? "连接超时：地址可能被墙或不响应。国内访问 OpenAI 需要代理；DeepSeek / 智谱 / 通义可直连"
-        : isLocal
-          ? "连不上这个本地地址：对应的服务可能没启动，确认端口是否在监听"
-          : "连不上这个地址：检查 Base URL 拼写，以及本机网络能不能访问它";
+        ? "模型连接超时，请稍后重试。"
+        : "无法建立连接，请检查模型地址和服务器网络。";
     return NextResponse.json({ ok: false, latencyMs, error: message });
   }
 }

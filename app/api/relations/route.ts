@@ -1,3 +1,4 @@
+import { modelFetch } from "@/lib/server/model-transport";
 import { NextResponse } from "next/server";
 
 import {
@@ -121,7 +122,7 @@ async function handle(request: Request) {
     if (resolved?.shared) recordTokens(n);
   }
   const ask = (messages: { role: string; content: string }[], retry = false) =>
-    fetch(`${baseUrl}/chat/completions`, {
+    modelFetch(resolved, "chat/completions", {
       method: "POST",
       headers: {
         "content-type": "application/json",

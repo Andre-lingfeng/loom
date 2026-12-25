@@ -257,7 +257,7 @@ export function ModelPanel({
           只保留在当前页面内存中，刷新后清除。连接测试会通过织识服务器向所选服务发送测试请求，不发送研究材料，可能消耗少量额度。
         </p>
         {base.trim().startsWith("http:") && (
-          <p className="lm-cloud-error">该地址未加密，请确认是可信的本机服务。</p>
+          <p className="lm-cloud-error">个人接入请使用公网 HTTPS 地址。自建内网模型请在服务器上配置。</p>
         )}
         {error && (
           <p role="alert" className="lm-cloud-error">

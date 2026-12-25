@@ -1,11 +1,7 @@
+import { modelFetch } from "@/lib/server/model-transport";
 import { NextResponse } from "next/server";
 
-import {
-  clientIp,
-  consumeQuota,
-  resolveVisionModel,
-  recordTokens,
-} from "@/lib/server/model";
+import { clientIp, consumeQuota, resolveVisionModel, recordTokens } from "@/lib/server/model";
 import { withMetrics } from "@/lib/server/metrics";
 
 export const dynamic = "force-dynamic";
@@ -37,20 +33,15 @@ async function handle(request: Request) {
   const image = payload.image ?? "";
 
   if (!image.startsWith("data:image/")) {
-    return NextResponse.json(
-      { error: "图片格式不支持，请上传 JPG / PNG / WebP" },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "图片格式不支持，请上传 JPG / PNG / WebP" }, { status: 400 });
   }
   // 校验图片头：仅看 data URL 前缀不够，base64 可能已被截断
   const comma = image.indexOf(",");
   const head = Buffer.from(image.slice(comma + 1, comma + 33), "base64");
   const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
-  const isPng =
-    head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+  const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
   const isWebp =
-    head.slice(0, 4).toString("ascii") === "RIFF" &&
-    head.slice(8, 12).toString("ascii") === "WEBP";
+    head.slice(0, 4).toString("ascii") === "RIFF" && head.slice(8, 12).toString("ascii") === "WEBP";
 
   if (!isJpeg && !isPng && !isWebp) {
     return NextResponse.json(
@@ -77,10 +68,10 @@ async function handle(request: Request) {
     }
   }
 
-  const { baseUrl, apiKey, model } = resolved;
+  const { apiKey, model } = resolved;
 
   try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
+    const response = await modelFetch(resolved, "chat/completions", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -109,22 +100,20 @@ async function handle(request: Request) {
       if (/could not be decoded|decode|invalid image|unsupported image/i.test(text)) {
         return NextResponse.json(
           {
-            error:
-              "模型无法解码这张图片：内容可能已损坏，或格式不受支持。换成 JPG / PNG 截图再试",
+            error: "模型无法解码这张图片：内容可能已损坏，或格式不受支持。换成 JPG / PNG 截图再试",
           },
           { status: 422 },
         );
       }
       // 模型不支持图片输入时，上游一般返回 400 且提到 image / content
       const looksUnsupported =
-        response.status === 400 &&
-        /image|vision|content|multimodal/i.test(text);
+        response.status === 400 && /image|vision|content|multimodal/i.test(text);
 
       return NextResponse.json(
         {
           error: looksUnsupported
             ? "当前模型不支持图片输入。去「模型接入」把视觉模型换成支持图片的（如 glm-4v-flash、qwen-vl-plus）"
-            : `视觉模型返回 ${response.status}：${text.slice(0, 140)}`,
+            : `视觉模型返回 ${response.status}，请检查配置`,
         },
         { status: 502 },
       );
@@ -146,10 +135,7 @@ async function handle(request: Request) {
           : "";
 
     if (text.trim().length < 10) {
-      return NextResponse.json(
-        { error: "没识别出文字，换一张更清晰的图片试试" },
-        { status: 422 },
-      );
+      return NextResponse.json({ error: "没识别出文字，换一张更清晰的图片试试" }, { status: 422 });
     }
 
     return NextResponse.json({

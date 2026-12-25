@@ -29,7 +29,7 @@ async function handle(request: Request) {
   }
 
   try {
-    await assertPublicUrl(url);
+    assertPublicUrl(url);
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "链接不可访问" },
@@ -45,13 +45,13 @@ async function handle(request: Request) {
     const response = await safeFetch(url, {
       signal: controller.signal,
       headers: {
-        "user-agent":
-          "Mozilla/5.0 (compatible; LoomBot/0.1; +https://example.com/bot)",
+        "user-agent": "Mozilla/5.0 (compatible; LoomBot/0.1; +https://example.com/bot)",
         accept: "text/html,application/xhtml+xml",
       },
     });
 
     if (!response.ok) {
+      await response.body?.cancel();
       return NextResponse.json(
         { error: `目标站点返回 ${response.status}，请改用粘贴` },
         { status: 502 },
@@ -59,8 +59,7 @@ async function handle(request: Request) {
     }
 
     const html = await readLimitedText(response, 2_000_000);
-    const title =
-      html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? url;
+    const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? url;
 
     const text = html
       .replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -83,16 +82,18 @@ async function handle(request: Request) {
       );
     }
 
-    return NextResponse.json({ title, text: text.slice(0, 20_000), truncated: text.length > 20_000 });
+    return NextResponse.json({
+      title,
+      text: text.slice(0, 20_000),
+      truncated: text.length > 20_000,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    const blocked = /内网|本机|端口|域名解析/.test(message);
+    const blocked = /公网地址|端口|网页过大|最终地址/.test(message);
 
     return NextResponse.json(
       {
-        error: blocked
-          ? message
-          : "抓取超时或被拒绝，请改用粘贴",
+        error: blocked ? message : "抓取超时或被拒绝，请改用粘贴",
       },
       { status: blocked ? 400 : 502 },
     );

@@ -221,7 +221,7 @@ export default function ApiSettingsPage() {
             </div>
 
             <p className="mt-3 text-xs text-white/60">
-              测试连接只发送测试请求。点击「保存配置」才会把密钥写入本机。更换服务地址后需要重新填写对应密钥。
+              个人接入请使用公网 HTTPS 地址。测试连接只发送测试请求。点击「保存配置」才会把密钥写入本机。更换服务地址后需要重新填写对应密钥。
             </p>
             {storageError && (
               <p role="alert" className="mt-2 text-xs text-red-300">

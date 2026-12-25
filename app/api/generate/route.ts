@@ -1,12 +1,8 @@
+import { modelFetch } from "@/lib/server/model-transport";
 import { verifyClaim } from "@/lib/kb/claims";
 import { NextResponse } from "next/server";
 
-import {
-  clientIp,
-  consumeQuota,
-  recordTokens,
-  resolveTextModel,
-} from "@/lib/server/model";
+import { clientIp, consumeQuota, recordTokens, resolveTextModel } from "@/lib/server/model";
 import { withMetrics } from "@/lib/server/metrics";
 
 export const runtime = "nodejs";
@@ -17,7 +13,16 @@ const MAX_SOURCES = 8;
 const MAX_CHARS = 900;
 
 interface Incoming {
-  task?: "checkClaim" | "studyBrief" | "brief" | "answer" | "intent" | "conflict" | "discuss" | "reflect" | "suggest";
+  task?:
+    | "checkClaim"
+    | "studyBrief"
+    | "brief"
+    | "answer"
+    | "intent"
+    | "conflict"
+    | "discuss"
+    | "reflect"
+    | "suggest";
   question?: string;
   /** 额外约束，例如两条素材之间存在已确认分歧 */
   notes?: string[];
@@ -99,7 +104,10 @@ function parseJson(raw: string): {
   question?: string;
   sources?: unknown;
 } | null {
-  const cleaned = raw.replace(/```json/g, "").replace(/```/g, "").trim();
+  const cleaned = raw
+    .replace(/```json/g, "")
+    .replace(/```/g, "")
+    .trim();
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
@@ -173,15 +181,41 @@ async function handle(request: Request) {
     return NextResponse.json({ error: "请求格式不正确" }, { status: 400 });
   }
 
-  if (!payload || typeof payload !== "object" || (payload.sources !== undefined && !Array.isArray(payload.sources))) {
-    return NextResponse.json({ error: "请求格式不正确" }, {status:400});
+  if (
+    !payload ||
+    typeof payload !== "object" ||
+    (payload.sources !== undefined && !Array.isArray(payload.sources))
+  ) {
+    return NextResponse.json({ error: "请求格式不正确" }, { status: 400 });
   }
-  if (payload.task === "checkClaim" && (
-    typeof payload.question!=="string" || !payload.question.trim() || payload.question.length>600 ||
-    !payload.sources?.length || payload.sources.length>MAX_SOURCES ||
-    payload.sources.some(s=>typeof s?.title!=="string"||s.title.length>500||typeof s.text!=="string"||!s.text.trim()||s.text.length>MAX_CHARS)
-  )) return NextResponse.json({error:"请检查待核查的句子和选段。"}, {status:400});
-  const tasks = ["checkClaim", "studyBrief", "answer", "intent", "conflict", "discuss", "reflect", "suggest", "brief"];
+  if (
+    payload.task === "checkClaim" &&
+    (typeof payload.question !== "string" ||
+      !payload.question.trim() ||
+      payload.question.length > 600 ||
+      !payload.sources?.length ||
+      payload.sources.length > MAX_SOURCES ||
+      payload.sources.some(
+        (s) =>
+          typeof s?.title !== "string" ||
+          s.title.length > 500 ||
+          typeof s.text !== "string" ||
+          !s.text.trim() ||
+          s.text.length > MAX_CHARS,
+      ))
+  )
+    return NextResponse.json({ error: "请检查待核查的句子和选段。" }, { status: 400 });
+  const tasks = [
+    "checkClaim",
+    "studyBrief",
+    "answer",
+    "intent",
+    "conflict",
+    "discuss",
+    "reflect",
+    "suggest",
+    "brief",
+  ];
   const task = payload.task && tasks.includes(payload.task) ? payload.task : "brief";
   const sources = (payload.sources ?? []).slice(0, MAX_SOURCES);
 
@@ -195,7 +229,10 @@ async function handle(request: Request) {
 
   const resolved = resolveTextModel(payload);
   if (!resolved) {
-    return NextResponse.json({ error: "还没配置模型，先去「模型接入」填一个 Key" }, { status: 400 });
+    return NextResponse.json(
+      { error: "还没配置模型，先去「模型接入」填一个 Key" },
+      { status: 400 },
+    );
   }
 
   if (resolved.shared) {
@@ -206,10 +243,13 @@ async function handle(request: Request) {
   }
 
   // discuss 是多轮追问，其余任务是单轮
-  const context = task === "checkClaim" ? JSON.stringify({
-    statement:payload.question,
-    sources:sources.map(({title,text},i)=>({source:i+1,title,text})),
-  }) : buildUserMessage(payload);
+  const context =
+    task === "checkClaim"
+      ? JSON.stringify({
+          statement: payload.question,
+          sources: sources.map(({ title, text }, i) => ({ source: i + 1, title, text })),
+        })
+      : buildUserMessage(payload);
 
   const messages: { role: string; content: string }[] =
     task === "discuss" || task === "reflect"
@@ -246,7 +286,7 @@ async function handle(request: Request) {
           { role: "user", content: context },
         ];
   try {
-    const response = await fetch(`${resolved.baseUrl}/chat/completions`, {
+    const response = await modelFetch(resolved, "chat/completions", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -269,7 +309,10 @@ async function handle(request: Request) {
     }
 
     const data = (await response.json()) as {
-      choices?: { finish_reason?: string; message?: { content?: string; reasoning_content?: string } }[];
+      choices?: {
+        finish_reason?: string;
+        message?: { content?: string; reasoning_content?: string };
+      }[];
       usage?: { total_tokens?: number };
     };
 
@@ -278,7 +321,10 @@ async function handle(request: Request) {
 
     // 研究台的回答与简报要求明确的最终输出，不能把中间推理当成引文。
     const message = data.choices?.[0]?.message;
-    const fallback = task === "checkClaim" || task === "studyBrief" || task === "answer" ? "" : message?.reasoning_content?.trim();
+    const fallback =
+      task === "checkClaim" || task === "studyBrief" || task === "answer"
+        ? ""
+        : message?.reasoning_content?.trim();
     const text = message?.content?.trim() || fallback || "";
     if (text.length < 8) {
       return NextResponse.json({ error: "模型没有返回内容，请重试" }, { status: 502 });
@@ -287,10 +333,13 @@ async function handle(request: Request) {
     if (task === "checkClaim") {
       try {
         if (data.choices?.[0]?.finish_reason === "length") throw Error();
-        const check = verifyClaim(payload.question!,sources,JSON.parse(text));
-        return NextResponse.json({check,tokens:data.usage?.total_tokens??null});
+        const check = verifyClaim(payload.question!, sources, JSON.parse(text));
+        return NextResponse.json({ check, tokens: data.usage?.total_tokens ?? null });
       } catch {
-        return NextResponse.json({error:"模型答复缺少可核对的原文或格式不正确。"}, {status:422});
+        return NextResponse.json(
+          { error: "模型答复缺少可核对的原文或格式不正确。" },
+          { status: 422 },
+        );
       }
     }
 
@@ -298,10 +347,7 @@ async function handle(request: Request) {
       const parsed = parseJson(text);
       const substance = (parsed?.substance ?? "").trim();
       if (!substance) {
-        return NextResponse.json(
-          { error: "模型没有分析出分歧实质，稍后重试" },
-          { status: 502 },
-        );
+        return NextResponse.json({ error: "模型没有分析出分歧实质，稍后重试" }, { status: 502 });
       }
       return NextResponse.json({
         substance: substance.slice(0, 120),
@@ -324,7 +370,7 @@ async function handle(request: Request) {
 
       // 模型偶尔会写成散文，追问一次只要 JSON
       if (list.length === 0) {
-        const retry = await fetch(`${resolved.baseUrl}/chat/completions`, {
+        const retry = await modelFetch(resolved, "chat/completions", {
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -339,7 +385,8 @@ async function handle(request: Request) {
               { role: "assistant", content: enriched.slice(0, 400) },
               {
                 role: "user",
-                content: "只输出 JSON 对象，形如 {\"sources\":[{\"title\":\"...\",\"url\":\"https://...\",\"reason\":\"...\"}]}，不要任何解释。",
+                content:
+                  '只输出 JSON 对象，形如 {"sources":[{"title":"...","url":"https://...","reason":"..."}]}，不要任何解释。',
               },
             ],
           }),
@@ -351,7 +398,11 @@ async function handle(request: Request) {
             choices?: { message?: { content?: string; reasoning_content?: string } }[];
           };
           const retryMessage = retryData.choices?.[0]?.message;
-          enriched = (retryMessage?.content?.trim() || retryMessage?.reasoning_content?.trim() || "").trim();
+          enriched = (
+            retryMessage?.content?.trim() ||
+            retryMessage?.reasoning_content?.trim() ||
+            ""
+          ).trim();
           list = parseList(enriched);
         }
       }
