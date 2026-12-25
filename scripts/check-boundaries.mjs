@@ -16,6 +16,7 @@ const domain = [
   "claims",
   "importing/plan",
   "storage/workspace-plan",
+  "storage/protect",
   "backup/format",
   "backup/plan",
 ];

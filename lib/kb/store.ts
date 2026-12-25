@@ -14,7 +14,7 @@ import { material } from "./importing/plan";
 import type { Answer, Conflict, ConflictResolution, Source, SourceKind, View } from "./types";
 
 import { openWorkspace } from "./workspace";
-import { readBook } from "./study";
+import { protectResearch } from "./storage/protect";
 import { capture, ensureCurrent } from "./persistence";
 import type { RawState } from "./persistence";
 import { assertAcyclic, deriveConflicts, projectJudgments, revise } from "./judgments";
@@ -50,31 +50,10 @@ function commit(changes: Changes): boolean {
   try {
     if (state.storageBlocked) throw new Error("本地数据已变更或无法读取，请刷新后再试");
     if (!baseline) throw new Error("正在载入素材，请稍后再试");
-    ensureCurrent({ ...baseline, book: localStorage.getItem(keys.book) });
-    if (changes.sources) {
-      const raw = localStorage.getItem(keys.book);
-      const keep = new Map(changes.sources.map((s) => [s.id, s]));
-      const removed = state.sources.filter((s) => {
-        const same = keep.get(s.id);
-        return !same || same.title !== s.title || same.text !== s.text || same.url !== s.url;
-      });
-      if (raw && removed.length) {
-        const book = readBook(raw);
-        const lost = new Set(removed.map((s) => s.id));
-        for (const item of book.studies) {
-          if (
-            (item.draft?.trim() && item.ids.some((id) => lost.has(id))) ||
-            item.refs?.some((r) => lost.has(r.sourceId)) ||
-            item.reviews?.some((r) => r.ids.some((id) => lost.has(id))) ||
-            item.history.some((h) => (h.ids ?? item.ids).some((id) => lost.has(id)))
-          )
-            throw new Error("这份材料仍被研究草稿、核对记录或历史判断引用，已保留原材料。");
-          item.ids = item.ids.filter((id) => !lost.has(id));
-        }
-        changes.book = book;
-      }
-    }
-    persist(changes);
+    const expected = { ...baseline, book: localStorage.getItem(keys.book) };
+    const plan = protectResearch(changes, state.sources, expected.book);
+    ensureCurrent(expected);
+    persist(plan);
     baseline = capture();
     useKb.setState({ storageError: null });
     return true;
@@ -87,8 +66,8 @@ function commit(changes: Changes): boolean {
 }
 
 interface AddInput {
-  format?:Source["format"];
-  pageStarts?:Source["pageStarts"];
+  format?: Source["format"];
+  pageStarts?: Source["pageStarts"];
   title: string;
   text: string;
   kind: SourceKind;
@@ -269,7 +248,11 @@ export const useKb = create<KbStore>()((set, get) => ({
     const now = Date.now();
     const source: Source = {
       id: `s${now.toString(36)}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`,
-      ...material({...input,title: input.title.trim() || "未命名素材",intent:input.intent?.trim() || undefined}),
+      ...material({
+        ...input,
+        title: input.title.trim() || "未命名素材",
+        intent: input.intent?.trim() || undefined,
+      }),
       createdAt: now,
       openedAt: now,
     };
