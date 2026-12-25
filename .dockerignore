@@ -22,3 +22,8 @@ out
 *.tsbuildinfo
 **/loom-backup-*.json
 **/loom-recovery-*.json
+
+# Local test environments
+.venv/
+**/__pycache__/
+*.pyc

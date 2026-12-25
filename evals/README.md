@@ -1,5 +1,7 @@
 # 评测脚本
 
+[本地原文核验与反例](EVIDENCE.md) · [范围检索与参考项目](PHASE5.md) · [网页版复验命令](../docs/WEB.md)
+
 ## 关系判定评测
 
 [DeepSeek 四轮真实对照及应用检查](RELATIONS-LIVE.md)记录了后续实测、解释错误和统计限制。
