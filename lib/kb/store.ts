@@ -10,6 +10,7 @@ import { isConfigured, loadConfig } from "./llm";
 import { suggestSources, type SuggestedSource } from "./suggest";
 import { requestRelations } from "./relations";
 import { seedSources } from "./seed";
+import { readWebpage } from "./importing/webpage";
 import { material } from "./importing/plan";
 import type { Answer, Conflict, ConflictResolution, Source, SourceKind, View } from "./types";
 
@@ -380,17 +381,15 @@ export const useKb = create<KbStore>()((set, get) => ({
 
       // 有链接就抓正文；抓不到就让用户自己粘贴，不假装成功
       if (candidate.url) {
-        const res = await fetch("/api/ingest", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ url: candidate.url }),
-        });
-        const data = (await res.json()) as { title?: string; text?: string; error?: string };
-
-        if (!res.ok || !data.text) {
+        const data = await readWebpage(candidate.url);
+        if (get().suggestions[index] !== candidate) {
+          set({ suggestAdding: null });
+          return;
+        }
+        if (data.truncated) {
           set({
             suggestAdding: null,
-            suggestError: data.error ?? "这个链接抓不到正文，可以换成搜索后粘贴",
+            suggestError: "网页超过 2 万字。请在「添加素材」中核对内容后再导入。",
           });
           return;
         }

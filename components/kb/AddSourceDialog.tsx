@@ -7,6 +7,7 @@ import { isVisionConfigured, loadConfig, resolveVision } from "@/lib/kb/llm";
 import { useKb } from "@/lib/kb/store";
 import { extractImageText } from "@/lib/kb/vision";
 import { readDocument, documentAccept, type LocalDocument } from "@/lib/kb/importing/documents";
+import { readWebpage } from "@/lib/kb/importing/webpage";
 import { cn } from "@/lib/utils";
 
 import { ErrorNote } from "./ErrorNote";
@@ -47,6 +48,8 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
   const [loaded, setLoaded] = useState<LocalDocument>();
   const autoRecompute = useKb((s) => s.autoRecompute);
 
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
   const fileRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLInputElement>(null);
 
@@ -97,35 +100,31 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
 
   /** 抓取网页正文并入库；链接页签与粘贴页签共用 */
   const ingestUrl = async (target: string) => {
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
     try {
-      const res = await fetch("/api/ingest", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: target }),
-      });
-      const data = (await res.json()) as {
-        title?: string;
-        text?: string;
-        truncated?: boolean;
-        error?: string;
-      };
-      if (!res.ok || !data.text) {
-        setError(data.error ?? "抓取失败，请改用粘贴");
+      const data = await readWebpage(target, controller.signal);
+      if (controller.signal.aborted) return;
+      if (
+        data.truncated &&
+        !window.confirm(
+          "网页较长，只取到了前 2 万字。继续保存这部分内容吗？取消后可改用粘贴导入全文。",
+        )
+      )
         return;
-      }
-      if (data.truncated && !window.confirm("网页较长，只取到了前 2 万字。继续保存这部分内容吗？取消后可改用粘贴导入全文。")) return;
       addSource({
         kind: "url",
         title: data.title || target,
         text: data.text.trim(),
-        url: target,
+        url: data.url,
         intent,
       });
-    } catch {
-      setError("网络异常，请改用粘贴");
-      return;
+    } catch (e) {
+      if (!controller.signal.aborted)
+        setError(e instanceof Error ? e.message : "网络异常，请改用粘贴");
     } finally {
+      request.current = null;
       setLoading(false);
     }
   };
@@ -140,9 +139,12 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
       await ingestUrl(body.trim());
     } else if (tab === "image") {
       if (!imageFile) return;
+      const controller = new AbortController();
+      request.current = controller;
       setLoading(true);
       try {
-        const result = await extractImageText(imageFile);
+        const result = await extractImageText(imageFile, controller.signal);
+        if (controller.signal.aborted) return;
         addSource({
           kind: "image",
           title: title.trim() || imageFile.name.replace(/\.[^.]+$/, ""),
@@ -154,6 +156,7 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
         setError(err instanceof Error ? err.message : "图片识别失败");
         return;
       } finally {
+        request.current = null;
         setLoading(false);
       }
     } else if (tab === "file") {
@@ -167,7 +170,6 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
         intent,
       });
     } else {
-
       addSource({
         kind: "text",
         title,
@@ -178,8 +180,13 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg overflow-hidden rounded-3xl border border-white/10 bg-[var(--kb-modal)]">
+    <div className="fixed inset-0 z-50 grid overflow-y-auto place-items-center bg-black/70 p-4 backdrop-blur-sm">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="添加素材"
+        className="w-full max-w-lg overflow-hidden rounded-3xl border border-white/10 bg-[var(--kb-modal)]"
+      >
         <div className="flex items-start justify-between border-b border-white/[0.07] px-5 py-4">
           <div>
             <div className="text-sm font-medium">添加素材</div>
@@ -189,6 +196,7 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
           </div>
           <button
             onClick={onClose}
+            aria-label="关闭"
             className="rounded-lg p-1.5 text-white/35 transition-colors hover:bg-white/5 hover:text-white"
           >
             <X size={16} />
@@ -220,12 +228,17 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
 
         <div className="space-y-3 p-5">
           {tab === "url" ? (
-            <input
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              placeholder="https://… 文章链接"
-              className={input}
-            />
+            <>
+              <input
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
+                placeholder="https://… 文章链接"
+                className={input}
+              />
+              <p className="text-xs text-white/60">
+                点击入库后会把网址发给织识服务器提取正文。请勿填写带有登录令牌的链接。
+              </p>
+            </>
           ) : tab === "image" ? (
             <>
               <input
@@ -292,7 +305,7 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
 
               <p className="text-2xs leading-relaxed text-white/30">
                 {visionModel ? (
-                  <>将用视觉模型「{visionModel}」把图片里的文字转录成正文，再入库。</>
+                  <>点击后会将压缩图片发给模型「{visionModel}」识别并入库，可能计费。</>
                 ) : (
                   <>
                     还没配置能看图的模型。
@@ -314,7 +327,7 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
               />
               {looksLikeUrl(body) && (
                 <p className="text-2xs text-violet-300/80">
-                  检测到链接：入库时会抓取网页正文，而不是把这行网址存下来
+                  检测到链接。点击入库后由服务器提取网页正文，请勿填写带有登录令牌的链接。
                 </p>
               )}
             </>

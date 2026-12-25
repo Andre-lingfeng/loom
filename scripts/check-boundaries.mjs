@@ -122,6 +122,8 @@ const panels = [
   ...readdirSync("components/study/reader").map((f) => "components/study/reader/" + f),
   "components/study/Evidence.tsx",
   "components/study/StudyDesk.tsx",
+  "components/study/ImportSource.tsx",
+  "components/study/intake/FileBatch.tsx",
   "components/study/CloudAnalysis.tsx",
   "components/study/cloud/Results.tsx",
   "components/study/cloud/WindowPicker.tsx",
