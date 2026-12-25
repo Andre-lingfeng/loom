@@ -154,3 +154,27 @@ test("云端核查须有唯一原话，错引、剪掉否定词或伪造数字�
   }
   assert.throws(() => verifyClaim(quote, [source("重复", quote + quote)], data));
 });
+test("地名中的和不会切开，多种季度写法和问句前缀应指向同一份材料", () => {
+  const docs = [
+    source("六和医院 · 春季", "门诊每周三停诊。"),
+    source("和美医院 · 春季", "门诊每周四停诊。"),
+    source("美医院 · 春季", "门诊每周五停诊。"),
+  ];
+  for (const [i, place] of ["六和医院", "和美医院", "美医院"].entries()) {
+    assert.deepEqual(suggestEvidence(place + "春季门诊什么时候停诊？", docs), [docs[i].id]);
+  }
+  const rates = [
+    source("北岸分店 · 2025 年第二季度", "停车费 7 元。"),
+    source("北岸分店 · 2025 年第一季度", "停车费 8 元。"),
+  ];
+  for (const quarter of ["Q2", "第二季度", "第2季度"]) {
+    assert.deepEqual(
+      suggestEvidence("请告诉我北岸分店2025年" + quarter + "停车费多少元？", rates),
+      [rates[0].id],
+    );
+  }
+});
+test("数字相同但单位或数量级改变，不能直接判支持", () => {
+  for (const bad of ["开支 30 元", "占比 30%", "共 30 万人"]) assert.ok(warning(bad, ["共 30 人"]));
+  assert.equal(warning("共 30 人", ["实际参与者为 30人"]), "");
+});

@@ -19,20 +19,20 @@ const details: [RegExp, RegExp][] = [
   [/首班车/, /首班车|首班|首发/],
   [/挂号费|停车费|门票|学费/, /元|免费|免收|￥|¥/],
 ];
-const clean = (s: string) =>
+export const calendar = (s: string) =>
   normalize(s)
-    .replace(/图书馆/g, "馆")
     .replace(/\s+年/g, "年")
     .replace(
-      /(?:第?([1234])季度|q([1234]))/g,
+      /(?:第?([1234])季度|(?<![a-z])q([1234])(?![a-z\d]))/g,
       (_, d, q) => "第" + "一二三四"[Number(d ?? q) - 1] + "季度",
     );
+const clean = (s: string) => calendar(s).replace(/图书馆/g, "馆");
 const distinct = (items: string[]) => [...new Set(items)];
 function places(text: string) {
   let s = text;
   for (const p of periods) s = s.replace(p, " ");
   s = s.replace(
-    /请问|查询|请查|对比|比较|分别|以及|期间|哪个|哪家|每个|[和与、在的及]|(?:开|闭)馆/g,
+    /请告诉我|告诉我|想知道|帮我查一下|请问|查询|请查|对比|比较|分别|以及|期间|哪个|哪家|每个|(?<=[馆院区店校站场])[和与及跟]|[、在的]|(?:开|闭)馆/g,
     " ",
   );
   return distinct(Array.from(s.matchAll(place), (m) => m[0]));

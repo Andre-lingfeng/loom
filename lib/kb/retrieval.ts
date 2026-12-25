@@ -1,4 +1,4 @@
-import { scopeFor } from "./scope.ts";
+import { calendar, scopeFor } from "./scope.ts";
 import { canonicalUrl } from "./source-url.ts";
 import { normalize, termsFor } from "./retrieval-terms.ts";
 import type { Term } from "./retrieval-terms.ts";
@@ -68,7 +68,7 @@ const facets: [RegExp, RegExp][] = [
 ];
 
 function candidates(query: string, docs: Document[], answering: boolean) {
-  const q = normalize(query.slice(0, 512));
+  const q = calendar(query.slice(0, 512));
   // “公司把…接到…” describes an actor, not a request for business metrics.
   const search = /模型|上下文/.test(q) ? q.replace(/全文(?!输入)/g, "全文输入") : q;
   const terms = termsFor(search).filter(

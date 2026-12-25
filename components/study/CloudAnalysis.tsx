@@ -315,6 +315,7 @@ export function CloudAnalysis({
   blocked,
   review,
 }: Props) {
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [task, setTask] = useState<CloudTask>("relations");
   const [ask, setAsk] = useState(question);
   const [results, setResults] = useState<Partial<Record<CloudTask, CloudResult>>>({});
@@ -396,6 +397,7 @@ export function CloudAnalysis({
                 aria-pressed={task === id}
                 disabled={busy}
                 onClick={() => {
+                  if (id !== task) setPreviewOpen(false);
                   setTask(id);
                   setFailure("");
                 }}
@@ -440,7 +442,11 @@ export function CloudAnalysis({
           </label>
         )}
         {snapshot && input ? (
-          <details className="lm-cloud-input" key={task}>
+          <details
+            className="lm-cloud-input"
+            key={task}
+            onToggle={(e) => setPreviewOpen(e.currentTarget.open)}
+          >
             <summary>
               <BookOpen size={16} />
               核对发送内容{" "}
@@ -455,7 +461,7 @@ export function CloudAnalysis({
                 <b>
                   [{i + 1}] {source.title}
                 </b>
-                {snapshot.windows[i].mode !== "full" && (
+                {previewOpen && snapshot.windows[i].mode !== "full" && (
                   <WindowPicker
                     item={sources[i]}
                     span={snapshot.windows[i]}

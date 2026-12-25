@@ -98,7 +98,7 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
       </summary>
       <p>
         {rows.length
-          ? "本机初筛检查出处、数字和措辞。选一句，可让模型再核对。"
+          ? "本机初筛检查出处、数字、单位和措辞。选一句，可让模型再核对。"
           : "填入一条想核对的结论，使用上方预览的片段。"}
       </p>
       {rows.length > 0 && (

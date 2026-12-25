@@ -123,6 +123,7 @@
 .lm-claims textarea {background:var(--paper);border:1px solid var(--line);border-radius:9px;width:100%;padding:11px;min-height:70px;resize:vertical}
 .lm-claim-list {display:grid;gap:6px;margin-bottom:10px}
 .lm-claim-list button,.lm-verdict button {text-align:left;line-height:1.65;padding:9px 12px;border:1px solid var(--line);border-radius:9px;display:flex;align-items:baseline;gap:10px}
+.lm-claim-list button {justify-content:flex-start;overflow-wrap:anywhere}
 .lm-claim-list b,.lm-verdict b,.lm-verdict button {color:var(--green)}
 .lm-claim-list [aria-pressed=true] {border-color:#88b7a4;background:#f4f9f5}
 .lm-claim-list small,.lm-verdict small {display:block;margin-top:4px}
