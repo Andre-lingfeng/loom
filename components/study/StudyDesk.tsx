@@ -15,14 +15,14 @@ import { Recovery } from "./desk/StudyHelp";
 
 export function StudyDesk() {
   const workspace = useWorkspace();
-  const { ready, notice, initialError, setInitialError, error } = workspace;
+  const { ready, notice, initialError, recover, paused, error } = workspace;
   const [editing, setEditing] = useState(false);
   const study = useActiveStudy(workspace, editing);
   const nav = useNavigation(workspace, setEditing, study.refs);
   const commands = studyCommands(workspace, study, nav);
   const connection = useStudyModel(nav.view === "cloud" || nav.mode === "model");
   if (initialError)
-    return <Recovery initialError={initialError} setInitialError={setInitialError} />;
+    return <Recovery initialError={initialError} recover={recover} paused={paused} />;
   const sidebar = <Sidebar workspace={workspace} study={study} nav={nav} />;
   const panels = { workspace, study, nav };
   return (
@@ -32,7 +32,11 @@ export function StudyDesk() {
         <DeskHeader {...panels} download={commands.download} />
         <div className="lm-sheet">
           <ResearchTitle study={study} open={nav.open} error={error} />
-          <EvidencePanel {...panels} connection={connection} />
+          <EvidencePanel
+            key={JSON.stringify([study.notebook.id, study.notebook.question, study.notebook.ids])}
+            {...panels}
+            connection={connection}
+          />
           <JudgmentPanel {...panels} commands={commands} />
         </div>
       </main>

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, FileUp, ImageIcon, Link2, LoaderCircle, Type, ScanText } from "lucide-react";
 import type { Source, SourceKind } from "@/lib/kb/types";
-import type { Credentials } from "@/lib/kb/study-cloud";
+import type { Credentials } from "@/lib/kb/cloud-analysis";
 import { loadConfig, resolveVision } from "@/lib/kb/llm";
 import { toDataUrls, recognizeImage } from "@/lib/kb/vision";
 import { prepareFiles, type Entry } from "@/lib/kb/importing/batch";

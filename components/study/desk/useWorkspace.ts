@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Source } from "@/lib/kb/types";
 import { exampleBook, library } from "@/lib/kb/study";
 import type { Notebook, Study } from "@/lib/kb/study";
-import { openWorkspace, isWorkspaceKey } from "@/lib/kb/workspace";
+import { getPoint, undo } from "@/lib/kb/checkpoint";
+import { openWorkspace, isWorkspaceKey, pausedMessage } from "@/lib/kb/workspace";
 import { capture, ensureCurrent, persist as writeChanges } from "@/lib/kb/persistence";
 import type { RawState } from "@/lib/kb/persistence";
 
@@ -87,6 +88,19 @@ export function useWorkspace() {
       return false;
     }
   }
+  async function recover(action: "resume" | "undo") {
+    try {
+      if (action === "resume") await openWorkspace({ resume: true, study: true });
+      else {
+        const previous = await getPoint();
+        if (!previous) throw Error("还原点不存在");
+        await undo("last", previous.at);
+      }
+      window.location.reload();
+    } catch (e) {
+      setInitialError(e instanceof Error ? e.message : "恢复失败，请重新读取");
+    }
+  }
   function update(study: Study, volatile = false) {
     return persist(
       { ...book, studies: book.studies.map((s) => (s.id === study.id ? study : s)) },
@@ -100,7 +114,8 @@ export function useWorkspace() {
     ready,
     error,
     initialError,
-    setInitialError,
+    recover,
+    paused: initialError === pausedMessage,
     notice,
     flash,
     setError,

@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowUpRight, CircleCheck, KeyRound, LoaderCircle, PlugZap, Unplug } from "lucide-react";
 import { loadConfig, PROVIDERS } from "@/lib/kb/llm";
-import { checkCredentials } from "@/lib/kb/study-cloud";
-import type { Credentials, ModelAccess } from "@/lib/kb/study-cloud";
+import { checkCredentials } from "@/lib/kb/cloud-analysis";
+import type { Credentials, ModelAccess } from "@/lib/kb/cloud-analysis";
 
 type Availability = { relations: boolean; generate: boolean };
 

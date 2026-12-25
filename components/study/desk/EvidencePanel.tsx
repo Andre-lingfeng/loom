@@ -9,12 +9,16 @@ import {
   TextSearch,
 } from "lucide-react";
 import { Evidence } from "../Evidence";
-import { CloudAnalysis } from "../CloudAnalysis";
+import { lazy, Suspense, useState } from "react";
 import type { StudyModel } from "../ModelAccess";
 import { isExample } from "@/lib/kb/papers";
 import type { Workspace } from "./useWorkspace";
 import type { ActiveStudy } from "./useActiveStudy";
 import type { Navigation } from "./useNavigation";
+
+const CloudAnalysis = lazy(() =>
+  import("../CloudAnalysis").then((m) => ({ default: m.CloudAnalysis })),
+);
 
 export function EvidencePanel({
   study,
@@ -30,13 +34,15 @@ export function EvidencePanel({
   const { notebook, picked, clips } = study;
   const { view, setView, open, showSource, startCheck } = nav;
   const { flash, locked } = workspace;
+  // Only prepare model inputs after the first explicit visit. The parent
+  // keys this panel to the study and its sources so stale results cannot leak.
+  const [visited, setVisited] = useState(view === "cloud");
   const selectedBoth = ["s7", "s8"].every((id) => picked.some((s) => s.id === id && isExample(s)));
   const relatedContext = ["s4", "s5"].every((id) =>
     picked.some((s) => s.id === id && isExample(s)),
   );
   return (
     <>
-      {" "}
       <section aria-label="研究材料">
         {picked.length < notebook.ids.length && (
           <p className="lm-warning">已归档或缺失的素材已移出本次对照。历史判断仍可回看。</p>
@@ -53,7 +59,13 @@ export function EvidencePanel({
               ? "原文摘录"
               : "素材摘录"}
           </button>
-          <button aria-pressed={view === "cloud"} onClick={() => setView("cloud")}>
+          <button
+            aria-pressed={view === "cloud"}
+            onClick={() => {
+              setVisited(true);
+              setView("cloud");
+            }}
+          >
             <Cloud />
             云端分析
           </button>
@@ -62,20 +74,23 @@ export function EvidencePanel({
             调整素材
           </button>
         </div>
-        <div hidden={view !== "cloud"}>
-          <CloudAnalysis
-            key={JSON.stringify([notebook.id, notebook.question, notebook.ids])}
-            sources={picked}
-            question={notebook.question}
-            connection={connection}
-            configure={() => open("model")}
-            inspect={(s, r) => showSource(s, null, r)}
-            choose={() => open("choose")}
-            flash={flash}
-            blocked={locked}
-            review={startCheck}
-          />
-        </div>
+        {visited && (
+          <div hidden={view !== "cloud"}>
+            <Suspense fallback={<p role="status">正在打开云端分析…</p>}>
+              <CloudAnalysis
+                sources={picked}
+                question={notebook.question}
+                connection={connection}
+                configure={() => open("model")}
+                inspect={(s, r) => showSource(s, null, r)}
+                choose={() => open("choose")}
+                flash={flash}
+                blocked={locked}
+                review={startCheck}
+              />
+            </Suspense>
+          </div>
+        )}
         {view !== "cloud" && (
           <>
             <div className="lm-grid">

@@ -1,13 +1,11 @@
 import { LoomMark } from "../Threadscape";
-import { openWorkspace, pausedMessage } from "@/lib/kb/workspace";
-import { getPoint, undo } from "@/lib/kb/checkpoint";
 import type { Workspace } from "./useWorkspace";
 
 export function Recovery({
   initialError,
-  setInitialError,
-}: Pick<Workspace, "initialError" | "setInitialError">) {
-  const paused = initialError === pausedMessage;
+  recover,
+  paused,
+}: Pick<Workspace, "initialError" | "recover" | "paused">) {
   return (
     <main className="loom-desk lm-rescue">
       <section>
@@ -20,32 +18,10 @@ export function Recovery({
         </p>
         {paused ? (
           <>
-            <button
-              className="lm-primary"
-              onClick={async () => {
-                try {
-                  await openWorkspace({ resume: true, study: true });
-                  window.location.reload();
-                } catch (e) {
-                  setInitialError((e as Error).message);
-                }
-              }}
-            >
+            <button className="lm-primary" onClick={() => recover("resume")}>
               重新迁移
             </button>
-            <button
-              className="lm-outline"
-              onClick={async () => {
-                try {
-                  const previous = await getPoint();
-                  if (!previous) throw new Error("还原点不存在");
-                  await undo("last", previous.at);
-                  window.location.reload();
-                } catch (e) {
-                  setInitialError((e as Error).message);
-                }
-              }}
-            >
+            <button className="lm-outline" onClick={() => recover("undo")}>
               撤销回退
             </button>
           </>

@@ -7,7 +7,7 @@ import type { Anchor } from "@/lib/kb/anchors";
 import { studyOf } from "@/lib/kb/papers";
 import { decisions, fromQuote } from "@/lib/kb/review";
 import type { Review } from "@/lib/kb/review";
-import type { Pair } from "@/lib/kb/study-cloud";
+import type { Pair } from "@/lib/kb/cloud-analysis";
 import { scopeKeys } from "@/lib/kb/evidence";
 const scopeNames = { population: "对象", task: "任务", metric: "指标", period: "时段" };
 const marks = { same: "相同", different: "不同", unknown: "不明" };

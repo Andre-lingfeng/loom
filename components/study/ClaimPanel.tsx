@@ -6,7 +6,8 @@ import { anchorAt, type Anchor } from "@/lib/kb/anchors";
 import { claimRows, warning } from "@/lib/kb/claims";
 import { rangeInWindow } from "@/lib/kb/passage";
 import type { Source } from "@/lib/kb/types";
-import { requestCheck, type ModelAccess, type prepareCloud } from "@/lib/kb/study-cloud";
+import { requestCheck } from "@/lib/kb/cloud-client";
+import type { ModelAccess, prepareCloud } from "@/lib/kb/cloud-analysis";
 
 type Props = {
   text: string;

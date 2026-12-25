@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Source } from "@/lib/kb/types";
 import type { Study } from "@/lib/kb/study";
 import type { Anchor } from "@/lib/kb/anchors";
-import type { Pair } from "@/lib/kb/study-cloud";
+import type { Pair } from "@/lib/kb/cloud-analysis";
 import type { Mode } from "./labels";
 import type { Workspace } from "./useWorkspace";
 
