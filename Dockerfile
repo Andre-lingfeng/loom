@@ -1,11 +1,11 @@
-# 多阶段构建：产出 Next.js standalone 产物，镜像约 200MB
+# 多阶段构建：产出 Next.js standalone 产物
 # 用于阿里云函数计算（容器镜像）、ECS、轻量应用服务器或任何容器平台
 
 FROM node:22-slim AS deps
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY scripts/copy-pdf-worker.mjs ./scripts/
+COPY scripts/copy-pdf-worker.mjs scripts/licenses.mjs ./scripts/
 # 依赖安装与正式构建都会运行 worker 复制脚本。
 RUN pnpm install --frozen-lockfile
 

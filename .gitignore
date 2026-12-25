@@ -27,3 +27,6 @@ docs/report/report.html
 .env.production
 .env.*.production
 loom-recovery-*.json
+
+# Generated from installed package licenses and Next.js bundled notices
+public/third-party-licenses.txt

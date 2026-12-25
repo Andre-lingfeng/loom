@@ -3,8 +3,9 @@
  * crawl the working directory for HTML, examples or browser data.
  */
 import { build } from "esbuild";
+import { noticesFor } from "./licenses.mjs";
 import fs from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 
@@ -37,42 +38,16 @@ const icon = Buffer.from(read("app/icon.svg")).toString("base64");
 
 // Retain a copy of each bundled package's license, including the worker,
 // the reset stylesheet and packages pulled in through transitive imports.
-const notices = new Map();
 const files = new Set([reset, pdfWorker]);
 for (const out of Object.values(result.metafile.outputs)) {
   for (const [file, entry] of Object.entries(out.inputs))
     if (entry.bytesInOutput > 0) files.add(file);
 }
-for (const name of files) {
-  if (!name.includes("node_modules/")) continue;
-  let dir = dirname(resolve(name));
-  while (dir !== dirname(dir)) {
-    const pkg = join(dir, "package.json");
-    if (fs.existsSync(pkg)) {
-      const { name, version } = JSON.parse(read(pkg));
-      if (name && version) break;
-    }
-    dir = dirname(dir);
-  }
-  const pkg = JSON.parse(read(join(dir, "package.json")));
-  const id = pkg.name + " " + pkg.version;
-  if (notices.has(id)) continue;
-  const terms = fs
-    .readdirSync(dir)
-    .filter((f) => /^(?:license|licence|notice|copying)(?:\.(?:txt|md))?$/i.test(f));
-  if (!terms.length || !["MIT", "ISC", "Apache-2.0", "BSD-3-Clause"].includes(pkg.license))
-    throw Error("请核对依赖许可 " + id + " " + pkg.license);
-  notices.set(
-    id,
-    [id + " (" + pkg.license + ")", ...terms.sort().map((f) => read(join(dir, f)))].join("\n"),
-  );
-}
+const notices = noticesFor(files);
 const attribution = [
   "织识 Loom · 本地版使用的第三方组件",
   "PDF.js © Mozilla Foundation · 浏览器模块经打包和压缩，PDF worker 按原内容还原。",
-  ...Array.from(notices.keys())
-    .sort()
-    .map((k) => notices.get(k)),
+  ...notices.values(),
 ].join("\n\n");
 const escaped = attribution
   .replaceAll("&", "&amp;")
