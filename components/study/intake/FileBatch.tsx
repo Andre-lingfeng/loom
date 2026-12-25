@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, ChevronDown, Files, ShieldCheck } from "lucide-react";
-import { fileItem, type AddItems, type Destination, type Entry } from "@/lib/kb/importing/plan";
+import type { Entry } from "@/lib/kb/importing/batch";
+import { fileItem, type AddItems, type Destination } from "@/lib/kb/importing/plan";
 
 export function FileBatch({
   entries,

@@ -2,13 +2,11 @@ import { withMaterials } from "../revisit.ts";
 import type { Notebook, Study } from "../study.ts";
 import { estimateTags, summarize } from "../text.ts";
 import type { Source } from "../types.ts";
-import { readDocument, type LocalDocument, maxFiles } from "./documents.ts";
+import type { LocalDocument } from "./documents.ts";
 
 export type NewItem = Omit<Source, "id" | "createdAt" | "openedAt">;
 export type Destination = { kind: "library" | "attach" } | { kind: "study"; question: string };
 export type AddItems = (items: NewItem[], target: Destination) => void;
-export type Entry = { filename: string; error: string; doc?: LocalDocument; selected: boolean };
-
 export function material(input: Omit<NewItem, "tags" | "summary">): NewItem {
   const text = input.text.trim(),
     title = input.title.trim();
@@ -27,47 +25,7 @@ export function material(input: Omit<NewItem, "tags" | "summary">): NewItem {
 export function fileItem({ text, title, format, pageStarts }: LocalDocument) {
   return material({ text, title, format, kind: "file", ...(pageStarts ? { pageStarts } : {}) });
 }
-const fileKey = (text: string) => text.trim().replace(/\r\n?/g, "\n");
-
-// Read one at a time. Keep draft entries away from browser storage until the
-// user confirms the batch. A bad file cannot silently remove the good ones.
-export async function prepareFiles(
-  files: File[],
-  existing: Source[],
-  signal: AbortSignal,
-  progress: (value: string) => void,
-  read = readDocument,
-) {
-  if (files.length > maxFiles) throw Error("一次最多可选择 " + maxFiles + " 份文档，请分批添加。");
-  const stored = new Set(existing.filter((s) => s.kind === "file").map((s) => fileKey(s.text)));
-  const seen = new Set<string>();
-  const entries: Entry[] = [];
-  for (const [i, file] of files.entries()) {
-    signal.throwIfAborted();
-    const report = (s: string) => progress(i + 1 + " / " + files.length + " · " + s);
-    report(file.name);
-    try {
-      const doc = await read(file, report);
-      signal.throwIfAborted();
-      const key = fileKey(doc.text);
-      const error = stored.has(key)
-        ? "库中已有相同正文"
-        : seen.has(key)
-          ? "与本批其他文件重复"
-          : "";
-      entries.push({ filename: file.name, error, doc: error ? undefined : doc, selected: !error });
-      seen.add(key);
-    } catch (e) {
-      signal.throwIfAborted();
-      entries.push({
-        filename: file.name,
-        error: e instanceof Error ? e.message : "读取失败，请单独重试。",
-        selected: false,
-      });
-    }
-  }
-  return entries;
-}
+export const fileKey = (text: string) => text.trim().replace(/\r\n?/g, "\n");
 
 // Pure transaction plan shared by single and batch import. No storage, clock
 // or routing dependencies. The owner persists book and material changes together.

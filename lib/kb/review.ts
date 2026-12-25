@@ -1,6 +1,6 @@
 import type { Anchor } from "./anchors.ts";
 import { validSet, anchorAt } from "./anchors.ts";
-import { quoteRange } from "./study-cloud.ts";
+import { quoteRange } from "./passage.ts";
 import type { Source } from "./types.ts";
 export const decisions = {
   different: "条件不同",

@@ -5,7 +5,8 @@ import type { Source, SourceKind } from "@/lib/kb/types";
 import type { Credentials } from "@/lib/kb/study-cloud";
 import { loadConfig, resolveVision } from "@/lib/kb/llm";
 import { toDataUrls, recognizeImage } from "@/lib/kb/vision";
-import { material, prepareFiles, type Entry, type AddItems } from "@/lib/kb/importing/plan";
+import { prepareFiles, type Entry } from "@/lib/kb/importing/batch";
+import { material, type AddItems } from "@/lib/kb/importing/plan";
 import { documentAccept, readDocument } from "@/lib/kb/importing/documents";
 import { FileBatch } from "./intake/FileBatch";
 

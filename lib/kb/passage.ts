@@ -1,3 +1,4 @@
+import { excerpt } from "./evidence.ts";
 import { rank } from "./retrieval.ts";
 import { normalize, termsFor } from "./retrieval-terms.ts";
 import type { Source } from "./types.ts";
@@ -88,4 +89,15 @@ export function rangeInWindow(text: string, quote: string, span: Span) {
       return { start: span.start + start, end: span.start + i };
     }
   }
+}
+
+// The relationship endpoint folds whitespace. Map a unique quotation back
+// to original UTF-16 offsets; never guess which of two identical passages is meant.
+export function quoteRange(text: string, quote: string, span?: Span) {
+  if (!span) {
+    const folded = excerpt(text);
+    if (!folded.includes(quote)) return;
+    return rangeInWindow(text, quote, { start: 0, end: text.length });
+  }
+  return rangeInWindow(text, quote, span);
 }

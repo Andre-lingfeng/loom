@@ -1,5 +1,5 @@
 import { verifyClaim } from "./claims.ts";
-import { selectWindow, rangeInWindow, type Span } from "./passage.ts";
+import { selectWindow, quoteRange, type Span } from "./passage.ts";
 import type { Scope } from "./evidence.ts";
 import {
   excerpt,
@@ -98,17 +98,7 @@ export function checkCredentials(value: Credentials): Credentials {
   return { model, apiKey, baseUrl };
 }
 
-// The relationship endpoint folds whitespace. Map a unique quotation back
-// to original UTF-16 offsets; never guess which of two identical passages is meant.
-export function quoteRange(text: string, quote: string, span?: Span) {
-  if (!span) {
-    const folded = excerpt(text);
-    if (!folded.includes(quote)) return;
-    return rangeInWindow(text, quote, { start: 0, end: text.length });
-  }
-  return rangeInWindow(text, quote, span);
-}
-
+export { quoteRange } from "./passage.ts";
 export function bindWindows(value: CloudResult, sources: Source[], windows: Span[]): CloudResult {
   if (value.task !== "relations") return value;
   const pairs = value.pairs.map((pair) => {

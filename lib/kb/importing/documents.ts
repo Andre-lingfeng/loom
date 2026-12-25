@@ -127,7 +127,13 @@ export async function readDocument(
     };
   }
   const text = decodeText(data);
-  const heading = format === "markdown" ? markdownTitle(text) : "";
+  // Preserve meaningful filenames used by existing bookmarks and backups.
+  // Exports from note apps often give every file the same placeholder prefix.
+  const untitled =
+    /^(?:未命名(?:文档|文件|笔记)?|无标题(?:文档|笔记)?|新建(?:文本文档|笔记)|untitled(?:[ _-]?(?:note|document))?)[\s_()（）.\d-]*$/i.test(
+      fallback,
+    );
+  const heading = format === "markdown" && untitled ? markdownTitle(text) : "";
   return {
     title: (heading || fallback).slice(0, 180),
     text,

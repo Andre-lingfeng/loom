@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { zipSync, strToU8 } from "fflate";
 import { documentXml } from "./docx.ts";
 import { decodeText, formatOf, markdownTitle, readDocument } from "./documents.ts";
-import { fileItem, planImport, prepareFiles } from "./plan.ts";
+import { prepareFiles } from "./batch.ts";
+import { fileItem, planImport } from "./plan.ts";
 import { exampleBook } from "../study.ts";
 import { validateRecords } from "../backup.ts";
 
@@ -41,6 +42,10 @@ test("标题读取避开元数据、代码示例与图示，正文及中文编�
   assert.equal(markdownTitle("   ## 子标题"), "");
   const doc = await readDocument(note);
   assert.equal(doc.title, "春游");
+  assert.equal((await readDocument(new File([note], "家庭计划.md"))).title, "家庭计划");
+  assert.equal((await readDocument(new File([note], "未命名笔记_10038.md"))).title, "春游");
+  assert.equal((await readDocument(new File([note], "Untitled (2).md"))).title, "春游");
+  assert.equal((await readDocument(new File([note], "无标题展览.md"))).title, "无标题展览");
   assert.equal(doc.text, "# 春游\n\n山路途中。");
   assert.equal(decodeText(Uint8Array.from([0xd6, 0xd0, 0xce, 0xc4]).buffer), "中文");
   assert.equal(decodeText(Uint8Array.from([0xff, 0xfe, 0x2d, 0x4e]).buffer), "中");
