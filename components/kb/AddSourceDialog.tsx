@@ -89,14 +89,6 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
           ? !!loaded
           : body.trim().length > 0);
 
-  /** 正文入库前的体积保护：localStorage 约 5MB，超长文档保留头部即可检索 */
-  const LIMIT = 40_000;
-  const clamp = (value: string) => {
-    const text = value.trim();
-    if (text.length <= LIMIT) return { text, truncated: 0 };
-    return { text: text.slice(0, LIMIT), truncated: text.length };
-  };
-
   /** 只要一行、且是 http(s) 链接，就当作链接处理 */
   const looksLikeUrl = (value: string) => {
     const text = value.trim();
@@ -115,19 +107,20 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
       const data = (await res.json()) as {
         title?: string;
         text?: string;
+        truncated?: boolean;
         error?: string;
       };
       if (!res.ok || !data.text) {
         setError(data.error ?? "抓取失败，请改用粘贴");
         return;
       }
-      const safe = clamp(data.text);
+      if (data.truncated && !window.confirm("网页较长，只取到了前 2 万字。继续保存这部分内容吗？取消后可改用粘贴导入全文。")) return;
       addSource({
         kind: "url",
         title: data.title || target,
-        text: safe.text,
+        text: data.text.trim(),
         url: target,
-        intent: intent || (safe.truncated ? `原文 ${safe.truncated} 字，已保留前 4 万字` : ""),
+        intent,
       });
     } catch {
       setError("网络异常，请改用粘贴");
@@ -174,12 +167,12 @@ export function AddSourceDialog({ onClose }: { onClose: () => void }) {
         intent,
       });
     } else {
-      const safe = clamp(body);
+
       addSource({
         kind: "text",
         title,
-        text: safe.text,
-        intent: intent || (safe.truncated ? `原文 ${safe.truncated} 字，已保留前 4 万字` : ""),
+        text: body.trim(),
+        intent,
       });
     }
   };

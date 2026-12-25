@@ -1,0 +1,208 @@
+.loom-handbook {
+  --green: #146753;
+  --ink: #192b24;
+  --body: #41534c;
+  --muted: #63746c;
+  --paper: #fbfbf8;
+  --rule: #dde4dc;
+  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", SimSun, serif;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100dvh;
+  color-scheme: light;
+  font:
+    16px/1.85 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    "Noto Sans CJK SC",
+    sans-serif;
+}
+.loom-handbook > header,
+.loom-handbook > main {
+  width: min(1040px, 90%);
+  margin: auto;
+}
+.loom-handbook > header,
+.loom-handbook footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 24px 0;
+}
+.loom-handbook > header {
+  border-bottom: 1px solid var(--rule);
+}
+.loom-handbook a {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--green);
+  font-weight: 500;
+}
+.loom-handbook a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.28em;
+}
+.loom-handbook > header > a:first-child {
+  font: 700 21px var(--serif);
+  color: var(--ink);
+}
+.loom-handbook .lm-mark {
+  color: var(--green);
+}
+.lh-title {
+  position: relative;
+  isolation: isolate;
+  padding: 54px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.lh-title h1 {
+  font: 700 clamp(34px, 5vw, 56px) / 1.55 var(--serif);
+  margin: 0.15em 0;
+  color: var(--ink);
+}
+.lh-title span,
+.lh-title p {
+  color: var(--green);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+.lh-title p {
+  font-size: 16px;
+  color: var(--body);
+}
+.lh-title svg {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: 15%;
+  max-width: 54%;
+  width: 640px;
+  height: auto;
+}
+.lh-inner {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  gap: 50px;
+}
+.lh-inner nav {
+  display: grid;
+  gap: 11px;
+  position: sticky;
+  top: 0;
+  padding: 38px 0;
+  line-height: 1.7;
+}
+.lh-inner nav a {
+  font-size: 14px;
+  color: var(--body);
+}
+.lh-inner nav span,
+.lh-inner h2 span {
+  font:
+    italic 16px Georgia,
+    serif;
+  color: var(--green);
+  margin-right: 7px;
+}
+.lh-inner nav strong {
+  margin-bottom: 7px;
+}
+.lh-content article {
+  padding: 38px 0;
+  border-bottom: 1px solid var(--rule);
+  break-inside: avoid;
+}
+.lh-content h2 {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font: 700 24px/1.65 var(--serif);
+  margin-bottom: 14px;
+}
+.lh-content h2 span {
+  font-size: 20px;
+}
+.lh-content li {
+  margin: 14px 0 0 19px;
+  padding-left: 5px;
+  color: var(--body);
+  font-size: 15px;
+  list-style: disc;
+}
+.lh-content li::marker {
+  color: #579e88;
+}
+.lh-content article:target h2 {
+  color: var(--green);
+}
+.loom-handbook footer {
+  padding: 30px 0 64px;
+}
+@media (max-width: 790px) {
+  .lh-title {
+    padding: 34px 0 60px;
+  }
+  .lh-title svg {
+    bottom: 0;
+    width: 52%;
+  }
+  .lh-title p {
+    font-size: 14px;
+  }
+  .lh-inner {
+    display: block;
+  }
+  .lh-inner nav {
+    position: static;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--rule);
+    gap: 7px;
+  }
+  .lh-inner nav strong {
+    font-size: 15px;
+  }
+  .lh-content h2 {
+    font-size: 20px;
+  }
+  .lh-content article {
+    padding: 28px 0;
+  }
+}
+@media print {
+  .loom-handbook {
+    background: white;
+    font-size: 11pt;
+    line-height: 1.55;
+  }
+  .loom-handbook > main {
+    width: auto;
+  }
+  .loom-handbook > header,
+  .lh-title svg,
+  .lh-inner aside,
+  .loom-handbook footer {
+    display: none;
+  }
+  .lh-title {
+    padding: 0 0 14pt;
+  }
+  .lh-title h1 {
+    font-size: 24pt;
+  }
+  .lh-inner {
+    display: block;
+  }
+  .lh-content article {
+    padding: 12pt 0;
+  }
+  .lh-content h2 {
+    font-size: 16pt;
+  }
+  .lh-content li {
+    font-size: 10pt;
+    margin-top: 6pt;
+  }
+}

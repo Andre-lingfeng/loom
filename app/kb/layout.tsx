@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 import "./kb.css";
 
@@ -7,8 +7,8 @@ export const metadata: Metadata = {
   description: "把碎片织成结构：带引用的检索、缺口检测、每日简报。",
 };
 
-export default function KnowledgeLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export const viewport: Viewport = { themeColor: "rgb(0 0 0)" };
+
+export default function KnowledgeLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return children;
 }

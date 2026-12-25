@@ -265,6 +265,7 @@ export const useKb = create<KbStore>()((set, get) => ({
   },
 
   addSource: (input) => {
+    if (!input.text.trim()) return "";
     const now = Date.now();
     const source: Source = {
       id: `s${now.toString(36)}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`,

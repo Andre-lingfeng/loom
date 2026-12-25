@@ -296,7 +296,7 @@ export function ImportSource({
           value={body}
           onChange={(e) => {
             setBody(e.target.value);
-            if (format) setFormat(undefined);
+            if (format === "pdf") setFormat(undefined);
             if (pages) {
               setPages(undefined);
               setHint("正文已编辑，保存后按段定位。重新导入原文件可保留 PDF 页码。");

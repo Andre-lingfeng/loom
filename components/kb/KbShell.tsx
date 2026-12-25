@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { Circle, Plus } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 
 import { useKb } from "@/lib/kb/store";
 
@@ -70,13 +70,14 @@ export function KbShell() {
         <span className="kb-ambient__grain" />
       </div>
 
-      <header className="relative z-30 flex h-16 shrink-0 items-center gap-3 px-5">
-        <Circle className="h-4 w-4 fill-white text-white" aria-hidden="true" />
-        <div className="leading-tight">
+      <header className="relative z-30 flex h-16 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-5">
+        <a href="/study" aria-label="返回研究台" title="返回研究台" className="flex shrink-0 items-center gap-1.5 rounded-xl px-1 py-2 text-sm text-white/80 hover:bg-white/10 hover:text-white">
+          <ArrowLeft size={16} aria-hidden="true" /> 研究台
+        </a>
+        <span className="hidden h-5 w-px bg-white/20 sm:block"/>
+        <div className="hidden leading-tight sm:block">
           <div className="text-base font-semibold tracking-tight">织识 Loom</div>
-          <div className="hidden text-2xs text-white/30 sm:block">
-            个人知识库 · 把碎片织成结构
-          </div>
+          <div className="text-2xs text-white/50">经典工作台</div>
         </div>
 
         <div className="ml-auto flex items-center gap-2">
