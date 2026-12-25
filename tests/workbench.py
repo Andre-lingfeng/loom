@@ -7,6 +7,7 @@ where file: navigation is disabled. Every other network request is still blocked
 Set LOOM_RESTORE_WEB=1 too for an additional restore across the two modes.
 The browser test never needs a model key or a real personal document.
 """
+
 import io
 import json
 import os
@@ -24,7 +25,11 @@ CHROME = os.getenv("CHROME_PATH") or shutil.which("chromium")
 SHOTS = os.getenv("LOOM_TEST_SCREENSHOTS")
 FILE = os.getenv("LOOM_LOCAL_FILE")
 MEMORY = os.getenv("LOOM_MEMORY_ORIGIN") == "1"
-FILE_URL = ("https://local.loom.test/loom.html" if MEMORY else Path(FILE).resolve().as_uri()) if FILE else None
+FILE_URL = (
+    ("https://local.loom.test/loom.html" if MEMORY else Path(FILE).resolve().as_uri())
+    if FILE
+    else None
+)
 WIDTHS = (1366, 768, 390, 320)
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -34,6 +39,7 @@ ANSWER = "上游的水闸检修期间集中放水，白鹭洲的水位因此上�
 
 def docx():
     """Synthetic document with a remote relationship, table, and a deleted run."""
+
     def paragraph(text):
         return "<w:p><w:r><w:t>" + escape(text) + "</w:t></w:r></w:p>"
 
@@ -41,9 +47,13 @@ def docx():
         paragraph("白鹭洲巡河日志"),
         paragraph("一、入春"),
         paragraph("巡查时沿两岸拍照，记录草木发芽的日期。"),
-        '<w:p><w:del><w:r><w:t>不保留修订</w:t></w:r></w:del></w:p>',
-        '<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>不保留隐藏字</w:t></w:r></w:p>',
-        '<w:tbl><w:tr><w:tc>' + paragraph("水尺") + '</w:tc><w:tc>' + paragraph("2.7 米") + '</w:tc></w:tr></w:tbl>',
+        "<w:p><w:del><w:r><w:t>不保留修订</w:t></w:r></w:del></w:p>",
+        "<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>不保留隐藏字</w:t></w:r></w:p>",
+        "<w:tbl><w:tr><w:tc>"
+        + paragraph("水尺")
+        + "</w:tc><w:tc>"
+        + paragraph("2.7 米")
+        + "</w:tc></w:tr></w:tbl>",
         *[paragraph(f"沿岸记录 {n}，巡查石阶与木栈道。") for n in range(94)],
         paragraph("二、闸口观测"),
         paragraph(ANSWER),
@@ -55,7 +65,10 @@ def docx():
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as doc:
         doc.writestr("word/document.xml", xml)
         doc.writestr("word/comments.xml", "不保留批注")
-        doc.writestr("word/_rels/document.xml.rels", '<Relationship Target="https://invalid.example/" TargetMode="External"/>')
+        doc.writestr(
+            "word/_rels/document.xml.rels",
+            '<Relationship Target="https://invalid.example/" TargetMode="External"/>',
+        )
     return buf.getvalue()
 
 
@@ -87,7 +100,8 @@ def browser_test(browser):
         context = browser.new_context(
             viewport={"width": 1366, "height": 930},
             permissions=["clipboard-read", "clipboard-write"],
-            offline=local, service_workers="block",
+            offline=local,
+            service_workers="block",
         )
         context.route("**/*", guard)
         page = context.new_page()
@@ -95,7 +109,7 @@ def browser_test(browser):
         page.on("console", lambda m: errors.append(m.text[:260]) if m.type == "error" else None)
         page.set_default_timeout(14000)
         page.goto(FILE_URL if local else BASE + "/study")
-        page.locator('main.lm-main[aria-busy=false]').wait_for(timeout=60000)
+        page.locator("main.lm-main[aria-busy=false]").wait_for(timeout=60000)
         return page
 
     p = open_page()
@@ -107,7 +121,9 @@ def browser_test(browser):
         button(label).click()
 
     def state():
-        return p.evaluate("['loom.kb.v1','loom.study.v1'].map(k=>JSON.parse(localStorage.getItem(k)))")
+        return p.evaluate(
+            "['loom.kb.v1','loom.study.v1'].map(k=>JSON.parse(localStorage.getItem(k)))"
+        )
 
     def active():
         book = state()[1]
@@ -116,7 +132,9 @@ def browser_test(browser):
     def screen_sizes(name):
         for w in WIDTHS:
             p.set_viewport_size({"width": w, "height": 875})
-            p.evaluate("() => new Promise(r => requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            p.evaluate(
+                "() => new Promise(r => requestAnimationFrame(()=>requestAnimationFrame(r)))"
+            )
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), (name, w)
             for modal in p.locator("dialog[open]").all():
                 assert modal.evaluate("el=>el.scrollWidth<=el.clientWidth+1"), (name, w)
@@ -133,11 +151,14 @@ def browser_test(browser):
         return Path(result.value.path()).read_bytes()
 
     def choose_text(start, end, begin=0, finish=0):
-        p.evaluate("""([i,j,a,b])=>{
+        p.evaluate(
+            """([i,j,a,b])=>{
           const paragraph=n=>document.querySelector('[data-part="'+n+'"] [data-text-offset]');
           const first=paragraph(i),last=paragraph(j);
           document.getSelection().setBaseAndExtent(first.firstChild,a,last.firstChild,b);
-        }""", [start, end, begin, finish])
+        }""",
+            [start, end, begin, finish],
+        )
         click("引用选中文字")
         p.locator("dialog[open]").wait_for(state="hidden")
 
@@ -170,7 +191,9 @@ def browser_test(browser):
     assert word["format"] == "docx" and word["title"] == "白鹭洲巡河日志"
     assert "水尺\t2.7 米" in word["text"] and "不保留" not in word["text"]
     assert note["title"] == "春日徒步" and note["text"] == md.decode().replace("\r\n", "\n")
-    print("PASS DOCX content, Markdown normalized line endings, bad file isolation, duplicate guard")
+    print(
+        "PASS DOCX content, Markdown normalized line endings, bad file isolation, duplicate guard"
+    )
     reload()
     click("新建研究")
     click("我的资料")
@@ -193,11 +216,13 @@ def browser_test(browser):
     click("回到定位处")
     expect(p.locator('[data-part="99"]')).to_be_focused()
     # Select a contiguous passage across a marked sentence and a paragraph boundary.
-    p.evaluate("""()=>{
+    p.evaluate(
+        """()=>{
        const mark=document.querySelector('.lm-reading mark');
        const next=document.querySelector('[data-part="100"] p');
        document.getSelection().setBaseAndExtent(mark.firstChild,3,next.firstChild,7);
-    }""")
+    }"""
+    )
     click("引用选中文字")
     p.locator("dialog[open]").wait_for(state="hidden")
     quote = ANSWER[3:] + "\n\n🌿 观察结束"
@@ -236,15 +261,24 @@ def browser_test(browser):
     printer.close()
     click("添加素材")
     click("文件")
-    p.locator("dialog input[type=file]").set_input_files(upload("marsh.pdf", pdf, "application/pdf"))
+    p.locator("dialog input[type=file]").set_input_files(
+        upload("marsh.pdf", pdf, "application/pdf")
+    )
     p.locator("dialog textarea:not(:placeholder-shown),dialog [role=alert]").first.wait_for()
-    assert p.locator("dialog [role=alert]").count() == 0, (p.locator("dialog").inner_text(), errors, denied)
+    assert p.locator("dialog [role=alert]").count() == 0, (
+        p.locator("dialog").inner_text(),
+        errors,
+        denied,
+    )
     p.get_by_label("加入当前研究").check()
     click("保存素材")
     p.locator("dialog[open]").wait_for(state="hidden")
     doc = state()[0][0]
     assert doc["format"] == "pdf" and "Marsh records" in doc["text"]
-    assert doc["pageStarts"] == [{"page": 1, "start": 0}, {"page": 2, "start": doc["text"].index("Water depth")}]
+    assert doc["pageStarts"] == [
+        {"page": 1, "start": 0},
+        {"page": 2, "start": doc["text"].index("Water depth")},
+    ]
     print("PASS real two-page PDF, text layer and original page offsets")
 
     expect(p.locator(".lm-saved .lm-warning")).to_be_visible()
@@ -254,7 +288,9 @@ def browser_test(browser):
     expect(p.locator(".lm-saved")).to_be_visible()
     versions = active()["history"]
     assert [v["ids"] for v in versions] == [[note["id"], doc["id"]], [note["id"]]]
-    assert versions[0]["text"] == versions[1]["text"] and versions[0]["refs"] == versions[1]["refs"]
+    assert (
+        versions[0]["text"] == versions[1]["text"] and versions[0]["refs"] == versions[1]["refs"]
+    )
     print("PASS changing just the comparison list creates a new version, no change to quoted text")
     originals = state()
     click("数据与备份")
@@ -271,9 +307,9 @@ def browser_test(browser):
         fake = json.loads(backup)
         fake["version"] = 1
         for doc in fake["sources"]:
-            if doc["id"]=="s7":
+            if doc["id"] == "s7":
                 doc["text"] = "A changed record with the same id."
-        invalid = {k:fake[k] for k in ("format","version","sources","conflicts")}
+        invalid = {k: fake[k] for k in ("format", "version", "sources", "conflicts")}
         field.set_input_files(upload("old.json", json.dumps(invalid).encode(), "application/json"))
         expect(p.locator(".lm-review-backup")).to_contain_text("无法合并")
         expect(button("合并导入")).to_be_disabled()
@@ -290,7 +326,9 @@ def browser_test(browser):
             click("完整恢复")
         p.locator("main.lm-main[aria-busy=false]").wait_for()
         assert state() == originals
-        print("PASS fresh profile backup restore to", "disconnected file" if is_file else "web app")
+        print(
+            "PASS fresh profile backup restore to", "disconnected file" if is_file else "web app"
+        )
         click("数据与备份")
         p.once("dialog", lambda d: d.accept())
         with p.expect_navigation():
@@ -298,20 +336,24 @@ def browser_test(browser):
         p.locator("main.lm-main[aria-busy=false]").wait_for()
         assert state() == before
         p.context.close()
-        print("PASS mismatched legacy backup blocked, no early write, correct merge preview, exact undo")
+        print(
+            "PASS mismatched legacy backup blocked, no early write, correct merge preview, exact undo"
+        )
 
     # Fail only notebook writes, as happens at the browser storage quota.
     p = open_page()
     before = state()
     draft = p.get_by_label("写下我的判断")
-    p.evaluate("""()=>{
+    p.evaluate(
+        """()=>{
       const put=Storage.prototype.setItem;
       Storage.prototype.setItem=function(k,v){
         if(k==='loom.study.v1') throw new DOMException('full','QuotaExceededError');
         return put.call(this,k,v)
       };
       window.releaseStorage = ()=>{Storage.prototype.setItem=put};
-    }""")
+    }"""
+    )
     draft.fill("Test draft while writes are blocked.")
     expect(p.locator(".lm-meta")).to_contain_text("未保存")
     assert state() == before
@@ -345,7 +387,9 @@ def browser_test(browser):
     p.close()
     p = other
     click("数据与备份")
-    p.locator("dialog input[type=file]").set_input_files(upload("recovery.json", rescue, "application/json"))
+    p.locator("dialog input[type=file]").set_input_files(
+        upload("recovery.json", rescue, "application/json")
+    )
     expect(p.locator(".lm-review-backup")).to_contain_text("新增 0 条素材、1 项研究")
     with p.expect_navigation():
         click("合并导入")

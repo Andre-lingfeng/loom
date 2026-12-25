@@ -8,7 +8,7 @@ import {
   recordTokens,
   resolveTextModel,
 } from "@/lib/server/model";
-import { excerpt, verifyRelation } from "@/lib/kb/evidence";
+import { excerpt, relationLimit, verifyRelation } from "@/lib/kb/evidence";
 import { withMetrics } from "@/lib/server/metrics";
 
 export const dynamic = "force-dynamic";
@@ -16,9 +16,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const KINDS = ["supports", "contradicts", "duplicates", "related"] as const;
-
-/** 只保留前 N 条，避免超长上下文与费用失控 */
-const MAX_SOURCES = 24;
 
 interface IncomingSource {
   id: string;
@@ -73,7 +70,7 @@ async function handle(request: Request) {
     return NextResponse.json({ error: "请求格式不正确" }, { status: 400 });
   }
 
-  const sources = Array.isArray(payload?.sources) ? payload.sources.slice(0, MAX_SOURCES) : [];
+  const sources = Array.isArray(payload?.sources) ? payload.sources.slice(0, relationLimit) : [];
   if (
     sources.some(
       (s) =>

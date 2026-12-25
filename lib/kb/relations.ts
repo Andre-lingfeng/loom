@@ -1,6 +1,6 @@
 import type { EdgeLevel, GraphEdge, RelationKind } from "./graph";
 import { loadConfig } from "./llm";
-import type { Source } from "./types";
+import type { RelationDocument } from "./classic/relations";
 
 const levelOf = (strength: number): EdgeLevel =>
   strength >= 0.7 ? "strong" : strength >= 0.45 ? "mid" : "weak";
@@ -19,7 +19,7 @@ interface ApiRelation {
  * 不使用本地算法兜底——调用方负责在失败时回退。
  */
 export async function requestRelations(
-  sources: Source[],
+  sources: RelationDocument[],
 ): Promise<{ edges: GraphEdge[]; tokens: number | null }> {
   const config = loadConfig();
   const response = await fetch("/api/relations", {
@@ -29,7 +29,7 @@ export async function requestRelations(
       sources: sources.map((source) => ({
         id: source.id,
         title: source.title,
-        text: source.text.slice(0, 800),
+        text: source.text,
       })),
       baseUrl: config.baseUrl,
       apiKey: config.apiKey,

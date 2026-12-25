@@ -28,7 +28,7 @@ function SuggestBlock() {
         <span className="text-2xs text-white/55">这块证据库里没有，要补吗？</span>
         <button
           onClick={() => void findMissingSources()}
-          disabled={suggestStatus === "loading"}
+          disabled={suggestStatus === "loading" || suggestAdding !== null}
           className="ml-auto flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1 text-2xs text-white/50 transition-colors hover:border-white/25 hover:text-white disabled:opacity-50"
         >
           {suggestStatus === "loading" ? (
@@ -58,7 +58,7 @@ function SuggestBlock() {
               )}
               <button
                 onClick={() => void addSuggested(index)}
-                disabled={suggestAdding === index}
+                disabled={suggestAdding !== null}
                 className="mt-2 flex items-center gap-1.5 rounded-lg bg-white/[0.08] px-2.5 py-1 text-2xs text-white/65 transition-colors hover:bg-white/[0.14] hover:text-white disabled:opacity-50"
               >
                 {suggestAdding === index ? (
@@ -77,7 +77,7 @@ function SuggestBlock() {
 
       {suggestions.length === 0 && suggestStatus === "idle" && !suggestError && (
         <p className="mt-2 text-2xs leading-relaxed text-white/40">
-          模型只会推荐真实存在的公开材料；加不加由你决定，抓不到正文的会明确提示。
+          点击后会把当前问题发给模型。标题和链接可能有误，请核对来源后再添加。
         </p>
       )}
     </div>

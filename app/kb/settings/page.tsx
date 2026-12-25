@@ -283,11 +283,11 @@ export default function ApiSettingsPage() {
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium">添加素材后自动重算关系</div>
               <p className="mt-1.5 text-2xs leading-relaxed text-white/30">
-                每存入一条素材，自动跑一次云端分析，省掉手动点「云端重算」。 会消耗额度（约
-                ¥0.01/次），连续添加多条会合并成一次。
+                仅在经典工作台添加素材、并已保存个人模型配置时生效。开启后会将前 24 份可用素材的标题和开头片段（每份最多 520 字）发给模型，可能计费。连续添加会合并请求。
               </p>
             </div>
             <button
+              aria-label="添加素材后自动重算关系"
               onClick={() => setAutoRecompute(!autoRecompute)}
               aria-pressed={autoRecompute}
               className={cn(

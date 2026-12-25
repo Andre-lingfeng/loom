@@ -6,6 +6,8 @@ import { dirname, join } from "node:path/posix";
 
 const domain = [
   "retrieval",
+  "classic/relations",
+  "classic/analysis",
   "anchors",
   "study",
   "research",

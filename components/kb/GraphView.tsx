@@ -15,6 +15,7 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { buildGraph, layoutGraph, type EdgeLevel } from "@/lib/kb/graph";
 import { loadConfig } from "@/lib/kb/llm";
 import { useKb } from "@/lib/kb/store";
+import { classicDocuments } from "@/lib/kb/classic/relations";
 import { cn } from "@/lib/utils";
 
 import { ErrorNote } from "./ErrorNote";
@@ -647,6 +648,7 @@ export function GraphView() {
   }, [selectedId]);
 
   const empty = sources.length < 2;
+  const docs = useMemo(() => classicDocuments(sources), [sources]);
 
   return (
     <div className="mx-auto flex h-full w-full max-w-6xl flex-col px-6 py-6">
@@ -657,12 +659,12 @@ export function GraphView() {
             关联图谱
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-white/35">
-            每加一条素材，都会重新分析它与其他素材的关系。
-            <span className="text-white/45"> 拖拽旋转 · 滚轮缩放 · 点击节点打开原文。</span>
-            <br />
-            <span className="text-white/30">
-              右侧序号是「本文库内的强度排名」，不是相似度评分——同一对素材换一批邻居，排名就会变。
-            </span>
+            拖拽旋转 · 滚轮缩放 · 点击节点查看原文。右侧序号是本库内的强度排名。
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-white/60">
+            {docs.length < 2
+              ? "云端重算至少需要两份可用素材。"
+              : <>云端重算会把库中{docs.length < sources.length ? "前 " : " "}{docs.length} 份可用素材的标题和开头片段（每份最多 520 字）发送给模型。可在研究台自行选择范围。</>}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-2xs">
             <span
@@ -702,7 +704,7 @@ export function GraphView() {
 
           <button
             onClick={() => void refreshEdges()}
-            disabled={!canCloud || edgeStatus === "loading" || sources.length < 2}
+            disabled={!canCloud || edgeStatus === "loading" || docs.length < 2}
             className="flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-1.5 text-2xs text-white/45 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             {edgeStatus === "loading" ? (
