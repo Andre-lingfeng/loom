@@ -33,6 +33,7 @@ export function StudyDesk() {
         <div className="lm-sheet">
           <ResearchTitle study={study} open={nav.open} error={error} />
           <EvidencePanel
+            cite={commands.chooseRef}
             key={JSON.stringify([study.notebook.id, study.notebook.question, study.notebook.ids])}
             {...panels}
             connection={connection}

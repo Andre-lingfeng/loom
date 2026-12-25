@@ -8,6 +8,7 @@ import {
   Quote,
   TextSearch,
 } from "lucide-react";
+import type { StudyCommands } from "./studyCommands";
 import { Evidence } from "../Evidence";
 import { lazy, Suspense, useState } from "react";
 import type { StudyModel } from "../ModelAccess";
@@ -25,11 +26,13 @@ export function EvidencePanel({
   nav,
   workspace,
   connection,
+  cite,
 }: {
   study: Pick<ActiveStudy, "notebook" | "picked" | "clips">;
   nav: Pick<Navigation, "view" | "setView" | "open" | "showSource" | "startCheck">;
   workspace: Pick<Workspace, "flash" | "locked">;
   connection: StudyModel;
+  cite: StudyCommands["chooseRef"];
 }) {
   const { notebook, picked, clips } = study;
   const { view, setView, open, showSource, startCheck } = nav;
@@ -98,10 +101,17 @@ export function EvidencePanel({
                 <Evidence
                   key={s.id}
                   item={s}
-                  clipText={clips.get(s.id)}
+                  excerpt={clips.get(s.id)}
+                  onCite={
+                    locked
+                      ? undefined
+                      : (ref) => {
+                          if (cite(ref)) flash("已引用到判断草稿");
+                        }
+                  }
                   index={i}
                   extract={view === "extract"}
-                  open={() => showSource(s)}
+                  open={() => showSource(s, null, clips.get(s.id)?.ref)}
                 />
               ))}
             </div>

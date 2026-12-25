@@ -8,6 +8,7 @@ import "./review.css";
 import "./revisit.css";
 import "./catalog.css";
 import "./research.css";
+import "./reader.css";
 
 export const metadata: Metadata = {
   title: "织识 Loom · 研究台",

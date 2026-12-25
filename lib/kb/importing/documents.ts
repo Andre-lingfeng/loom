@@ -1,3 +1,5 @@
+import { markdownTitle } from "../structure.ts";
+export { markdownTitle } from "../structure.ts";
 import type { DocumentFormat, Source } from "../types.ts";
 
 export const documentAccept = ".docx,.pdf,.txt,.text,.md,.markdown";
@@ -32,42 +34,6 @@ export function formatOf(file: Pick<File, "name" | "type">): DocumentFormat {
   throw Error("请选择 Word (.docx)、PDF、TXT 或 Markdown 文件。");
 }
 
-// Keep Markdown untouched for anchors. Read the first actual H1, not a comment,
-// a line inside front matter or a fenced code sample.
-export function markdownTitle(text: string) {
-  let fence = "",
-    front = false;
-  const lines = text.slice(0, 16384).split(/\r?\n/);
-  for (const [index, raw] of lines.entries()) {
-    const line = raw.trim();
-    if (index === 0 && line === "---") {
-      front = true;
-      continue;
-    }
-    if (front) {
-      if (line === "---" || line === "...") front = false;
-      continue;
-    }
-    if (fence) {
-      if (line.startsWith(fence) && !line.replace(/[\x60~]/g, "")) fence = "";
-      continue;
-    }
-    const marker = line.match(/^(\x60{3,}|~{3,})/)?.[0];
-    if (marker) {
-      fence = marker;
-      continue;
-    }
-    const match =
-      raw.match(/^ {0,3}#\s+(.+)/)?.[1] ?? (/^=+\s*$/.test(lines[index + 1] ?? "") ? line : "");
-    if (match)
-      return match
-        .replace(/\s+#+\s*$/, "")
-        .replace(/\[([^\]]+)]\([^)]*\)/g, "$1")
-        .replace(/\*\*|__|\x60/g, "")
-        .trim();
-  }
-  return "";
-}
 export function decodeText(data: ArrayBuffer) {
   const bytes = new Uint8Array(data);
   const encoding =

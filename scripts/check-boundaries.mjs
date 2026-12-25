@@ -115,6 +115,8 @@ for (const name of domain) visit("lib/kb/" + name + ".ts");
 const desk = "components/study/desk/";
 const panels = [
   ...readdirSync(desk).map((f) => desk + f),
+  ...readdirSync("components/study/reader").map((f) => "components/study/reader/" + f),
+  "components/study/Evidence.tsx",
   "components/study/StudyDesk.tsx",
   "components/study/CloudAnalysis.tsx",
   "components/study/cloud/Results.tsx",

@@ -1,8 +1,9 @@
 "use client";
+import { structureOf } from "@/lib/kb/structure";
 import { useMemo, useState } from "react";
 import { ArrowUpRight, BookOpenCheck, Check, ChevronLeft, ChevronRight, Quote } from "lucide-react";
 import type { Source } from "@/lib/kb/types";
-import { resolveAnchor, anchorAt, textParts, validSet } from "@/lib/kb/anchors";
+import { resolveAnchor, anchorAt, validSet } from "@/lib/kb/anchors";
 import type { Anchor } from "@/lib/kb/anchors";
 import { studyOf } from "@/lib/kb/papers";
 import { decisions, fromQuote } from "@/lib/kb/review";
@@ -28,7 +29,7 @@ export function Conditions({ pair }: { pair: Pair }) {
 type Choice = { id: string; index: number };
 function options(s: Source, hint?: Anchor) {
   const paper = studyOf(s);
-  const parts = textParts(s.text).map(({ start, end }, i) => ({
+  const parts = structureOf(s).parts.map(({ start, end }, i) => ({
     start,
     end,
     kind: "text" as const,

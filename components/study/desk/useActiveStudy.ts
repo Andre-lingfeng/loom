@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { Source } from "@/lib/kb/types";
 import { draftRefs, isChanged, copyJudgment } from "@/lib/kb/study";
-import { proposalsFor, resolveAnchor, validSet } from "@/lib/kb/anchors";
+import { proposalsFor, excerptsFor, validSet } from "@/lib/kb/anchors";
 import type { Workspace } from "./useWorkspace";
 
 export type ActiveStudy = ReturnType<typeof useActiveStudy>;
@@ -17,14 +17,11 @@ export function useActiveStudy({ book, all }: Pick<Workspace, "book" | "all">, e
     () => proposalsFor(notebook.question, picked),
     [notebook.question, picked],
   );
-  const clips = useMemo(
-    () => new Map(proposals.map((r) => [r.sourceId, resolveAnchor(r, picked)?.quote])),
-    [proposals, picked],
-  );
   const refs = useMemo(
     () => draftRefs(notebook),
     [notebook.refs, notebook.history, notebook.question, notebook.ids],
   );
+  const clips = useMemo(() => excerptsFor(picked, proposals, refs), [picked, proposals, refs]);
   const readyToCite = useMemo(() => validSet(refs, notebook.ids, all), [refs, notebook.ids, all]);
   const last = notebook.history[0];
   const draft =

@@ -1,4 +1,4 @@
-import { pdfLabel } from "@/lib/kb/pdf-pages";
+import { structureOf } from "@/lib/kb/structure";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -6,16 +6,29 @@ import {
   FileText,
   Github,
   Quote,
-  ExternalLink,
+  Check,
+  BookOpenText,
+  FileType2,
+  Image as Picture,
+  Link2,
 } from "lucide-react";
 import type { Source } from "@/lib/kb/types";
 
 import { studyOf, isExample } from "@/lib/kb/papers";
-import { resolveAnchor, anchorAt, textParts } from "@/lib/kb/anchors";
-import type { Anchor } from "@/lib/kb/anchors";
+import type { Anchor, LocatedExcerpt } from "@/lib/kb/anchors";
 
 export function Emblem({ item }: { item: Source }) {
   const id = isExample(item) ? item.id : null;
+  const Icon =
+    item.kind === "url"
+      ? Link2
+      : item.kind === "image"
+        ? Picture
+        : item.format === "markdown"
+          ? BookOpenText
+          : item.format === "docx"
+            ? FileType2
+            : FileText;
   return (
     <span
       aria-hidden="true"
@@ -28,7 +41,7 @@ export function Emblem({ item }: { item: Source }) {
           <path d="M2 20V11L8.5 4v16zM10 20v-9l6.5-7v16zM18 20v-9l6-7v16z" />
         </svg>
       ) : (
-        <FileText size={18} />
+        <Icon size={18} />
       )}
     </span>
   );
@@ -39,9 +52,11 @@ export function Evidence({
   index,
   extract,
   open,
-  clipText,
+  excerpt,
+  onCite,
 }: {
-  clipText?: string;
+  excerpt?: LocatedExcerpt;
+  onCite?: (ref: Anchor) => void;
   item: Source;
   index: number;
   extract: boolean;
@@ -50,8 +65,20 @@ export function Evidence({
   const paper = studyOf(item);
   const down = item.id === "s7";
   const Arrow = down ? ArrowDownRight : ArrowUpRight;
+  const personal = !isExample(item);
+  const info = personal ? structureOf(item) : null;
+  const part = info && excerpt ? info.parts[info.indexAt(excerpt.ref.start)] : undefined;
+  const kind = item.format
+    ? ({ docx: "Word", markdown: "Markdown", txt: "TXT", pdf: "PDF" } as const)[item.format]
+    : item.kind === "url"
+      ? "链接"
+      : item.kind === "image"
+        ? "图片文字"
+        : "文本";
   const clip =
-    paper?.excerpt ?? clipText ?? item.text.slice(0, 220) + (item.text.length > 220 ? "…" : "");
+    paper?.excerpt ??
+    excerpt?.quote ??
+    item.text.slice(0, 220) + (item.text.length > 220 ? "…" : "");
   return (
     <article
       onClick={(event) => {
@@ -64,11 +91,21 @@ export function Evidence({
         <Emblem item={item} />
         <div className="lm-card-name">
           <h3>{paper?.name ?? item.title}</h3>
-          <span>{paper?.by ?? (item.url ? "链接素材" : "文本素材")}</span>
+          <span>{info ? kind + " · " + info.paragraphs + " 段" : (paper?.by ?? "示例素材")}</span>
         </div>
         <span className="lm-index">[{index + 1}]</span>
       </div>
-      {extract ? (
+      {personal ? (
+        <div className={"lm-personal-copy" + (extract ? " is-extract" : "")}>
+          <div className="lm-copy-origin">
+            <span>{excerpt ? (excerpt.chosen ? "已选引文" : "建议摘录") : "素材开头"}</span>
+            {excerpt && <small>{excerpt.label.replace(/^素材正文 · /, "")}</small>}
+          </div>
+          {part?.section && part.section !== item.title && <h4>{part.section}</h4>}
+          <blockquote>{clip}</blockquote>
+          {!excerpt && <small>未定位到唯一相关段落，请打开正文选段。</small>}
+        </div>
+      ) : extract ? (
         <div className="lm-quote">
           <Quote size={17} />
           <blockquote>{clip}</blockquote>
@@ -115,106 +152,24 @@ export function Evidence({
       ) : (
         <p className="lm-summary">{item.summary || item.text.slice(0, 230)}</p>
       )}
-      <button className="lm-card-end" onClick={open}>
-        <FileText size={15} />
-        {paper ? "查看研究依据" : "查看素材详情"}
-        <ChevronRight size={15} />
-      </button>
+      <div className="lm-card-actions">
+        <button className="lm-card-end" onClick={open}>
+          <FileText size={15} />
+          {paper ? "查看研究依据" : "查看素材详情"}
+          <ChevronRight size={15} />
+        </button>
+        {personal && excerpt && (
+          <button
+            className="lm-inline lm-clip"
+            disabled={!onCite || excerpt.chosen}
+            aria-label={(excerpt.chosen ? "已引用卡片 " : "引用卡片摘录 ") + (index + 1)}
+            onClick={() => onCite?.(excerpt.ref)}
+          >
+            {excerpt.chosen ? <Check size={14} /> : <Quote size={14} />}
+            {excerpt.chosen ? "已引用" : "引用这段"}
+          </button>
+        )}
+      </div>
     </article>
-  );
-}
-
-export function Reading({
-  item,
-  selected,
-  match,
-  attach,
-  metadata,
-  cited,
-  choose,
-}: {
-  item: Source;
-  selected?: Anchor;
-  match?: { start: number; end: number };
-  attach?: boolean;
-  metadata?: React.ReactNode;
-  cited?: Anchor;
-  choose?: (ref: Anchor) => void;
-}) {
-  const paper = studyOf(item);
-  const current = cited && resolveAnchor(cited, [item]) ? cited : null;
-  const active = selected && resolveAnchor(selected, [item]) ? selected : null;
-  const range = match ?? (active?.kind === "text" ? active : undefined);
-  return (
-    <div className="lm-reading">
-      <Emblem item={item} />
-      <h2>{item.title}</h2>
-      {item.thumbnail && <img src={item.thumbnail} alt="素材缩略图" />}
-      {metadata ?? (item.intent && <p>收藏理由 · {item.intent}</p>)}
-      {selected && !active && (
-        <p role="alert" className="lm-warning">
-          材料已变动，旧引用无法定位。请重新选择。
-        </p>
-      )}
-      {paper && (
-        <>
-          <h3>论文摘录</h3>
-          <blockquote>{paper.excerpt}</blockquote>
-          <p>{paper.source}</p>
-          {choose && (
-            <button
-              className="lm-outline"
-              onClick={() => choose(anchorAt(item, 0, paper.excerpt.length, "paper"))}
-            >
-              <Quote size={14} />
-              {attach && "加入对照并"}
-              {current?.kind === "paper" ? "已引用论文摘录" : "引用论文摘录"}
-            </button>
-          )}
-          <h3>如何理解这项结果</h3>
-          <p>{paper.note}</p>
-        </>
-      )}
-      {(paper || item.url) && (
-        <a href={paper?.link ?? item.url} target="_blank" rel="noopener noreferrer">
-          {paper ? "打开论文对应页" : "打开来源链接"}
-          <ExternalLink size={15} />
-        </a>
-      )}
-      <h3>
-        {isExample(item) ? "中文整理" : "素材正文"}
-        {choose ? " · 可按段引用" : ""}
-      </h3>
-      {textParts(item.text).map(({ start, end }) => {
-        const marked = range && range.start < end && range.end > start;
-        return (
-          <section key={start}>
-            {item.pageStarts && <small>{pdfLabel(item.pageStarts, start, end)}</small>}
-            <p>
-              {marked ? (
-                <>
-                  {item.text.slice(start, Math.max(start, range.start))}
-                  <mark>
-                    {item.text.slice(Math.max(start, range.start), Math.min(end, range.end))}
-                  </mark>
-                  {item.text.slice(Math.min(end, range.end), end)}
-                </>
-              ) : (
-                item.text.slice(start, end)
-              )}
-            </p>
-            {choose && (
-              <button className="lm-inline" onClick={() => choose(anchorAt(item, start, end))}>
-                <Quote size={14} />
-                {attach && "加入对照并"}
-                {current?.kind === "text" && current.start === start && current.end === end
-                  ? "已引用此段"
-                  : "引用此段"}
-              </button>
-            )}
-          </section>
-        );
-      })}
-    </div>
   );
 }

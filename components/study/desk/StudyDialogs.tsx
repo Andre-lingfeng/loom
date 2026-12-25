@@ -1,4 +1,4 @@
-import { Reading } from "../Evidence";
+import { Reading } from "../reader/Reading";
 import { Backlinks, RevisitPanel } from "../RevisitPanel";
 import { ReviewPanel, ReviewLog } from "../ReviewPanel";
 import { type StudyModel, ModelPanel } from "../ModelAccess";

@@ -128,10 +128,12 @@ export function studyCommands(
     if (update({ ...notebook, refs: next })) {
       setEditing(true);
       setMode(null);
+      return true;
     }
+    return false;
   }
   function chooseRef(ref: Anchor) {
-    chooseRefs([...refs.filter((r) => r.sourceId !== ref.sourceId), ref]);
+    return chooseRefs([...refs.filter((r) => r.sourceId !== ref.sourceId), ref]);
   }
   async function copy() {
     if (!copyText) return;

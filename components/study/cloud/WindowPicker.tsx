@@ -1,9 +1,9 @@
-import { useMemo } from "react";
+import { structureOf } from "@/lib/kb/structure";
 import { ArrowUpRight } from "lucide-react";
 import type { Source } from "@/lib/kb/types";
 import { pdfLabel } from "@/lib/kb/pdf-pages";
 import type { Window as PassageWindow } from "@/lib/kb/passage";
-import { anchorAt, textParts } from "@/lib/kb/anchors";
+import { anchorAt } from "@/lib/kb/anchors";
 import type { Inspect } from "./types";
 
 export function WindowPicker({
@@ -21,7 +21,7 @@ export function WindowPicker({
   change: (start?: number) => void;
   inspect: Inspect;
 }) {
-  const parts = useMemo(() => textParts(item.text), [item.text]);
+  const parts = structureOf(item).parts;
   const label = pdfLabel(item.pageStarts, span.start, span.end);
   return (
     <div className="lm-window">

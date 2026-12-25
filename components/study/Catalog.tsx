@@ -1,4 +1,5 @@
 "use client";
+import { paragraphAt } from "@/lib/kb/structure";
 import { pdfLabel } from "@/lib/kb/pdf-pages";
 import { useMemo, useRef, useState, useEffect } from "react";
 import {
@@ -19,7 +20,8 @@ import { contextRange } from "@/lib/kb/literal";
 import type { Source } from "@/lib/kb/types";
 import type { Study } from "@/lib/kb/study";
 import type { Anchor } from "@/lib/kb/anchors";
-import { Emblem, Reading } from "./Evidence";
+import { Emblem } from "./Evidence";
+import { Reading } from "./reader/Reading";
 
 const labels = {
   active: "在用",
@@ -406,9 +408,7 @@ export function CatalogReader({
 }) {
   const matches = useMemo(() => bodyMatches(source.text, query), [source.text, query]);
   const [at, setAt] = useState(0);
-  const paragraph = matches[at]
-    ? source.text.slice(0, matches[at].start).split(/\n\s*\n/).length
-    : 0;
+  const paragraph = matches[at] ? paragraphAt(source, matches[at].start) : 0;
   const reader = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const id = requestAnimationFrame(() =>

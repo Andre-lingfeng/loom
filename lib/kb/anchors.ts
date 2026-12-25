@@ -1,3 +1,5 @@
+import { paragraphLabel } from "./structure.ts";
+export { textParts } from "./structure.ts";
 import { pdfLabel } from "./pdf-pages.ts";
 import { studyOf, isExample } from "./papers.ts";
 import { rank } from "./retrieval.ts";
@@ -11,6 +13,8 @@ export type Anchor = {
   end: number;
   version: string;
 };
+
+export type LocatedExcerpt = { ref: Anchor; label: string; quote: string; chosen: boolean };
 
 function origin(s: Source, kind: Anchor["kind"]) {
   const paper = studyOf(s);
@@ -69,35 +73,14 @@ export function resolveAnchor(ref: Anchor, sources: Source[]) {
     return null;
   const quote = source.text.slice(ref.start, ref.end);
   if (!quote.trim() || /^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/u.test(quote)) return null;
-  const prefix = source.text.slice(0, ref.start);
+
   const label =
     ref.kind === "paper"
       ? source.label
       : (pdfLabel(s.pageStarts, ref.start, ref.end) || source.label) +
-        " · 第 " +
-        prefix.split(/\n\s*\n/).length +
-        " 段";
+        " · " +
+        paragraphLabel(s, ref.start, ref.end);
   return { s, label, quote, url: source.url };
-}
-
-// Split at real boundaries. Repeated paragraphs keep their own location.
-export function textParts(text: string) {
-  const parts: { start: number; end: number }[] = [];
-  for (const match of text.matchAll(/\S[\s\S]*?(?=\n\s*\n|$)/gu)) {
-    let start = match.index;
-    const end = start + match[0].trimEnd().length;
-    while (start < end) {
-      let stop = Math.min(end, start + 450);
-      if (stop < end) {
-        const boundary = text.lastIndexOf("。", stop - 1) + 1;
-        if (boundary > start + 120) stop = boundary;
-        if (/[\uDC00-\uDFFF]/.test(text[stop])) stop--;
-      }
-      if (text.slice(start, stop).trim()) parts.push({ start, end: stop });
-      start = stop;
-    }
-  }
-  return parts;
 }
 
 export function proposalsFor(question: string, sources: Source[]) {
@@ -119,6 +102,24 @@ export function proposalsFor(question: string, sources: Source[]) {
   });
 }
 
+// Manual selections, including expired ones, take precedence. Replacing an
+// invalid historical quotation with a current suggestion would hide the change.
+export function excerptsFor(picked: Source[], proposals: Anchor[], refs: Anchor[]) {
+  const rows = new Map<string, LocatedExcerpt>();
+  for (const item of picked) {
+    const selected = refs.find((r) => r.sourceId === item.id);
+    const ref = selected ?? proposals.find((r) => r.sourceId === item.id);
+    const resolved = ref && resolveAnchor(ref, [item]);
+    if (ref && resolved)
+      rows.set(item.id, {
+        ref,
+        label: resolved.label,
+        quote: resolved.quote,
+        chosen: !!selected,
+      });
+  }
+  return rows;
+}
 export function validSet(refs: Anchor[], ids: string[], sources: Source[]) {
   return (
     refs.length > 0 &&
