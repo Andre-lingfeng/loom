@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowRight, BookOpen, Check, Search } from "lucide-react";
 import { suggestEvidence, type Study } from "@/lib/kb/study";
-import { researchPools, type SearchPool } from "@/lib/kb/research";
+import { isExample } from "@/lib/kb/papers";
+import { initialSearchPool, researchPools, type SearchPool } from "@/lib/kb/research";
 import type { Source } from "@/lib/kb/types";
 import type { StudyCommands } from "./studyCommands";
 
@@ -24,10 +25,11 @@ export function ResearchForm({
   openStudy: (s: Study) => void;
 }) {
   const [custom, setCustom] = useState(mode === "edit" ? notebook.question : "");
-  const [scope, setScope] = useState<SearchPool>("all");
+  const [selection, setScope] = useState<SearchPool>();
   const [refresh, setRefresh] = useState(false);
   const [match, setMatch] = useState<Match>();
   const pools = useMemo(() => researchPools(all, notebook.ids), [all, notebook.ids]);
+  const scope = selection ?? initialSearchPool(mode, pools);
   const pool = pools[scope];
   const question = custom.trim();
   const runSearch = mode === "new" || refresh;
@@ -96,12 +98,19 @@ export function ResearchForm({
                   找到 {ids.length} 份相关素材
                 </b>
                 <ul>
-                  {ids.map((id) => (
-                    <li key={id}>
-                      <BookOpen size={14} />
-                      <span>{pool.find((s) => s.id === id)?.title}</span>
-                    </li>
-                  ))}
+                  {ids.map((id) => {
+                    const source = pool.find((s) => s.id === id);
+                    if (!source) return null;
+                    return (
+                      <li key={id}>
+                        <BookOpen size={14} />
+                        <span>
+                          {isExample(source) && "示例 · "}
+                          {source.title}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </>
             ) : (
@@ -110,7 +119,9 @@ export function ResearchForm({
                 {!question
                   ? scope === "mine"
                     ? "只查自己添加的资料，排除示例。"
-                    : "在本机检索，开始后仍可调整素材。"
+                    : scope === "all" && pools.all.length > pools.mine.length
+                      ? "包含示例资料，开始后仍可调整。"
+                      : "在本机检索，开始后仍可调整素材。"
                   : ids
                     ? "暂未找到匹配。可换个问法，或开始后手动选材。"
                     : "正在本机检索…"}

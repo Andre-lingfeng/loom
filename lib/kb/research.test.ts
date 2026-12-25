@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { researchPools, reviseResearch } from "./research.ts";
+import { initialSearchPool, researchPools, reviseResearch } from "./research.ts";
 import { exampleBook, writeJudgment } from "./study.ts";
 import { anchorAt } from "./anchors.ts";
 import { seedSources } from "./seed.ts";
@@ -14,6 +14,20 @@ test("检索范围以存储内容识别示例，忽略已归档材料和幽灵�
   assert.deepEqual(pools.all, [sample, real]);
   assert.deepEqual(pools.mine, [real]);
   assert.deepEqual(pools.picked, [real]);
+});
+
+test("有个人资料时新研究默认排除示例，已有示例对照和空资料库仍能检索示例", () => {
+  const [sample, other] = seedSources();
+  const mine = { ...other, id: "local" };
+  const mixed = researchPools([sample, mine], [sample.id, mine.id]);
+  assert.equal(initialSearchPool("new", mixed), "mine");
+  assert.equal(initialSearchPool("edit", mixed), "all");
+  assert.equal(initialSearchPool("edit", researchPools([sample, mine], [mine.id])), "mine");
+  assert.equal(
+    initialSearchPool("new", researchPools([sample, { ...mine, absorbedBy: sample.id }], [])),
+    "all",
+  );
+  assert.equal(initialSearchPool("new", researchPools([], [])), "all");
 });
 
 test("重新检索保留能定位的草稿引用，不改动历史；改题清空旧依据并保留手写文字", () => {

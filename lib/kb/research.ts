@@ -14,6 +14,16 @@ export function researchPools(sources: Source[], ids: string[]) {
   };
 }
 
+// Keep examples available for first use and for an existing comparison
+// containing examples. Never save this default as a user's selection.
+export function initialSearchPool(
+  mode: "new" | "edit",
+  pools: ReturnType<typeof researchPools>,
+): SearchPool {
+  if (!pools.mine.length || (mode === "edit" && pools.picked.some(isExample))) return "all";
+  return "mine";
+}
+
 // A search scope applies to a single run. Persist only the confirmed list so
 // importing a new document cannot silently change a completed comparison.
 export function reviseResearch(
