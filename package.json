@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:server": "node scripts/build-server.mjs",
     "build:local": "node scripts/build-local.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
