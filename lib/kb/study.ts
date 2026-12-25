@@ -135,12 +135,24 @@ export function draftRefs(study: Study): Anchor[] {
   );
 }
 
+// The order is meaningful. It determines the numbering on the evidence cards.
+// A legacy entry without a selection cannot certify a changed selection.
+export function contextChanged(study: Study): boolean {
+  const last = study.history[0];
+  if (!last) return false;
+  return (
+    last.question !== study.question ||
+    (!!last.ids &&
+      (last.ids.length !== study.ids.length || last.ids.some((id, i) => id !== study.ids[i])))
+  );
+}
+
 export function isChanged(study: Study, text: string) {
   const last = study.history[0];
   return (
     text.trim() !== (last?.text ?? "") ||
     (!!last &&
-      (last.question !== study.question ||
+      (contextChanged(study) ||
         JSON.stringify(draftRefs(study)) !== JSON.stringify(last.refs ?? [])))
   );
 }

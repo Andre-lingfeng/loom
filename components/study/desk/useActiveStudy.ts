@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Source } from "@/lib/kb/types";
-import { draftRefs, isChanged, copyJudgment } from "@/lib/kb/study";
+import { draftRefs, isChanged, contextChanged, copyJudgment } from "@/lib/kb/study";
 import { proposalsFor, excerptsFor, validSet } from "@/lib/kb/anchors";
 import type { Workspace } from "./useWorkspace";
 
@@ -35,10 +35,7 @@ export function useActiveStudy({ book, all }: Pick<Workspace, "book" | "all">, e
     notebook.refs !== undefined ||
     notebook.deferred;
   const copyText = useMemo(() => (last ? copyJudgment(last, all) : null), [last, all]);
-  const changedContext =
-    last &&
-    last.question &&
-    (last.question !== notebook.question || last.ids?.join(",") !== notebook.ids.join(","));
+  const changedContext = contextChanged(notebook);
   const withNotes = book.studies.filter((s) => s.history.length > 0);
   const pinned = book.studies.filter((s) => s.starred);
 

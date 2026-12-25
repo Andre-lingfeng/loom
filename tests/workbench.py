@@ -238,6 +238,7 @@ def browser_test(browser):
     p.locator("dialog input[type=file]").set_input_files(upload("marsh.pdf", pdf, "application/pdf"))
     p.locator("dialog textarea:not(:placeholder-shown),dialog [role=alert]").first.wait_for()
     assert p.locator("dialog [role=alert]").count() == 0, (p.locator("dialog").inner_text(), errors, denied)
+    p.get_by_label("加入当前研究").check()
     click("保存素材")
     p.locator("dialog[open]").wait_for(state="hidden")
     doc = state()[0][0]
@@ -245,6 +246,15 @@ def browser_test(browser):
     assert doc["pageStarts"] == [{"page": 1, "start": 0}, {"page": 2, "start": doc["text"].index("Water depth")}]
     print("PASS real two-page PDF, text layer and original page offsets")
 
+    expect(p.locator(".lm-saved .lm-warning")).to_be_visible()
+    click("修改判断")
+    expect(button("保存判断")).to_be_enabled()
+    click("保存判断")
+    expect(p.locator(".lm-saved")).to_be_visible()
+    versions = active()["history"]
+    assert [v["ids"] for v in versions] == [[note["id"], doc["id"]], [note["id"]]]
+    assert versions[0]["text"] == versions[1]["text"] and versions[0]["refs"] == versions[1]["refs"]
+    print("PASS changing just the comparison list creates a new version, no change to quoted text")
     originals = state()
     click("数据与备份")
     backup = save_file("导出完整备份")

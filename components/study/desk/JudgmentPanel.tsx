@@ -128,6 +128,9 @@ export function JudgmentPanel({
         </div>
       ) : (
         <div className="lm-editor">
+          {changedContext && (
+            <p className="lm-warning">对照内容已变更。保存将记录当前问题和材料，并保留上个版本。</p>
+          )}
           {picked.length > 0 && (
             <section className="lm-cite" aria-label="选择判断依据">
               <span>

@@ -38,3 +38,23 @@ test("重新检索保留能定位的草稿引用，不改动历史；改题清�
   assert.equal(revised.history, study.history);
   assert.deepEqual(draft.refs, [a, b]);
 });
+
+test("改换对照材料而保留选段和判断时，保存为独立版本，禁止重复保存未改版本", () => {
+  const sources = seedSources();
+  const [a, b] = sources;
+  const study = writeJudgment(
+    { ...exampleBook().studies[0], ids: [a.id], refs: [anchorAt(a, 0, 8)] },
+    "原判断",
+    1,
+    sources,
+  );
+  const revised = reviseResearch(study, study.question, [a.id, b.id], 2);
+  const saved = writeJudgment(revised, "原判断", 3, sources);
+  assert.equal(saved.history.length, 2);
+  assert.deepEqual(
+    saved.history.map((h) => h.ids),
+    [[a.id, b.id], [a.id]],
+  );
+  assert.deepEqual(saved.history[0].refs, study.history[0].refs);
+  assert.equal(writeJudgment(saved, " 原判断 ", 4, sources), saved);
+});
