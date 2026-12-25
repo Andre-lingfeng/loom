@@ -2,8 +2,8 @@
 import { useLocalFile } from "./runtime";
 import { useEffect, useRef, useState } from "react";
 import { ArchiveRestore, Download, FolderInput, History, RotateCcw } from "lucide-react";
-import { buildBackup, downloadBackup, parseBackup, restoreBackup } from "@/lib/kb/backup";
-import type { BackupFile, ImportMode } from "@/lib/kb/backup";
+import { buildBackup, downloadBackup, reviewBackup, restoreBackup } from "@/lib/kb/backup";
+import type { BackupFile, ImportMode, BackupReview } from "@/lib/kb/backup";
 import { getPoint, undo } from "@/lib/kb/checkpoint";
 import type { Slot } from "@/lib/kb/checkpoint";
 
@@ -22,7 +22,8 @@ export function DataPanel({
   const [note, setNote] = useState("");
   const [counts, setCounts] = useState<BackupFile["counts"]>();
   const [points, setPoints] = useState<PointInfo[]>([]);
-  const [backup, setBackup] = useState<BackupFile>();
+  const [review, setReview] = useState<BackupReview>();
+  const backup = review?.backup;
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -63,7 +64,7 @@ export function DataPanel({
     }
   }
   function apply(mode: ImportMode) {
-    if (!backup || !baseline) return;
+    if (!backup || !baseline || !review?.[mode].allowed) return;
     if (
       mode === "restore" &&
       !window.confirm(
@@ -80,6 +81,11 @@ export function DataPanel({
       <section>
         <b>此浏览器中的数据</b>
         <p>{counts ? summary(counts) : "正在检查…"}</p>
+        {disabled && (
+          <p className="lm-warning">
+            导出的完整备份仅包含已写入本机的内容。请另用顶部「导出」保留本页未保存的草稿。
+          </p>
+        )}
         <p>
           备份包含素材正文、图片缩略图、冲突处理记录、研究、草稿、待补证据、回顾状态、核对记录和历史引用。不含原文件、临时分析结果或模型设置。
         </p>
@@ -120,10 +126,11 @@ export function DataPanel({
               if (!f) return;
               setBusy(true);
               setError("");
-              setBackup(undefined);
+              setReview(undefined);
               setNote("");
               try {
-                setBackup(parseBackup(await f.text()));
+                if (!baseline || disabled) return;
+                setReview(reviewBackup(await f.text(), baseline));
               } catch (e) {
                 setError((e as Error).message);
               } finally {
@@ -133,34 +140,50 @@ export function DataPanel({
           />
         </div>
       </section>
-      {backup && (
+      {backup && review && (
         <section className="lm-review-backup">
           <b>待导入 · 第 {backup.version} 版备份</b>
           <p>{summary(backup.counts)}</p>
-          <p>
-            合并会保留本机冲突判断，同一研究的不同版本会分别保存。完整恢复将替换
-            {backup.version === 1
-              ? "素材和冲突，保留本机研究。若缺少被引用的材料会停止。"
-              : "当前所有记录和草稿。"}
-            操作前将自动建立还原点。
-          </p>
+          <div className="lm-backup-comparison" role="status">
+            {review.merge.allowed ? (
+              <p>
+                <strong>合并后</strong> 新增 {review.merge.result.sources} 条素材、
+                {review.merge.result.studies} 项研究，写入 {review.merge.result.conflicts} 条冲突。
+                已有 {review.merge.result.skipped} 条相同素材，保留 {review.merge.result.kept}{" "}
+                条不同的本机冲突判断。同一研究的不同版本会分开保存。
+              </p>
+            ) : (
+              <p className="lm-cloud-error">无法合并。{review.merge.error}</p>
+            )}
+            {review.restore.allowed ? (
+              <p>
+                <strong>完整恢复</strong>{" "}
+                {backup.version === 1
+                  ? "替换素材和冲突，保留本机研究。"
+                  : "替换本机的素材、冲突、研究和草稿。请先导出当前备份。"}
+              </p>
+            ) : (
+              <p className="lm-cloud-error">无法完整恢复。{review.restore.error}</p>
+            )}
+          </div>
+          <small>确认前不会更改数据。操作前会自动建立还原点。</small>
           <div className="lm-data-buttons">
             <button
-              disabled={disabled || busy}
+              disabled={disabled || busy || !review.merge.allowed}
               className="lm-primary"
               onClick={() => apply("merge")}
             >
               合并导入
             </button>
             <button
-              disabled={disabled || busy}
+              disabled={disabled || busy || !review.restore.allowed}
               className="lm-outline"
               onClick={() => apply("restore")}
             >
               <ArchiveRestore size={15} />
               完整恢复
             </button>
-            <button className="lm-inline" disabled={busy} onClick={() => setBackup(undefined)}>
+            <button className="lm-inline" disabled={busy} onClick={() => setReview(undefined)}>
               取消
             </button>
           </div>

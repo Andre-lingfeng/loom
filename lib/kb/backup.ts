@@ -1,8 +1,8 @@
 // Browser boundary. File parsing and planning can run without DOM or browser storage.
 import { capture, ensureCurrent, persist, type RawState } from "./persistence.ts";
 import { checkpoint, exclusive } from "./checkpoint.ts";
-import { backupFromSnapshot, type BackupFile } from "./backup/format.ts";
-import { planBackup, type ImportMode } from "./backup/plan.ts";
+import { backupFromSnapshot, parseBackup, type BackupFile } from "./backup/format.ts";
+import { planBackup, previewBackup, type ImportMode } from "./backup/plan.ts";
 
 export { validateRecords, checkBook } from "./backup/records.ts";
 export { parseBackup, type BackupFile } from "./backup/format.ts";
@@ -10,6 +10,14 @@ export type { ImportMode } from "./backup/plan.ts";
 
 export function buildBackup(): BackupFile {
   return backupFromSnapshot(capture(), new Date().toISOString());
+}
+
+export type BackupReview = ReturnType<typeof reviewBackup>;
+export function reviewBackup(text: string, expected: RawState) {
+  const backup = parseBackup(text);
+  ensureCurrent(expected);
+  const local = backupFromSnapshot(expected, new Date().toISOString());
+  return { backup, ...previewBackup(local, backup) };
 }
 
 export function downloadBackup() {

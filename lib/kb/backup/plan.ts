@@ -1,24 +1,24 @@
 import type { Notebook, Study } from "../study.ts";
 import { assertAcyclic, keyOf, projectJudgments } from "../judgments.ts";
 import { seedVersion, usableEdges } from "../storage/schema.ts";
-import { validateRecords, checkBook } from "./records.ts";
+import { validateRecords, checkBook, sameOriginal } from "./records.ts";
 import type { BackupFile } from "./format.ts";
 
 function mergeBooks(current?: Notebook | null, incoming?: Notebook | null) {
   if (!current || !incoming) return current ?? incoming ?? null;
-  const studies = [...current.studies];
+  const studies = new Map(current.studies.map((study) => [study.id, study]));
   const signature = ({ id, ...rest }: Study) => JSON.stringify(rest);
   for (const entry of incoming.studies) {
     let id = entry.id;
     let copy = 1;
-    while (studies.some((s) => s.id === id)) {
-      const other = studies.find((s) => s.id === id)!;
+    while (studies.has(id)) {
+      const other = studies.get(id)!;
       if (signature(entry) === signature(other)) break;
       id = entry.id + "~" + ++copy;
     }
-    if (!studies.some((s) => s.id === id)) studies.push({ ...entry, id });
+    if (!studies.has(id)) studies.set(id, { ...entry, id });
   }
-  return { ...current, studies };
+  return { ...current, studies: [...studies.values()] };
 }
 export type ImportMode = "merge" | "restore";
 
@@ -35,14 +35,7 @@ export function planBackup(localBackup: BackupFile, backup: BackupFile, mode: Im
     if (!local) byId.set(s.id, s);
     else {
       // 同 ID 不同正文时，不能把外部判断错误地套在本地材料上。
-      if (
-        local.text !== s.text ||
-        local.title !== s.title ||
-        local.url !== s.url ||
-        local.kind !== s.kind ||
-        JSON.stringify(local.pageStarts) !== JSON.stringify(s.pageStarts) ||
-        local.thumbnail !== s.thumbnail
-      ) {
+      if (!sameOriginal(local, s)) {
         throw new Error("同一 ID 对应不同材料，合并已取消。请先分别备份并核实内容");
       }
       if (!local.intent && s.intent) byId.set(s.id, { ...local, intent: s.intent });
@@ -87,15 +80,7 @@ export function planBackup(localBackup: BackupFile, backup: BackupFile, mode: Im
       for (const s of localBackup.sources) {
         if (!referenced.has(s.id)) continue;
         const replacement = byId.get(s.id);
-        if (
-          !replacement ||
-          replacement.text !== s.text ||
-          replacement.title !== s.title ||
-          replacement.url !== s.url ||
-          replacement.kind !== s.kind ||
-          JSON.stringify(replacement.pageStarts) !== JSON.stringify(s.pageStarts) ||
-          replacement.thumbnail !== s.thumbnail
-        )
+        if (!replacement || !sameOriginal(replacement, s))
           throw new Error("旧版备份与本机研究引用的素材不一致，已取消恢复");
       }
     }
@@ -110,4 +95,21 @@ export function planBackup(localBackup: BackupFile, backup: BackupFile, mode: Im
       studies: (book?.studies.length ?? 0) - (current?.notebook?.studies.length ?? 0),
     },
   };
+}
+
+export type ImportPreview =
+  | { allowed: true; result: ReturnType<typeof planBackup>["result"] }
+  | { allowed: false; error: string };
+
+// Preview never writes. The adapter rechecks the snapshot and recomputes the
+// same plan inside the write lock. Never accept precomputed browser changes.
+export function previewBackup(local: BackupFile, incoming: BackupFile) {
+  function preview(mode: ImportMode): ImportPreview {
+    try {
+      return { allowed: true, result: planBackup(local, incoming, mode).result };
+    } catch (e) {
+      return { allowed: false, error: e instanceof Error ? e.message : "数据校验失败" };
+    }
+  }
+  return { merge: preview("merge"), restore: preview("restore") };
 }

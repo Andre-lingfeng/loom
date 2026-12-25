@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Loader2, Upload } from "lucide-react";
 
 import { capture } from "@/lib/kb/persistence";
-import { restoreBackup, downloadBackup, parseBackup } from "@/lib/kb/backup";
-import type { BackupFile } from "@/lib/kb/backup";
+import { restoreBackup, downloadBackup, reviewBackup } from "@/lib/kb/backup";
+import type { BackupReview } from "@/lib/kb/backup";
 
 export function BackupActions() {
   const snapshot = useRef<ReturnType<typeof capture> | null>(null);
@@ -13,7 +13,8 @@ export function BackupActions() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const [backup, setBackup] = useState<BackupFile | null>(null);
+  const [review, setReview] = useState<BackupReview | null>(null);
+  const backup = review?.backup;
 
   useEffect(() => {
     try {
@@ -48,7 +49,7 @@ export function BackupActions() {
     setNote("");
     try {
       snapshot.current = capture();
-      setBackup(parseBackup(await file.text()));
+      setReview(reviewBackup(await file.text(), snapshot.current));
       dialog.current?.showModal();
     } catch (error) {
       setNote(error instanceof Error ? error.message : "无法读取备份");
@@ -58,7 +59,7 @@ export function BackupActions() {
   };
 
   async function apply(mode: "merge" | "restore") {
-    if (!backup || busy || !snapshot.current) return;
+    if (!backup || busy || !snapshot.current || !review?.[mode].allowed) return;
     if (
       mode === "restore" &&
       !window.confirm(
@@ -120,7 +121,7 @@ export function BackupActions() {
       )}
       <dialog
         ref={dialog}
-        onClose={() => setBackup(null)}
+        onClose={() => setReview(null)}
         aria-label="选择导入方式"
         className="m-auto w-11/12 max-w-md rounded-2xl border border-white/10 bg-zinc-900 p-6 text-white backdrop:bg-black/70"
       >
@@ -132,23 +133,30 @@ export function BackupActions() {
         </p>
         <div className="mt-4 space-y-2">
           <button
-            className="w-full rounded-xl bg-violet-400/15 p-3 text-left text-sm hover:bg-violet-400/25"
+            disabled={busy || !review?.merge.allowed}
+            className="w-full rounded-xl disabled:opacity-70 bg-violet-400/15 p-3 text-left text-sm hover:bg-violet-400/25"
             onClick={() => apply("merge")}
           >
             合并导入
             <span className="mt-1 block text-xs text-white/70">
-              保留本机素材和已写的判断，补齐缺失的记录。
+              {review &&
+                (review.merge.allowed
+                  ? `新增 ${review.merge.result.sources} 条素材、${review.merge.result.studies} 项研究。保留 ${review.merge.result.kept} 条不同的本机冲突判断。`
+                  : review.merge.error)}
             </span>
           </button>
           <button
-            className="w-full rounded-xl border border-white/10 p-3 text-left text-sm hover:bg-white/5"
+            disabled={busy || !review?.restore.allowed}
+            className="w-full rounded-xl disabled:opacity-70 border border-white/10 p-3 text-left text-sm hover:bg-white/5"
             onClick={() => apply("restore")}
           >
             完整恢复
             <span className="mt-1 block text-xs text-white/70">
-              {backup?.version === 1
-                ? "旧版备份保留本机研究，缺少所引材料时将停止。"
-                : "替换本机素材、判断和研究，建议先导出当前数据。"}
+              {review && !review.restore.allowed
+                ? review.restore.error
+                : backup?.version === 1
+                  ? "旧版备份保留本机研究，缺少所引材料时将停止。"
+                  : "替换本机素材、判断和研究，建议先导出当前数据。"}
             </span>
           </button>
         </div>

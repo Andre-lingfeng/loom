@@ -8,6 +8,7 @@ Set LOOM_RESTORE_WEB=1 too for an additional restore across the two modes.
 The browser test never needs a model key or a real personal document.
 """
 import io
+import json
 import os
 import shutil
 import zipfile
@@ -264,15 +265,40 @@ def browser_test(browser):
         modes.append(False)
     for is_file in modes:
         p = open_page(is_file)
+        before = state()
         click("数据与备份")
-        p.locator("dialog input[type=file]").set_input_files(upload("backup.json", backup, "application/json"))
+        field = p.locator("dialog input[type=file]")
+        fake = json.loads(backup)
+        fake["version"] = 1
+        for doc in fake["sources"]:
+            if doc["id"]=="s7":
+                doc["text"] = "A changed record with the same id."
+        invalid = {k:fake[k] for k in ("format","version","sources","conflicts")}
+        field.set_input_files(upload("old.json", json.dumps(invalid).encode(), "application/json"))
+        expect(p.locator(".lm-review-backup")).to_contain_text("无法合并")
+        expect(button("合并导入")).to_be_disabled()
+        expect(button("完整恢复")).to_be_disabled()
+        assert state() == before
+        field.set_input_files(upload("backup.json", backup, "application/json"))
+        expect(p.locator(".lm-review-backup")).to_contain_text("新增 3 条素材、2 项研究")
+        expect(button("合并导入")).to_be_enabled()
+        assert state() == before
+        if is_file == modes[0]:
+            screen_sizes("backup")
         p.once("dialog", lambda d: d.accept())
         with p.expect_navigation():
             click("完整恢复")
         p.locator("main.lm-main[aria-busy=false]").wait_for()
         assert state() == originals
-        p.context.close()
         print("PASS fresh profile backup restore to", "disconnected file" if is_file else "web app")
+        click("数据与备份")
+        p.once("dialog", lambda d: d.accept())
+        with p.expect_navigation():
+            button("回退").first.click()
+        p.locator("main.lm-main[aria-busy=false]").wait_for()
+        assert state() == before
+        p.context.close()
+        print("PASS mismatched legacy backup blocked, no early write, correct merge preview, exact undo")
     assert not errors and not denied, (errors, denied)
     print("PASS 4 widths, no console errors, uncaught errors or data egress")
 

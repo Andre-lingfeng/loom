@@ -1,5 +1,5 @@
 import { seedVersion, type RawState } from "./schema.ts";
-import { checkBook, validateRecords } from "../backup/records.ts";
+import { checkBook, validateRecords, sameOriginal } from "../backup/records.ts";
 import { assertAcyclic, projectJudgments } from "../judgments.ts";
 import { isExample } from "../papers.ts";
 import { seedSources } from "../seed.ts";
@@ -28,14 +28,7 @@ export function combineLegacy(existing: Source[], book: Notebook) {
       ids.add(item.id);
       continue;
     }
-    if (
-      local.title === item.title &&
-      local.text === item.text &&
-      local.url === item.url &&
-      local.kind === item.kind &&
-      local.thumbnail === item.thumbnail
-    )
-      continue;
+    if (sameOriginal(local, item)) continue;
     let id = "u-" + item.id;
     while (ids.has(id) || book.added.some((s) => s.id === id)) id += "~";
     const copy = { ...item, id };

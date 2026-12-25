@@ -101,3 +101,18 @@ export function checkBook(book: Notebook, sources: Source[]) {
     }
   }
 }
+
+// Migration, classic edits and backup restores must agree on which changes
+// could silently move an excerpt. User-added notes and open dates may vary.
+export function sameOriginal(a: Source, b: Source) {
+  return (
+    a.id === b.id &&
+    a.text === b.text &&
+    a.title === b.title &&
+    a.url === b.url &&
+    a.kind === b.kind &&
+    (!a.format || !b.format || a.format === b.format) &&
+    JSON.stringify(a.pageStarts) === JSON.stringify(b.pageStarts) &&
+    a.thumbnail === b.thumbnail
+  );
+}

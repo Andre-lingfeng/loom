@@ -103,12 +103,12 @@ export function parseBackup(text: string): BackupFile {
     const parsed: BackupFile = {
       format: "loom-backup",
       version: 2,
+      exportedAt: String(file.exportedAt),
       counts,
       sources,
       conflicts,
       edges,
       notebook,
-      exportedAt: String(file.exportedAt),
     };
     return { ...parsed, checksum: checksum(parsed) };
   }
