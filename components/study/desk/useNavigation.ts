@@ -54,7 +54,7 @@ export function useNavigation(
     setMode("read");
   }
   function jump(study: Study) {
-    if (!persist({ ...book, active: study.id }, { draft: true }) && !locked) return;
+    if (!persist({ ...book, active: study.id }, { navigate: true }) && !locked) return;
     activate();
   }
   function fromSource(study: Study, index: number) {

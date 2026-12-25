@@ -21,3 +21,4 @@ public/aurora-bg.webp
 out
 *.tsbuildinfo
 **/loom-backup-*.json
+**/loom-recovery-*.json

@@ -1,4 +1,5 @@
 // Browser boundary. File parsing and planning can run without DOM or browser storage.
+import type { Notebook } from "./study.ts";
 import { capture, ensureCurrent, persist, type RawState } from "./persistence.ts";
 import { checkpoint, exclusive } from "./checkpoint.ts";
 import { backupFromSnapshot, parseBackup, type BackupFile } from "./backup/format.ts";
@@ -21,12 +22,21 @@ export function reviewBackup(text: string, expected: RawState) {
 }
 
 export function downloadBackup() {
-  const backup = buildBackup();
+  return download(buildBackup(), "loom-backup");
+}
+
+// Keep the source snapshot that the draft was written against. A different
+// tab may already be using a newer version of a document with the same id.
+export function downloadRecovery(baseline: RawState, book: Notebook) {
+  const snapshot = { ...baseline, book: JSON.stringify(book) };
+  return download(backupFromSnapshot(snapshot, new Date().toISOString()), "loom-recovery");
+}
+function download(backup: BackupFile, prefix: string) {
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `loom-backup-${backup.exportedAt.slice(0, 10)}.json`;
+  link.download = `${prefix}-${backup.exportedAt.slice(0, 10)}.json`;
   document.body.appendChild(link);
   link.click();
   link.remove();

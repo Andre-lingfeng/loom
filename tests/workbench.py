@@ -299,6 +299,63 @@ def browser_test(browser):
         assert state() == before
         p.context.close()
         print("PASS mismatched legacy backup blocked, no early write, correct merge preview, exact undo")
+
+    # Fail only notebook writes, as happens at the browser storage quota.
+    p = open_page()
+    before = state()
+    draft = p.get_by_label("写下我的判断")
+    p.evaluate("""()=>{
+      const put=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){
+        if(k==='loom.study.v1') throw new DOMException('full','QuotaExceededError');
+        return put.call(this,k,v)
+      };
+      window.releaseStorage = ()=>{Storage.prototype.setItem=put};
+    }""")
+    draft.fill("Test draft while writes are blocked.")
+    expect(p.locator(".lm-meta")).to_contain_text("未保存")
+    assert state() == before
+    assert p.evaluate("!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))")
+    emergency = json.loads(save_file("导出本页副本"))
+    assert emergency["notebook"]["studies"][0]["draft"] == draft.input_value()
+    assert state() == before
+    p.evaluate("releaseStorage()")
+    click("重试保存")
+    expect(button("重试保存")).to_have_count(0)
+    assert active()["draft"] == "Test draft while writes are blocked."
+    assert p.evaluate("window.dispatchEvent(new Event('beforeunload',{cancelable:true}))")
+    reload()
+    expect(draft).to_have_value("Test draft while writes are blocked.")
+    print("PASS simulated quota, unload warning, recoverable JSON, retry and reload")
+
+    # A second live tab wins the race. Preserve edits on the stale page
+    # without allowing that page to overwrite the newer storage snapshot.
+    other = p.context.new_page()
+    other.on("pageerror", lambda e: errors.append(str(e)[:200]))
+    other.goto(p.url)
+    other.locator("main.lm-main[aria-busy=false]").wait_for()
+    other.get_by_label("写下我的判断").fill("New draft in second tab.")
+    expect(p.locator("main [role=alert]").first).to_contain_text("另一页面")
+    draft.fill("Unsaved text on stale page.")
+    expect(button("重试保存")).to_have_count(0)
+    rescue = save_file("导出本页副本")
+    assert json.loads(rescue)["notebook"]["studies"][0]["draft"] == draft.input_value()
+    assert active()["draft"] == "New draft in second tab."
+    assert "Unsaved text on stale page." in save_file("导出研究笔记").decode()
+    p.close()
+    p = other
+    click("数据与备份")
+    p.locator("dialog input[type=file]").set_input_files(upload("recovery.json", rescue, "application/json"))
+    expect(p.locator(".lm-review-backup")).to_contain_text("新增 0 条素材、1 项研究")
+    with p.expect_navigation():
+        click("合并导入")
+    p.locator("main.lm-main[aria-busy=false]").wait_for()
+    restored = state()[1]["studies"]
+    assert len(restored) == len(before[1]["studies"]) + 1
+    assert restored[0]["draft"] == "New draft in second tab."
+    assert restored[-1]["draft"] == "Unsaved text on stale page."
+    print("PASS two tabs, no stale overwrite, Markdown recovery, merge retains both versions")
+    p.context.close()
     assert not errors and not denied, (errors, denied)
     print("PASS 4 widths, no console errors, uncaught errors or data egress")
 

@@ -17,7 +17,7 @@ import { Recovery } from "./desk/StudyHelp";
 export function StudyDesk() {
   const workspace = useWorkspace();
   const localFile = useLocalFile();
-  const { ready, notice, initialError, recover, paused, error } = workspace;
+  const { ready, notice, initialError, recover, paused } = workspace;
   const [editing, setEditing] = useState(false);
   const study = useActiveStudy(workspace, editing);
   const nav = useNavigation(workspace, setEditing, study.refs);
@@ -36,7 +36,7 @@ export function StudyDesk() {
       <main className="lm-main" aria-busy={!ready}>
         <DeskHeader {...panels} download={commands.download} />
         <div className="lm-sheet">
-          <ResearchTitle study={study} open={nav.open} error={error} />
+          <ResearchTitle study={study} open={nav.open} workspace={workspace} />
           <EvidencePanel
             cite={commands.chooseRef}
             key={JSON.stringify([study.notebook.id, study.notebook.question, study.notebook.ids])}

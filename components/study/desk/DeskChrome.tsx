@@ -200,19 +200,32 @@ export function DeskHeader({
 export function ResearchTitle({
   study,
   open,
-  error,
+  workspace,
 }: {
   study: Pick<ActiveStudy, "notebook" | "picked" | "composing" | "pending" | "last">;
   open: Navigation["open"];
-  error: string;
+  workspace: Pick<Workspace, "error" | "retry" | "rescue" | "unsaved" | "locked">;
 }) {
+  const { error, unsaved, locked, rescue, retry } = workspace;
   const { notebook, picked, composing, pending, last } = study;
   return (
     <>
-      {" "}
       {error && (
         <p className="lm-warning" role="alert">
           {error}{" "}
+          {unsaved && (
+            <>
+              <span>本页有未写入的草稿。副本只含本页的版本，可在刷新后合并导入。</span>
+              <button className="lm-inline" onClick={rescue}>
+                导出本页副本
+              </button>
+              {!locked && (
+                <button className="lm-inline" onClick={retry}>
+                  重试保存
+                </button>
+              )}
+            </>
+          )}
           <button className="lm-inline" onClick={() => window.location.reload()}>
             刷新页面
           </button>
@@ -237,13 +250,15 @@ export function ResearchTitle({
             <Layers3 size={15} />
             {picked.length} 条对照素材
             <i />
-            {notebook.deferred
-              ? "待补材料"
-              : composing && pending
-                ? "草稿已保留"
-                : last
-                  ? "已记录判断"
-                  : "待记录判断"}
+            {unsaved
+              ? "本页草稿未保存"
+              : notebook.deferred
+                ? "待补材料"
+                : composing && pending
+                  ? "草稿已保留"
+                  : last
+                    ? "已记录判断"
+                    : "待记录判断"}
           </div>
         </div>
       </section>
