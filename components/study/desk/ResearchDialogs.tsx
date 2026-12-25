@@ -1,61 +1,12 @@
 import { useState } from "react";
-import { ArrowRight, BookOpen, ChevronRight, FileText, Search, FolderOpen } from "lucide-react";
-import type { FormEvent } from "react";
+import { BookOpen, ChevronRight, FileText, Search, FolderOpen } from "lucide-react";
 import type { Source } from "@/lib/kb/types";
 import type { Notebook, Study } from "@/lib/kb/study";
 import { when, copyLabel } from "./labels";
 import type { ActiveStudy } from "./useActiveStudy";
 import type { Navigation } from "./useNavigation";
-import type { StudyCommands } from "./studyCommands";
 import { Citations } from "./Citations";
 
-export function ResearchForm({
-  mode,
-  notebook,
-  onSubmit,
-}: {
-  mode: "new" | "edit";
-  notebook: Study;
-  onSubmit: StudyCommands["submit"];
-}) {
-  const [custom, setCustom] = useState(mode === "edit" ? notebook.question : "");
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    onSubmit(custom.trim());
-  }
-  return (
-    <form onSubmit={submit}>
-      <label>
-        你想弄清什么问题？
-        <textarea
-          data-focus
-          value={custom}
-          onChange={(e) => setCustom(e.target.value)}
-          placeholder="例如，长上下文有哪些局限？"
-          maxLength={135}
-          rows={3}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              submit(e);
-            }
-          }}
-        />
-      </label>
-      <p>
-        {mode === "new"
-          ? "在本机素材库中检索，之后可手动调整。"
-          : "修改问题会保留当前素材和判断，清除待补说明与回顾状态。需要重新检索时，请新建研究。"}
-      </p>
-      <div className="lm-actions">
-        <button className="lm-primary" disabled={!custom.trim()}>
-          {mode === "new" ? "开始研究" : "保存修改"}
-          <ArrowRight size={16} />
-        </button>
-      </div>
-    </form>
-  );
-}
 export function StudyList({
   mode,
   book,

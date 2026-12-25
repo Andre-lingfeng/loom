@@ -11,7 +11,8 @@ import type { Navigation } from "./useNavigation";
 import type { StudyCommands } from "./studyCommands";
 import { DialogShell } from "./DialogShell";
 import { LibraryDialog } from "./LibraryDialog";
-import { ResearchForm, StudyList, StudyHistory } from "./ResearchDialogs";
+import { ResearchForm } from "./ResearchForm";
+import { StudyList, StudyHistory } from "./ResearchDialogs";
 import { StudyHelp } from "./StudyHelp";
 
 export function StudyDialogs({
@@ -103,7 +104,14 @@ export function StudyDialogs({
       )}
 
       {(mode === "new" || mode === "edit") && (
-        <ResearchForm mode={mode} notebook={notebook} onSubmit={submit} />
+        <ResearchForm
+          mode={mode}
+          notebook={notebook}
+          all={all}
+          studies={book.studies}
+          onSubmit={submit}
+          openStudy={jump}
+        />
       )}
       {catalog && (
         <LibraryDialog

@@ -1,10 +1,11 @@
 import type { Source } from "@/lib/kb/types";
-import { suggestEvidence, writeJudgment, asMarkdown } from "@/lib/kb/study";
+import { writeJudgment, asMarkdown } from "@/lib/kb/study";
 import type { Study } from "@/lib/kb/study";
 import type { Anchor } from "@/lib/kb/anchors";
 import { validSet } from "@/lib/kb/anchors";
 import { citeFromLibrary, isArchived } from "@/lib/kb/catalog";
-import { clearFollowUp, withMaterials } from "@/lib/kb/revisit";
+import { reviseResearch } from "@/lib/kb/research";
+import { withMaterials } from "@/lib/kb/revisit";
 import { combineRefs, replacing, validateReview } from "@/lib/kb/review";
 import type { Review } from "@/lib/kb/review";
 import { planImport, type AddItems } from "@/lib/kb/importing/plan";
@@ -28,7 +29,7 @@ export function studyCommands(
     locked,
   }: Pick<Workspace, "book" | "all" | "update" | "persist" | "flash" | "setError" | "locked">,
   { notebook, refs, picked, pending, draft, copyText, composing }: ActiveStudy,
-  { setMode, setEditing, mode, jump, activate }: Navigation,
+  { setMode, setEditing, mode, activate }: Navigation,
 ) {
   function keepReview(record: Review | undefined, anchors: Anchor[]) {
     if (record)
@@ -71,25 +72,24 @@ export function studyCommands(
     );
   }
 
-  function submit(question: string) {
+  function submit(question: string, ids?: string[]) {
     if (!question) return;
     if (mode === "edit") {
+      const next = reviseResearch(notebook, question, ids, Date.now());
+      const changed = question !== notebook.question;
+      const removesDraft = composing && refs.some((r) => changed || !next.ids.includes(r.sourceId));
+      const clearsNote = changed && notebook.followUp?.gap.trim();
       if (
-        update(
-          question === notebook.question
-            ? notebook
-            : { ...clearFollowUp(notebook), question, refs: [], closedAt: undefined },
+        (removesDraft || clearsNote) &&
+        !window.confirm(
+          "修改后会移除不再适用的草稿引用或待补说明。历史判断和草稿文字会保留。继续吗？",
         )
       )
-        setMode(null);
+        return;
+      if (update(next)) setMode(null);
       return;
     }
-    const found = book.studies.find((s) => s.question === question);
-    if (found) {
-      jump(found);
-      return;
-    }
-    const ids = suggestEvidence(question, all);
+    if (!ids) return;
     const study: Study = { id: uid(), question, ids, history: [] };
     if (!persist({ ...book, studies: [study, ...book.studies], active: study.id })) return;
 

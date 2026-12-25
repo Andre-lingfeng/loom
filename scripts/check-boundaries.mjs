@@ -8,6 +8,7 @@ const domain = [
   "retrieval",
   "anchors",
   "study",
+  "research",
   "review",
   "revisit",
   "catalog",
