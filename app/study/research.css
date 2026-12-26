@@ -107,3 +107,16 @@
 .lm-pick-option b {font-weight:550;font-size:13px}
 .lm-pick-option small {display:block;font-weight:400;margin-top:3px}
 .lm-pick-option mark {color:var(--dark);background:#ffecbe}
+.lm-source-selection .lm-match-clue {
+  display: block;
+  margin: 0 13px 7px;
+  color: var(--green);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.lm-source-selection .lm-match-gap {
+  color: var(--body);
+  border-left: 2px solid var(--muted);
+  padding-left: 10px;
+  overflow-wrap: anywhere;
+}

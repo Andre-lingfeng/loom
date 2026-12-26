@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowRight, Search } from "lucide-react";
-import { suggestEvidence, type Study } from "@/lib/kb/study";
+import { previewAnchors } from "@/lib/kb/anchors";
+import type { Study } from "@/lib/kb/study";
 import { citationRows, type Ranked } from "@/lib/kb/retrieval";
 import { SourceSelection } from "./SourceSelection";
 import { initialSearchPool, researchPools, type SearchPool } from "@/lib/kb/research";
@@ -50,7 +51,10 @@ export function ResearchForm({
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!question) return;
-    onSubmit(question, runSearch ? (ids ?? suggestEvidence(question, pool)) : undefined);
+    if (!runSearch) return onSubmit(question);
+    const results = rows ?? citationRows(question, pool);
+    const selected = ids ?? results.map((r) => r.sourceId);
+    onSubmit(question, selected, previewAnchors(results, pool, selected));
   }
   return (
     <form className="lm-question" onSubmit={submit}>

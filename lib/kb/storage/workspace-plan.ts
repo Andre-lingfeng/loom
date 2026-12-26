@@ -47,6 +47,7 @@ export function combineLegacy(existing: Source[], book: Notebook) {
     ...s,
     ids: s.ids.map(remap),
     refs: s.refs?.map(reference),
+    ...(s.preview ? { preview: s.preview.filter((r) => !replaced.has(r.sourceId)) } : {}),
     history: s.history.map((h) => ({ ...h, ids: h.ids?.map(remap), refs: h.refs?.map(reference) })),
   }));
   return {

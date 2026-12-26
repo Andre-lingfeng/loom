@@ -9,6 +9,10 @@ export interface Ranked {
   /** 命中的不同查询概念数；同一概念的多个变体只计一次。 */
   hits: number;
   snippet: string;
+  /** Explanations are query fragments, never quotes or claims of sufficiency. */
+  matchedQuestion?: string;
+  unmatched?: string[];
+  multipleRequests?: boolean;
 }
 
 export type Candidate = {

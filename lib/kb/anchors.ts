@@ -2,7 +2,7 @@ import { paragraphLabel } from "./structure.ts";
 export { textParts } from "./structure.ts";
 import { pdfLabel } from "./pdf-pages.ts";
 import { studyOf, isExample } from "./papers.ts";
-import { rank } from "./retrieval.ts";
+import { citationRows, rank, type Ranked } from "./retrieval.ts";
 import type { Source } from "./types.ts";
 
 // UTF-16 offsets into the actual stored text or the verified extract, never normalized text.
@@ -83,22 +83,45 @@ export function resolveAnchor(ref: Anchor, sources: Source[]) {
   return { s, label, quote, url: source.url };
 }
 
-export function proposalsFor(question: string, sources: Source[]) {
-  const ranked = rank(question, sources);
-  return sources.flatMap((s) => {
-    if (s.absorbedBy || s.supersededBy) return [];
+function uniqueMatch(source: Source, snippet?: string) {
+  if (!snippet) return;
+  const start = source.text.indexOf(snippet);
+  if (start < 0 || source.text.indexOf(snippet, start + 1) >= 0) return;
+  return anchorAt(source, start, start + snippet.length);
+}
+
+// Save only revision-bound offsets from the confirmed preview. The search
+// pool, scores and raw passages are not notebook data. These hints cannot
+// count as citations or mark an excerpt as accepted by the reader.
+export function previewAnchors(rows: Ranked[], sources: Source[], selected: string[]) {
+  const ids = new Set(selected);
+  const hints: Anchor[] = [];
+  for (const { sourceId, snippet } of rows) {
+    if (!ids.delete(sourceId)) continue;
+    const s = sources.find((item) => item.id === sourceId);
+    if (!s || s.absorbedBy || s.supersededBy || studyOf(s)) continue;
+    const ref = uniqueMatch(s, snippet);
+    if (ref) hints.push(ref);
+  }
+  return hints;
+}
+
+export function proposalsFor(question: string, sources: Source[], preview: Anchor[] = []) {
+  const current = sources.filter((s) => !s.absorbedBy && !s.supersededBy);
+  // A source edited since the preview needs a new manual choice.
+  const hints = new Map(preview.map((a) => [a.sourceId, a]));
+  const missing = current.some((s) => !hints.has(s.id) && !studyOf(s));
+  const proposed = missing ? citationRows(question, current) : [];
+  const fallback = missing && proposed.length < current.length ? rank(question, current) : [];
+  return current.flatMap((s) => {
     const paper = studyOf(s);
     if (paper) return [anchorAt(s, 0, paper.excerpt.length, "paper")];
-    const match = ranked.find((x) => x.sourceId === s.id)?.snippet;
-    if (match) {
-      const start = s.text.indexOf(match);
-      if (start >= 0 && s.text.indexOf(match, start + 1) < 0)
-        return [anchorAt(s, start, start + match.length)];
-      // Ambiguous repeated sentence: require a manual paragraph choice.
-      return [];
-    }
-    // Without a unique match, open the reader so the user picks the passage.
-    return [];
+    const hint = hints.get(s.id);
+    if (hint) return hint.kind === "text" && resolveAnchor(hint, [s]) ? [hint] : [];
+    const row =
+      proposed.find((x) => x.sourceId === s.id) ?? fallback.find((x) => x.sourceId === s.id);
+    const ref = uniqueMatch(s, row?.snippet);
+    return ref ? [ref] : [];
   });
 }
 

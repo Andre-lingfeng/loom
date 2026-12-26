@@ -14,8 +14,8 @@ export function useActiveStudy({ book, all }: Pick<Workspace, "book" | "all">, e
     [visible, notebook.ids],
   );
   const proposals = useMemo(
-    () => proposalsFor(notebook.question, picked),
-    [notebook.question, picked],
+    () => proposalsFor(notebook.question, picked, notebook.preview),
+    [notebook.question, picked, notebook.preview],
   );
   const refs = useMemo(
     () => draftRefs(notebook),

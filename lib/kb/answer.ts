@@ -22,8 +22,7 @@ export function answerQuery(question: string, sources: Source[]): Answer {
   const pickedIds = ranked.map((item) => item.sourceId);
   const disputed: string[] = [];
   const seenPairs = new Set<string>();
-  const short = (title: string) =>
-    title.length > 18 ? `${title.slice(0, 18)}…` : title;
+  const short = (title: string) => (title.length > 18 ? `${title.slice(0, 18)}…` : title);
 
   for (const id of pickedIds) {
     const source = pool.find((item) => item.id === id);
@@ -67,11 +66,11 @@ export function answerQuery(question: string, sources: Source[]): Answer {
         ].join("")
       : "";
 
-  const text = [
-    caution + `根据库里的 ${ranked.length} 条素材：`,
-    "",
-    ...lines,
-  ].join("\n");
+  const unresolved = ranked[0]?.unmatched;
+  const gap = unresolved?.length
+    ? "以下仅为部分线索，仍需核对「" + unresolved.join("」「") + "」。\n"
+    : "";
+  const text = [caution + gap + `根据库里的 ${ranked.length} 条素材：`, "", ...lines].join("\n");
 
   return { text, citations };
 }

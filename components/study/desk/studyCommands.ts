@@ -72,7 +72,7 @@ export function studyCommands(
     );
   }
 
-  function submit(question: string, ids?: string[]) {
+  function submit(question: string, ids?: string[], preview?: Anchor[]) {
     if (!question) return;
     if (mode === "edit") {
       const next = reviseResearch(notebook, question, ids, Date.now());
@@ -86,11 +86,17 @@ export function studyCommands(
         )
       )
         return;
-      if (update(next)) setMode(null);
+      if (update(preview ? { ...next, preview } : next)) setMode(null);
       return;
     }
     if (!ids) return;
-    const study: Study = { id: uid(), question, ids, history: [] };
+    const study: Study = {
+      id: uid(),
+      question,
+      ids,
+      history: [],
+      ...(preview?.length ? { preview } : {}),
+    };
     if (!persist({ ...book, studies: [study, ...book.studies], active: study.id })) return;
 
     activate();

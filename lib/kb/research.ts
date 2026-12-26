@@ -38,7 +38,14 @@ export function reviseResearch(
     nextList.length !== study.ids.length || nextList.some((id, i) => id !== study.ids[i]);
   if (!changed && !newSelection) return study;
   if (changed)
-    return { ...clearFollowUp(study), question, ids: nextList, refs: [], closedAt: undefined };
+    return {
+      ...clearFollowUp(study),
+      question,
+      preview: undefined,
+      ids: nextList,
+      refs: [],
+      closedAt: undefined,
+    };
   const next = withMaterials(study, nextList, at);
   const refs = draftRefs(study).filter((ref) => nextList.includes(ref.sourceId));
   // Never move a historical citation into a new draft just because the user

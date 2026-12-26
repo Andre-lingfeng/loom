@@ -41,7 +41,9 @@ export function postpone(s: Study, at: number, gap = s.followUp?.gap ?? ""): Stu
 // before its first change so new attachments still appear in their queue.
 export function withMaterials(s: Study, ids: string[], at: number): Study {
   const previous = s.deferred && !s.followUp ? postpone(s, at) : s;
-  return { ...previous, closedAt: s.closedAt, ids };
+  const next = { ...previous, closedAt: s.closedAt, ids };
+  if (previous.preview) next.preview = previous.preview.filter((ref) => ids.includes(ref.sourceId));
+  return next;
 }
 
 export function clearFollowUp(s: Study): Study {

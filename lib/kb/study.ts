@@ -15,6 +15,8 @@ export type Study = {
   id: string;
   question: string;
   ids: string[];
+  /** Unconfirmed, revision-bound suggestions, separate from refs and history. */
+  preview?: Anchor[];
   starred?: boolean;
   history: {
     confirmedAt?: number;
@@ -87,6 +89,12 @@ export function readBook(raw: string | null): Notebook {
         strings(s.ids) &&
         new Set(s.ids).size === s.ids.length &&
         validRefs(s.refs) &&
+        validRefs(s.preview) &&
+        (!s.preview ||
+          (s.preview.length <= 4 &&
+            s.preview.every(
+              (r) => r.kind === "text" && r.start >= 0 && r.end > r.start && r.end - r.start <= 120,
+            ))) &&
         (s.reviews === undefined ||
           (book.shared === true &&
             Array.isArray(s.reviews) &&

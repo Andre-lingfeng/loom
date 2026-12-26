@@ -1,6 +1,9 @@
 // Keep the public API independent of the browser, state stores and model clients.
 import type { Source } from "./types.ts";
 import type { Document, Ranked } from "./search/types.ts";
+import { boundaryText } from "./search/questions.ts";
+import { independentRows } from "./search/independent.ts";
+import { proseRows } from "./search/compose.ts";
 import { canonicalUrl } from "./source-url.ts";
 import { parseQuestion, separateQuestions } from "./search/query.ts";
 import { candidates } from "./search/candidates.ts";
@@ -12,9 +15,13 @@ export function rank(query: string, docs: Document[]): Ranked[] {
   const plan = parseQuestion(query, false);
   return candidates(plan, docs, false).map((row) => result(row, plan, 110));
 }
-export function citationRows(query: string, sources: Source[]): Ranked[] {
+export function citationRows(question: string, docs: Source[]): Ranked[] {
+  const sources = docs.filter((s) => !s.absorbedBy && !s.supersededBy);
+  const query = boundaryText(question);
   const plan = parseQuestion(query);
   const retrieve = (p: typeof plan) => selectSources(p, candidates(p, sources, true), sources);
+  const joined = independentRows(query, plan, sources, (part) => citationRows(part, sources));
+  if (joined) return joined;
   const parts = separateQuestions(plan);
   if (parts) {
     const [first, second] = parts;
@@ -48,5 +55,6 @@ export function citationRows(query: string, sources: Source[]): Ranked[] {
         ...extra.map((row) => result(row, second, citationWidth)),
       ];
   }
-  return retrieve(plan).map((row) => result(row, plan, citationWidth));
+  const ordinary = retrieve(plan).map((row) => result(row, plan, citationWidth));
+  return proseRows(query, plan, sources, ordinary);
 }

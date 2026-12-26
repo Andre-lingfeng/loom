@@ -18,6 +18,12 @@ const received = /到账|入账|拿到|收到|实收|领到/;
 const initial = /报价|标价|开价|原价/;
 const negated = /(?:未|并未|尚未|无|没有)(?:实际)?(?:支付|付款|结算|到账|收到|实收|报价|实付)/;
 export const monetary = (q: string) => {
+  // A question about splitting a bill or a settlement ratio may have no price.
+  if (
+    /费用(?:怎么|如何)(?:分|摊|算谁)|按售价的(?:多少|几成)/.test(q) &&
+    !/多少钱|几元|多少元/.test(q)
+  )
+    return false;
   const kind = q.match(category)?.[0];
   if (!kind || kind === "收入" || kind === "营业额")
     return ask.test(q) || /(?:收入|营业额)(?:是|为|有|共|合计)?多少/.test(q);
@@ -81,13 +87,21 @@ export function priceChecks(q: string, anchors: Term[]) {
     const body = parts.at(-1) ?? "";
     const has = (s: string) => body.includes(s) || title.includes(s);
     if (kind && !has(kind)) return false;
-    const claims = body.split(/[,;、]/u).filter((part) => money.test(part));
+    const cash = (part: string) =>
+      /多少钱|几块钱/.test(q) && /[一二三四五六七八九十百千万两\d]+块(?:钱|$)/.test(part);
+    const claims = body.split(/[,;、]/u).filter((part) => money.test(part) || cash(part));
     if (amount || operation) {
       const applies = claims.some((part) => {
         const local = (name: string) => part.includes(name) || title.includes(name);
         if (kind && !local(kind)) return false;
         if (unit && !local(unit) && !part.includes("元/" + unit.slice(1))) return false;
-        if (operation && (!operation.test(part) || negated.test(part))) return false;
+        const recordedTotal =
+          operation === paid &&
+          cash(part) &&
+          /一共|总计|合计/.test(part) &&
+          /购买|采购|开支|账单|花费|支出/.test(title);
+        if (operation && ((!operation.test(part) && !recordedTotal) || negated.test(part)))
+          return false;
         return !item || claims.length === 1 || local(item);
       });
       if (!applies) return false;

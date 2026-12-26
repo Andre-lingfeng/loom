@@ -133,6 +133,11 @@ function passage(row: Candidate, plan: QueryPlan, width: number): string {
     if (combining && /随机|任务是|对照试验/.test(s)) score += 8;
     if (design && /随机|任务[是为]|实验设计|研究方法|问卷|访谈|样本|参与者|招募|设计了/.test(s))
       score += 3;
+    if (
+      /换位置|搬动|搬迁|挪动|变更地点/.test(query) &&
+      /搬动|搬[到回去来出]|迁[到回至移]|挪[到走]|移[到走至]/.test(s)
+    )
+      score += 5;
     if (reason && /原因|解释|归因|障碍|瓶颈|问题在于|主要是因为/.test(s))
       score += !prose || score >= 2 ? 3.2 : 0.4;
     if (mechanism && /方案|做法|定义|定位是|旨在|原理|用于|先.{1,18}再/.test(s)) score += 2;
@@ -166,7 +171,44 @@ function passage(row: Candidate, plan: QueryPlan, width: number): string {
       bestScore = score;
     }
   }
-  return extendQuote(row, plan, best, position, width, { prose, narrative, reason });
+  const quote = extendQuote(row, plan, best, position, width, { prose, narrative, reason });
+  // Duration and scheduling instructions can have an adjacent condition
+  // or exception. Keep it only within the original paragraph and scope.
+  if (
+    width !== citationWidth ||
+    !quote ||
+    !/(?:几[点时]|多久|几分钟|多少分钟|怎么填|换位置)/.test(query)
+  )
+    return quote;
+  const at = row.doc.text.indexOf(quote);
+  if (at < 0 || row.doc.text.indexOf(quote, at + 1) >= 0) return quote;
+  let joined = quote;
+  // A return movement alone can omit the outbound leg. Use the same
+  // actor's immediately preceding movement, never a detached earlier date.
+  if (
+    !plan.scope &&
+    /换位置|搬动|搬迁|挪动|变更地点/.test(query) &&
+    /(?:搬|迁|挪|移)回/.test(quote)
+  ) {
+    const before = row.doc.text.slice(0, at).match(/[^。！？；\n]+[。！？；][ \t]*$/u)?.[0];
+    if (before && before.length + quote.length <= width && /(?:搬|迁|挪|移)[到至去出]/.test(before))
+      return before + quote;
+  }
+  for (let i = 0; i < 2; i++) {
+    const rest = row.doc.text.slice(at + joined.length, at + width);
+    const next = rest.match(
+      /^[ \t]*(?:先[^。！？；\n]{0,16}(?:看|试|检查|确认)|如果|要是|但|否则|上次|只有|若|注意|不过|[^。！？；\n]{0,30}(?:照旧|不变))[^。！？；\n]*[。！？；]/u,
+    )?.[0];
+    if (!next) break;
+    const sameRule =
+      /(?:照旧|不变)/.test(next) &&
+      !/(?:\d|[一二三四五六七八九十两]+[年月日场批轮期点时]|周[一二三四五六日天末]|另[一外]|改为|取消)/.test(
+        next,
+      );
+    if (row.scope && !sameRule && !row.scope(joined + next).length) break;
+    joined += next;
+  }
+  return joined;
 }
 
 function extendQuote(

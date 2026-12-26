@@ -36,6 +36,7 @@ export function SourceSelection({
   manual: boolean;
   change: (ids?: string[]) => void;
 }) {
+  const missing = !manual && suggested[0]?.unmatched?.[0];
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [limit, setLimit] = useState(24);
@@ -61,7 +62,8 @@ export function SourceSelection({
               {selected.map((id) => {
                 const source = index.get(id);
                 if (!source) return null;
-                const sample = suggested.find((r) => r.sourceId === id)?.snippet;
+                const suggestion = suggested.find((r) => r.sourceId === id);
+                const sample = suggestion?.snippet;
                 return (
                   <li key={id}>
                     <details>
@@ -73,6 +75,11 @@ export function SourceSelection({
                         </span>
                         <ChevronDown size={14} />
                       </summary>
+                      {suggestion?.matchedQuestion && (
+                        <small className="lm-match-clue">
+                          检索线索 · {suggestion.matchedQuestion}
+                        </small>
+                      )}
                       <blockquote>
                         {sample && source.text.includes(sample) ? (
                           sample
@@ -88,7 +95,17 @@ export function SourceSelection({
                 );
               })}
             </ul>
-            <small>点标题预览原文。相关材料可能只回答了部分问题。</small>
+            {missing ? (
+              <small className="lm-match-gap" role="status">
+                「{missing}」还没找到独立依据。可手动补选，或换个问法。
+              </small>
+            ) : (
+              <small>
+                {!manual && suggested[0]?.multipleRequests
+                  ? "多个追问只匹配到一份材料，请展开核对每一项依据。"
+                  : "点标题预览原文。相关材料可能只回答了部分问题。"}
+              </small>
+            )}
           </>
         )}
         {manual && !selected.length && <small>开始后将保留空白对照，可随时补选。</small>}

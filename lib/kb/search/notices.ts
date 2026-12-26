@@ -120,12 +120,14 @@ function alternatives(q: string, fields: Fields) {
 export function explicitSubjects(q: string) {
   let s = q.replace(domain, " ");
   for (const pattern of Object.values(patterns)) s = s.replace(pattern, " ");
-  s = s.replace(/[起的]/g, " ");
+  s = s.replace(/[起的]/g, " ").replace(/(?:借用?|租用?|购买)了?(?:哪些|什么)/gu, " ");
   const forms = [
     /(?:借用|租用|申领|购置|购买|借)([\p{Script=Han}a-z0-9]{1,8}?[机仪车器])/gu,
     /(?:^|[,;\s])([\p{Script=Han}a-z0-9]{2,10}?)(?=耗材|配件)/gu,
   ];
-  return distinct(forms.flatMap((form) => Array.from(s.matchAll(form), (m) => m[1])));
+  return distinct(forms.flatMap((form) => Array.from(s.matchAll(form), (m) => m[1]))).filter(
+    (name) => !/[和与及]$|哪[个类些]/.test(name),
+  );
 }
 export function noticePlan(q: string) {
   const fields = dimensions(q);
