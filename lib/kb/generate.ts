@@ -60,7 +60,7 @@ export function generateBrief(sources: Source[]): Promise<GenerateResult> {
     sources: usable(sources, 6).map((source) => ({
       id: source.id,
       title: source.title,
-      text: `${source.summary} ${source.intent ? `（收藏原因：${source.intent}）` : ""}`,
+      text: `${source.summary} ${source.intent ? `（收藏原因：${source.intent}）` : ""}`.slice(0, 900),
     })),
   });
 }
@@ -84,11 +84,11 @@ export function generateAnswer(
   return post({
     task: "answer",
     question,
-    notes: [...new Set(notes)],
+    notes: [...new Set(notes)].slice(0, 6),
     sources: picked.map((source) => ({
       id: source.id,
       title: source.title,
-      text: source.text,
+      text: source.text.slice(0, 900),
     })),
   });
 }

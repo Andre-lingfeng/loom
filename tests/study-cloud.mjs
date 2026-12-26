@@ -159,6 +159,21 @@ try {
   });
   assert.equal(tooMany.status, 400);
   assert.equal(calls.length, 0);
+  const valid = cloudInput("answer", docs, "核对版本");
+  for (const invalid of [
+    {}, { ...valid, question: 123 }, { ...valid, task: "unknown" },
+    { ...valid, apiKey: 102 }, { ...valid, notes: [null] },
+    { ...valid, history: [{ role:"system",text:"备注" }] },
+    { ...valid, sources:Array(9).fill(valid.sources[0]) },
+    { ...valid, sources:[null] },
+  ]) {
+    const rejected=await fetch(root+"/api/generate", {
+      method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(invalid)
+    });
+    assert.equal(rejected.status,400);
+  }
+  assert.equal(calls.length, 0);
+  assert.equal((await health()).quota.used,0);
   const first = await run("relations");
   assert.equal(first.pairs[0].kind, "related");
   assert.equal(first.pairs[0].scope.task, "different");

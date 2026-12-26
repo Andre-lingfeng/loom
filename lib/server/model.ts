@@ -156,7 +156,7 @@ export function tokenBudgetLeft(): number {
 
 /** 调用结束后记账；只统计共享 Key 的消耗 */
 export function recordTokens(tokens: number | null | undefined): void {
-  if (!tokens || !Number.isFinite(tokens)) return;
+  if (!tokens || !Number.isSafeInteger(tokens) || tokens < 0) return;
   const day = today();
   if (store.token.day !== day) store.token = { day, count: 0 };
   store.token.count += Math.floor(tokens);

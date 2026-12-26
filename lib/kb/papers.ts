@@ -28,7 +28,7 @@ export const studies = {
     task: "在成熟开源项目中完成 246 项任务",
     excerpt:
       "Surprisingly, we find that allowing AI actually increases completion time by 19%—AI tooling slowed developers down.",
-    note: "开发者平均已在各自项目上工作 5 年。研究对每个任务随机分配是否允许使用 AI，分析的是耗时变化。19% 是研究估计值，不能与另一实验的百分比直接相减。",
+    note: "按任务随机分配是否允许使用 AI。19% 来自开发者报告工时的回归估计，区别于对节省时间的主观判断。实验反映 2025 年初的工具，不能代表当前表现。",
     source: "Becker 等 · 论文第 1 页 · Abstract",
     link: "https://arxiv.org/pdf/2507.09089v2#page=1",
   },

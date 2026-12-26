@@ -23,7 +23,7 @@ export async function suggestIntents(source: Source): Promise<IntentSuggestion> 
         {
           id: source.id,
           title: source.title,
-          text: [source.summary, source.text.slice(0, 800)].filter(Boolean).join("\n"),
+          text: [source.summary, source.text.slice(0, 800)].filter(Boolean).join("\n").slice(0, 900),
         },
       ],
       baseUrl: config.baseUrl,
@@ -70,12 +70,12 @@ export async function askAboutSource(
       task: "reflect",
       question,
       notes: understand ? [`模型对这条材料的理解：${understand}`] : [],
-      history,
+      history: history.slice(-8),
       sources: [
         {
           id: source.id,
           title: source.title,
-          text: [source.summary, source.text.slice(0, 900)].filter(Boolean).join("\n"),
+          text: [source.summary, source.text.slice(0, 900)].filter(Boolean).join("\n").slice(0, 900),
         },
       ],
       baseUrl: config.baseUrl,

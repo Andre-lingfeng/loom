@@ -79,7 +79,7 @@ export async function askAboutConflict(
         analysis.difference ? `分歧性质：${analysis.difference}` : "",
         analysis.question ? `建议自问：${analysis.question}` : "",
       ].filter(Boolean),
-      history,
+      history: history.slice(-8),
       sources: [
         { id: a.id, title: a.title, text: a.text.slice(0, 700) },
         { id: b.id, title: b.title, text: b.text.slice(0, 700) },
