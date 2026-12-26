@@ -1,6 +1,26 @@
 import type { NextConfig } from "next";
 
+// Only expose a validated source revision. No environment dump or model keys.
+const ref = process.env.LOOM_BUILD_COMMIT ?? "";
+if (ref && !/^[0-9a-f]{40}$/.test(ref)) {
+  throw Error("LOOM_BUILD_COMMIT 需要完整的小写 Git 提交号");
+}
 const nextConfig: NextConfig = {
+  env: { LOOM_BUILD_COMMIT: ref },
+  poweredByHeader: false,
+  // The only next/image assets are four small, local demo screenshots.
+  images: { unoptimized: true },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   reactStrictMode: true,
   serverExternalPackages: ["undici"],
   // 演示录屏时不要右下角的开发指示器

@@ -5,7 +5,7 @@ import { tokenBudgetState, resolveTextModel, resolveVisionModel } from "@/lib/se
 export const dynamic = "force-dynamic";
 
 /**
- * 部署后的健康检查：确认页面、模型配置与运行时都正常。
+ * 部署后核对构建标识和配置状态。此处不访问模型供应商。
  * 不返回任何密钥内容，只说"有 / 没有"。
  */
 export async function GET() {
@@ -14,6 +14,7 @@ export async function GET() {
   return NextResponse.json(
     {
       ok: true,
+      release: process.env.LOOM_BUILD_COMMIT || null,
       time: new Date().toISOString(),
       runtime: process.env.VERCEL ? "vercel" : "node",
       quota: tokenBudgetState(),
