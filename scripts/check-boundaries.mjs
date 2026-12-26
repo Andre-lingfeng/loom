@@ -17,6 +17,7 @@ const domain = [
   "cloud-analysis",
   "relation-session",
   "claims",
+  "evidence-tool",
   "importing/plan",
   "storage/workspace-plan",
   "storage/protect",
@@ -129,6 +130,8 @@ const panels = [
   "components/study/intake/FileBatch.tsx",
   "components/study/CloudAnalysis.tsx",
   "components/study/cloud/Results.tsx",
+  "components/study/ClaimPanel.tsx",
+  "components/study/cloud/useClaimCheck.ts",
   "components/study/cloud/WindowPicker.tsx",
   "components/study/cloud/useCloudAnalysis.ts",
 ];
@@ -145,7 +148,10 @@ for (const file of panels) {
       /^lib\/kb\/(?:store|workspace|persistence|checkpoint|study-cloud|llm)\.ts$/.test(next)
     )
       failures.add(file + " directly imports " + name);
-    if (next === "lib/kb/cloud-client.ts" && !file.endsWith("/useCloudAnalysis.ts"))
+    if (
+      next === "lib/kb/cloud-client.ts" &&
+      !/\/(?:useCloudAnalysis|useClaimCheck)\.ts$/.test(file)
+    )
       failures.add(file + " sends model requests outside the analysis adapter");
   }
 }

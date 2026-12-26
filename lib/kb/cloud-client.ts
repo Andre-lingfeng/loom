@@ -1,3 +1,10 @@
+import {
+  isObject,
+  prepareToolRequest,
+  readPlan,
+  verifyToolVerdict,
+  type ReadPlan,
+} from "./evidence-tool.ts";
 import { verifyClaim } from "./claims.ts";
 import {
   checkCredentials,
@@ -68,5 +75,49 @@ export async function requestCloud(
     tokens: Number.isSafeInteger(data.tokens) && data.tokens >= 0 ? data.tokens : null,
     at: Date.now(),
     via: access.name,
+  };
+}
+
+export async function requestEvidenceTool(
+  statement: string,
+  sources: CloudInput["sources"],
+  access: ModelAccess,
+  signal: AbortSignal,
+  selection?: ReadPlan,
+) {
+  const input = prepareToolRequest(statement, sources, selection);
+  const creds = access.credentials ? checkCredentials(access.credentials) : {};
+  const response = await fetch("/api/evidence", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...input, ...creds }),
+    redirect: "error",
+    signal,
+  });
+  if (!response.ok) {
+    if (response.status === 429) throw Error("共享额度已用完。请稍后再试或接入自己的模型。");
+    if (input.step === "choose")
+      throw Error("模型没有返回可用的选材请求。本次未发送正文，可换用支持工具调用的模型。");
+    throw Error("核对未完成或引文无法定位。请检查模型是否支持工具调用并复查选段。");
+  }
+  const data: unknown = await response.json();
+  if (!isObject(data)) throw Error("没有收到有效的核对结果。");
+  const tokens =
+    typeof data.tokens === "number" && Number.isSafeInteger(data.tokens) && data.tokens >= 0
+      ? data.tokens
+      : null;
+  if (input.step === "choose")
+    return {
+      kind: "plan" as const,
+      plan: readPlan(data.plan, sources.length),
+      tokens,
+    };
+  return {
+    kind: "review" as const,
+    check: {
+      ...verifyToolVerdict(input, data.check),
+      tokens,
+      via: access.name,
+    },
   };
 }

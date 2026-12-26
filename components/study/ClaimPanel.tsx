@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useEffect, useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { ArrowUpRight, ChevronDown, ScanText } from "lucide-react";
 import { anchorAt, type Anchor } from "@/lib/kb/anchors";
 import { claimRows, warning } from "@/lib/kb/claims";
 import { rangeInWindow } from "@/lib/kb/passage";
 import type { Source } from "@/lib/kb/types";
-import { requestCheck } from "@/lib/kb/cloud-client";
+import { useClaimCheck } from "./cloud/useClaimCheck";
 import type { ModelAccess, prepareCloud } from "@/lib/kb/cloud-analysis";
 
 type Props = {
@@ -17,7 +17,7 @@ type Props = {
   access?: ModelAccess | null;
   disabled: boolean;
 };
-type Check = Awaited<ReturnType<typeof requestCheck>>;
+
 const labels = { supported: "有支持线索", opposed: "有相反线索", insufficient: "证据不足" };
 
 export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled }: Props) {
@@ -26,11 +26,6 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
   const flagged = rows.filter((row) => row.flag).length;
   const [index, select] = useState<number | null>(null);
   const [custom, edit] = useState("");
-  const [review, setReview] = useState<Check>();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
   const current = index === null ? undefined : rows[index];
   const sentence = current?.sentence ?? custom.trim();
   const ids = current?.indices.length ? current.indices : pieces.map((_, i) => i);
@@ -41,13 +36,6 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
         selected.map((p) => p.text),
       )
     : "";
-  function reset() {
-    controller.current?.abort();
-    controller.current = null;
-    setReview(undefined);
-    setBusy(false);
-    setError("");
-  }
   function reference(source: number, quote: string) {
     const id = ids[source - 1];
     const s = sources[id],
@@ -55,36 +43,22 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
     if (!span) throw Error("引文在片段边界无法核对，请换段重试。");
     return { s, anchor: anchorAt(s, span.start, span.end), number: id + 1 };
   }
-  async function check() {
-    if (!access || !sentence || controller.current || disabled || sentence.length > 600) return;
-    const handle = new AbortController();
-    controller.current = handle;
-    setBusy(true);
-    setError("");
-    setReview(undefined);
-    const timer = setTimeout(() => handle.abort(), 75000);
-    try {
-      const result = await requestCheck(sentence, selected, access, handle.signal);
-      if (controller.current !== handle || handle.signal.aborted) return;
-      for (const q of result.evidence) reference(q.source, q.quote);
-      setReview(result);
-    } catch (e) {
-      if (controller.current !== handle) return;
-      setError(
-        handle.signal.aborted
-          ? "已超时，请稍后再试。"
-          : e instanceof Error && !(e instanceof TypeError || e instanceof SyntaxError)
-            ? e.message
-            : "无法完成核查，请检查模型连接。",
-      );
-    } finally {
-      clearTimeout(timer);
-      if (controller.current === handle) {
-        controller.current = null;
-        setBusy(false);
-      }
-    }
-  }
+  const {
+    busy,
+    error,
+    review,
+    choice,
+    choosing,
+    noSelection,
+    useTool,
+    check,
+    reset,
+    toggle,
+    cancel,
+  } = useClaimCheck(sentence, selected, access, disabled, reference);
+  const sending = choice
+    ? choice.plan.numbers.map((n) => ids[n - 1]).filter((n) => n !== undefined)
+    : ids;
   return (
     <details className="lm-claims">
       <summary>
@@ -155,49 +129,86 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
       {sentence && (
         <>
           {localFlag && <p className="lm-flag">{localFlag}</p>}
-          <details className="lm-check-preview">
-            <summary>核对发送范围 · 这句话和 {selected.length} 份选段</summary>
-            <b>{sentence}</b>
-            {ids.map((i) => (
-              <p key={i}>
-                [{i + 1}] {pieces[i].title}
-                {"\n"}
-                {pieces[i].text}
-              </p>
-            ))}
-          </details>
-          <div className="lm-check-actions">
-            <small>
-              {sentence.length > 600
-                ? "句子过长，请缩短到 600 字内。"
-                : access
-                  ? "发给 " + access.name + "，单独计费或消耗额度。"
-                  : "接入模型后可以进一步核对。"}
-            </small>
-            {busy ? (
-              <button
-                className="lm-outline"
-                onClick={() => {
-                  reset();
-                  setError("已停止等待，请求可能已计费。");
-                }}
-              >
-                停止核对
-              </button>
-            ) : (
-              <button
-                className="lm-outline"
-                disabled={disabled || !access || sentence.length > 600}
-                onClick={check}
-              >
-                发送并核对
-              </button>
-            )}
-          </div>
+          {selected.length > 1 && (
+            <div className="lm-tool-mode">
+              <label className="lm-tick">
+                <input
+                  type="checkbox"
+                  checked={useTool}
+                  disabled={busy}
+                  onChange={(e) => toggle(e.target.checked)}
+                />
+                先让模型按标题选材
+              </label>
+              {useTool && (
+                <small>
+                  分两次确认，分别计费。第一次只发结论和标题，确认后才发送选中的正文。需要支持工具调用的模型。
+                </small>
+              )}
+            </div>
+          )}
+          {choice && (
+            <div className="lm-tool-plan" role="status">
+              <b>
+                {noSelection
+                  ? "模型没有选出相关材料，未发送正文。"
+                  : (review ? "本次已发送" : "模型申请读取") +
+                    " " +
+                    sending.map((i) => "[" + (i + 1) + "]").join(" ")}
+              </b>
+              <span>{choice.tokens === null ? "" : "选材 " + choice.tokens + " tokens"}</span>
+            </div>
+          )}
+          {!noSelection && (
+            <details
+              key={choice?.plan.id ?? "initial"}
+              className="lm-check-preview"
+              open={choice && !review ? true : undefined}
+            >
+              <summary>
+                {choosing
+                  ? "待发送 · 结论和 " + ids.length + " 个标题"
+                  : choice
+                    ? "核对范围 · 结论、全部候选标题和 " + sending.length + " 份选段"
+                    : "核对发送范围 · 这句话和 " + selected.length + " 份选段"}
+              </summary>
+              <b>{sentence}</b>
+              {ids.map((i) => (
+                <p key={i}>
+                  [{i + 1}] {pieces[i].title}
+                  {!choosing && sending.includes(i) ? "\n" + pieces[i].text : ""}
+                </p>
+              ))}
+            </details>
+          )}
+          {!noSelection && !(choice && review) && (
+            <div className="lm-check-actions">
+              <small>
+                {sentence.length > 600
+                  ? "句子过长，请缩短到 600 字内。"
+                  : access
+                    ? "发给 " + access.name + "，单独计费或消耗额度。"
+                    : "接入模型后可以进一步核对。"}
+              </small>
+              {busy ? (
+                <button className="lm-outline" onClick={cancel}>
+                  停止核对
+                </button>
+              ) : (
+                <button
+                  className="lm-outline"
+                  disabled={disabled || !access || sentence.length > 600}
+                  onClick={check}
+                >
+                  {choosing ? "只发结论和标题" : choice ? "发送选段并核对" : "发送并核对"}
+                </button>
+              )}
+            </div>
+          )}
         </>
       )}
       <div aria-live="polite">
-        {busy && <p>正在核对这句话…</p>}
+        {busy && <p>{choosing ? "正在按标题选材…" : "正在核对这句话…"}</p>}
         {error && (
           <p role="alert" className="lm-flag">
             {error}
