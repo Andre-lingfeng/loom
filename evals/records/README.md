@@ -52,3 +52,34 @@ node evals/unseen-28.mjs "$@" > "$out/28.json"
 python3 evals/holdout/audit.py < "$out/retest.json"
 python3 evals/audit28.py < "$out/28.json"
 ```
+
+## 最终未见资料验收
+
+[方案](PROTOCOL.md) 与清单摘要先于第三轮检索实现的冻结提交 `a672a214e2524239636b60979567a7348e9ca10d`。检索提交后才将 [20 份新文档和 36 道题](../release-test/) 复制进仓库。[首次运行记录](release-36.json) 保留每道题的正逆序列表、误连、漏选与所有版本的成对变化。冻结说明中的“同一人”指单个独立的编写代理，未聘请真人标注。没有拿这一组继续调排名或决定采用哪个版本。阅后补充的手动选材功能不会修改自动检索记录。
+
+| 实现索引 | 单源 | 多源 | 应拒答 | 全部通过 | 可答题中找齐必需来源 | 可答题中带禁引项 |
+|---|---:|---:|---:|---:|---:|---:|
+| 0 交接版 | 4/16 | 3/12 | 0/8 | 7/36 | 24/28 | 19/28 |
+| 1 上一版网页 | 14/16 | 2/12 | 1/8 | 17/36 | 18/28 | 3/28 |
+| 2 第一轮 | 14/16 | 2/12 | 1/8 | 17/36 | 18/28 | 3/28 |
+| 3 第二轮 | 14/16 | 2/12 | 1/8 | 17/36 | 18/28 | 4/28 |
+| 4 第三轮 | 14/16 | 2/12 | 2/8 | 18/36 | 18/28 | 4/28 |
+
+相较上一版网页，第三轮只有 Q18 由未过变通过，无反向变动。相较交接版，少带无关项但也会漏掉必要来源。第三轮换序时所有来源排序相同。无异常。多来源和同题材缺证仍是主要困难，题间共享文档，不能把题数当独立用户数，不能宣称已有普遍显著提升。手动增删或开始后「调整素材」的结果不计入此表。
+
+```sh
+# 接上面四个目录的脚本运行
+v3=a672a214e2524239636b60979567a7348e9ca10d
+mkdir "$out/$v3"
+git archive "$v3" lib | tar -xf - -C "$out/$v3"
+set -- "$@" "$out/$v3"
+node evals/unseen-28.mjs --release "$@" > "$out/36.json"
+python3 evals/audit28.py --release < "$out/36.json"
+cmp "$out/36.json" evals/records/release-36.json
+node evals/unseen-28.mjs "$@" > "$out/28-retest.json"
+node evals/holdout/run.mjs "$@" > "$out/24-final.json"
+python3 evals/audit28.py < "$out/28-retest.json"
+python3 evals/holdout/audit.py < "$out/24-final.json"
+```
+
+第三轮在已见的 [24 题](campus-24-final.json) 与 [28 题](unseen-28-retest.json) 上分别通过 24、28 题。正确的文档也可能只摘出背景。完整指定引文是否出现须另行检查。参阅 [同一生成器下的两轮对照](../rag-record/RESULTS.md) 和 [公开示例的云端核查](cloud/README.md)。
