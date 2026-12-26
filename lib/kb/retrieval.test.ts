@@ -33,7 +33,7 @@ test("问题原样回归：库内排名和最终引文均有两项研究，摘�
   );
   const answer = answerQuery(question, docs);
   assert.deepEqual(cite(question), ["s7", "s8"]);
-  assert.match(answer.citations.find((c) => c.sourceId === "s7")!.snippet, /快 55\.8%/);
+  assert.match(answer.citations.find((c) => c.sourceId === "s7")!.snippet, /耗时缩短约 55\.8%/);
   assert.match(answer.citations.find((c) => c.sourceId === "s8")!.snippet, /实测.*增加了 19%/);
   assert.doesNotMatch(answer.text, /已由你保留双方/);
   assert.deepEqual(
@@ -63,7 +63,7 @@ test("限定到具体实验时，不把别的文章顺带提及的专名当成�
   assert.deepEqual(cite("Copilot 的受控实验用哪种语言？"), ["s7"]);
   assert.deepEqual(cite("为什么 METR 与 Copilot 结论不同？"), ["s7", "s8"]);
   assert.match(answerQuery("METR 一共有多少人？", seedSources()).text, /16 位/);
-  assert.match(answerQuery("Copilot 的提效是多少？", seedSources()).text, /快 55\.8%/);
+  assert.match(answerQuery("Copilot 的提效是多少？", seedSources()).text, /耗时缩短约 55\.8%/);
 });
 
 test("不同主题比较保留各自主文；单个主题问细节时不引入泛匹配", () => {
@@ -82,12 +82,18 @@ test("未知主题、仅问句骨架、缺失维度和未知实体应拒答，�
     "用 AI 画图能不能提高效率？",
     "MCP 需要多少显存？",
     "Copilot 的订阅费是多少？",
-    "Copilot 招了多少人？",
     "AI 编程提高代码安全性吗？",
     "不存在的工具 Xyzzy 可以提高编程效率吗？",
   ]) {
     assert.deepEqual(answerQuery(q, seedSources()), { text: "", citations: [], empty: true }, q);
   }
+  // The revised public summary provides the sample size. Keep testing
+  // abstention on an excerpt that does not disclose participant numbers.
+  assert.deepEqual(
+    cite("Copilot 招了多少人？", [doc("x", "Copilot 研究", "参与者完成同一项编程任务。")]),
+    [],
+  );
+  assert.match(answerQuery("Copilot 招了多少人？", seedSources()).text, /95 名开发者/);
   assert.deepEqual(rank(question, []), []);
 });
 

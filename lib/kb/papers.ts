@@ -1,3 +1,4 @@
+import { legacyPapers } from "./legacy-papers.ts";
 import { seedSources } from "./seed.ts";
 import type { Source } from "./types.ts";
 
@@ -36,7 +37,10 @@ export const studies = {
 const originals = new Map(seedSources().map((s) => [s.id, s]));
 export function isExample(s: Source) {
   const original = originals.get(s.id);
-  return original?.title === s.title && original.text === s.text && original.url === s.url;
+  if (!original || original.url !== s.url) return false;
+  if (original.title === s.title && original.text === s.text) return true;
+  const older = s.id === "s7" || s.id === "s8" ? legacyPapers[s.id] : null;
+  return !!older && older.title === s.title && older.text === s.text;
 }
 export function studyOf(s: Source) {
   if (!isExample(s)) return null;

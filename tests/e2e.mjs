@@ -449,7 +449,7 @@ async function main() {
   })()`);
   let clue, foundText;
   if (openedLibrary) {
-    await searchFor("正好是一对反证");
+    await searchFor("分清哪些条件不同");
     clue = await page.waitFor(`document.querySelector(".lm-library-preview b")?.textContent === "收藏理由"`);
     await searchFor("55.8%");
     await page.waitFor(`document.querySelector(".lm-library-preview b")?.textContent === "正文"`);
