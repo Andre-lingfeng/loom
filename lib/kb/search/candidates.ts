@@ -19,7 +19,8 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
     approx,
     percent,
   } = plan;
-  if (!terms.length || !docs.length) return [];
+  if (!terms.length || !docs.length || (plan.scope && (!plan.scope.count || plan.scope.count > 3)))
+    return [];
   const ai = terms.find((t) => t.kind === "soft" && t.pattern.test("ai"));
   if (answering && !anchors.length && !(ai && metrics)) return [];
 
@@ -30,13 +31,14 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
   // 跨材料比较按主题并集召回。单项问答优先该名称的主文，抑制结尾顺带提及的其它文章。
   const supported = anchors.filter((t) => searchable.has(t));
   const named = names.filter((t) => searchable.has(t));
-  const topics = supported.filter((t) => t.kind === "topic");
+  // Price is a requested measurement. A quoted amount need not contain the word "price".
+  const topics = supported.filter((t) => t.kind === "topic" && !t.pattern.test("价格"));
   // “分别”也可能只问同一项研究的几个数。存在一篇覆盖所有主体的主文时，
   // 不用其他文章仅仅提到的普通词为这项研究作证。
+  // A bare year in another title is not the name of a study.
   const primary = rows.filter(
     (r) =>
-      names.length &&
-      names.some((t) => t.pattern.test(r.title)) &&
+      names.some((t) => !(plan.scope && /^\d+$/.test(t.raw)) && t.pattern.test(r.title)) &&
       topics.every((t) => r.focus.has(t)) &&
       names.every((t) => r.focus.has(t)),
   );
@@ -127,14 +129,22 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
       !named.length &&
       !comparing &&
       row.focus.size === 1 &&
-      supported.length >= 3 &&
+      anchors.length >= 3 &&
+      !enumerates(row) &&
       [...row.focus][0]?.kind === "word" &&
       ![...row.focus][0].pattern.test(row.title)
     )
       return false;
     if (row.scope) {
+      if (
+        answering &&
+        anchors.some((t) => !/^\d+$/.test(t.raw)) &&
+        [...row.focus].every((t) => /^\d+$/.test(t.raw))
+      )
+        return false;
       for (const chunk of windows(row.doc.text, answering ? 120 : 110)) {
-        for (const group of row.scope(chunk)) row.groups.add(group);
+        for (const { index, site } of row.scope(chunk))
+          if (!row.groups.has(index)) row.groups.set(index, site);
       }
       if (!row.groups.size) return false;
     }

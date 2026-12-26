@@ -8,7 +8,7 @@ import { result } from "./search/passages.ts";
 
 export type { Ranked } from "./search/types.ts";
 export function rank(query: string, docs: Document[]): Ranked[] {
-  const plan = parseQuestion(query);
+  const plan = parseQuestion(query, false);
   return candidates(plan, docs, false).map((row) => result(row, plan, 110));
 }
 export function citationRows(query: string, sources: Source[]): Ranked[] {

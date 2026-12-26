@@ -8,7 +8,9 @@ const numericQuestion =
 export const core = (t: Term) => t.kind !== "soft" && t.kind !== "metric";
 
 // 仅对问答使用：问题明确要求某个量时，不能拿只有主题名的段落充数。
-const facets: [RegExp, RegExp][] = [
+const measurements: [RegExp, RegExp][] = [
+  [/多少克|几克/, /(?:\d+(?:\.\d+)?|[一二三四五六七八九十百两半]+)\s*(?:克|g\b)/],
+  [/多少天|几天/, /(?:\d+|[一二三四五六七八九十百两半]+)\s*(?:个工作日|天)/],
   [/多少(?:个)?分钟|几分钟/, /(?:\d+(?:\.\d+)?|[一二三四五六七八九十百两半]+)\s*分钟/],
   [/多少(?:个)?小时|几小时/, /(?:\d+(?:\.\d+)?|[一二三四五六七八九十百两半]+)\s*小时/],
   [
@@ -16,15 +18,17 @@ const facets: [RegExp, RegExp][] = [
     /(?:\d+(?:\.\d+)?|[一二三四五六七八九十百两半]+)\s*(?:公斤|千克|斤|kg)/,
   ],
   [/百分之几|多少个百分点/, /\d+(?:\.\d+)?\s*(?:%|个百分点)|百分之[零一二三四五六七八九十百两\d]/],
+  [
+    /多少人|几个?人|多少位|多少名|几位|多少个?(?:参与者|开发者|成员)/,
+    /\d+\s*(?:名|人|位)|[一二三四五六七八九十百千万两]+(?:人|名|位)/,
+  ],
+];
+const facets: [RegExp, RegExp][] = [
   [/品牌|牌子|厂牌/, /品牌|牌子|厂牌/],
   [/成本|花费/, /成本|花费|费用|\d+\s*(?:元|美元)|免费|价格/],
   [
     /多少钱|多少元|价格|月费|费用|收费|计费|报价|定价|资费|售价|价钱|贵不贵|月租|订阅费/,
     /价格|成本为|月费|资费|免费|收费|定价|报价|费用|售价|付费|计费|[$¥€]|\d\s*(?:元|美元)/,
-  ],
-  [
-    /多少人|几个?人|多少位|多少名|几位|多少个?参与者|多少个?开发者/,
-    /\d+\s*(?:名|人|位)|[一二三四五六七八九十百千万两]+(?:人|名|位)/,
   ],
   [/哪年|哪一年|发表日期|发布日期|提交日期|几月/, /(?:19|20)\d\d年?|\d{1,2}月/],
   [
@@ -48,7 +52,7 @@ const facets: [RegExp, RegExp][] = [
   [/许可证|授权条款|版权条款/, /许可证|授权条款|版权条款|licen[cs]e\b/],
 ];
 
-export function parseQuestion(query: string) {
+export function parseQuestion(query: string, answering = true) {
   const q = calendar(query.slice(0, 512));
   // “公司把…接到…” describes an actor, not a request for business metrics.
   const search = /模型|上下文/.test(q) ? q.replace(/全文(?!输入)/g, "全文输入") : q;
@@ -66,7 +70,10 @@ export function parseQuestion(query: string) {
   const metrics = terms.some((t) => t.kind === "metric");
   const entities = names.filter((t) => !/^\d/.test(t.raw));
   const subjects = entities.length + anchors.filter((t) => t.kind === "topic").length;
-  const scope = scopeFor(q);
+  const units = measurements
+    .filter(([request]) => request.test(q))
+    .map(([, expectation]) => expectation);
+  const scope = scopeFor(q, answering ? { anchors, units } : undefined);
   const phrases = phraseFeatures(q);
   const multiple =
     /哪(?:家|个|种|一项)[^？。]{1,28}哪(?:家|个|种|一项)|两(?:篇|份|条)(?:笔记|材料|记录|报告|文章)?|几篇|多(?:份|篇)材料|哪些(?:笔记|文章)/.test(
@@ -79,7 +86,10 @@ export function parseQuestion(query: string) {
     (subjects > 1 && /和|与|、|以及|跟|各自|分别|&/.test(q));
   const multiPart = comparing || (names.length >= 2 && /另一|两(?:次|者|项|篇)/.test(q));
   const numeric = metrics || numericQuestion.test(q);
-  const wants = facets.filter(([request]) => request.test(q)).map(([, expectation]) => expectation);
+  const wants = [
+    ...units,
+    ...facets.filter(([request]) => request.test(q)).map(([, expectation]) => expectation),
+  ];
   return {
     q,
     terms,

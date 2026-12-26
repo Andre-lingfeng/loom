@@ -15,8 +15,9 @@ export type Candidate = {
   doc: Document;
   title: string;
   body: string;
-  scope?: (text: string) => number[];
-  groups: Set<number>;
+  scope?: (text: string) => { index: number; site?: string }[];
+  /** Satisfied notice slots. A site key distinguishes repeated requests for several locations. */
+  groups: Map<number, string | undefined>;
   nearby?: number;
   matched: Set<Term>;
   focus: Set<Term>;

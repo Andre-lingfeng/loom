@@ -9,15 +9,46 @@ import { pathToFileURL } from "node:url";
 const root = resolve(process.argv[2] ?? ".", "lib/kb");
 const mode = process.argv[3] ?? "answer";
 assert(["answer", "study", "study-with-tags"].includes(mode));
-const read = (name) => readFileSync(resolve(root, name));
 const load = (name) => import(pathToFileURL(resolve(root, name)).href);
 const digest = (data) => createHash("sha256").update(data).digest("hex");
 const data = readFileSync(new URL("./retrieval-60.json", import.meta.url));
 const { questions, corpus } = JSON.parse(data);
 assert.equal(digest(data), "75a445b7212f2c304d4bfba936392f9532d3dc1d9ec91f58b5cd1c1501a1f5fc");
-assert.equal(digest(read("seed.ts")), corpus.sha256);
-const { seedSources } = await load("seed.ts");
-const docs = seedSources();
+// Keep the original corpus fixed when evaluating a newer implementation.
+// The optional third argument points at a checkout containing the frozen seed.
+// Read the labeled lines as JSON literals. Do not execute archived source or
+// silently grade corrected papers against labels for the historical summaries.
+const snapshot = readFileSync(
+  process.argv[4]
+    ? resolve(process.argv[4], corpus.path)
+    : new URL("./fixtures/retrieval-60-seed.ts.txt", import.meta.url),
+);
+assert.equal(digest(snapshot), corpus.sha256);
+const lines = snapshot
+  .toString("utf8")
+  .split("\n")
+  .map((line) => line.trim());
+function literal(line, key) {
+  assert(line.startsWith(key + ":") && line.endsWith(","), key);
+  return JSON.parse(line.slice(key.length + 1, -1));
+}
+const recordIds = lines.filter((line) => line.startsWith("id:")).map((line) => literal(line, "id"));
+assert.deepEqual(
+  recordIds,
+  corpus.sources.map((s) => s.id),
+);
+const docs = corpus.sources.map(({ title_line, text_line }, index) => {
+  const fields = lines.slice(title_line - 1, text_line);
+  return {
+    id: recordIds[index],
+    title: literal(fields[0], "title"),
+    text: literal(fields.at(-1), "text"),
+    tags: literal(
+      fields.find((line) => line.startsWith("tags:")),
+      "tags",
+    ),
+  };
+});
 const ids = docs.map((d) => d.id);
 assert.equal(new Set(ids).size, 8);
 for (const d of docs) {
@@ -164,6 +195,7 @@ const result = {
   icu: process.versions.icu,
   mode,
   dataset: digest(data),
+  frozenCorpus: digest(snapshot),
   summary: report(rows),
   passages: mode === "answer" ? passageAudit() : undefined,
   pairedClean: [paired.filter((q) => clean(q.id) && clean(q.paraphrase_of)).length, paired.length],

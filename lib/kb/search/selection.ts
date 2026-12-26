@@ -22,7 +22,7 @@ function direction(row: Candidate): number {
 
 export function selectSources(plan: QueryPlan, rows: Candidate[], sources: Source[]) {
   const { comparing, metrics, q: query } = plan;
-  const groupCount = plan.scope?.count;
+  const scope = plan.scope;
   if (!rows.length) return [];
   const byId = new Map(sources.map((s) => [s.id, s]));
   const selected: Candidate[] = [];
@@ -38,18 +38,33 @@ export function selectSources(plan: QueryPlan, rows: Candidate[], sources: Sourc
       if (url) urls.add(url);
     }
   };
-  if (groupCount && groupCount > 1) {
-    if (groupCount > 3) return [];
-    for (let group = 0; group < groupCount; group++) {
+  if (scope && scope.count > 1) {
+    for (let group = 0; group < scope.count; group++) {
       const before = selected.length;
+      const cohort = scope.uniqueWithin[group];
       for (const row of rows) {
-        if (row.groups.has(group)) add(row);
+        if (!row.groups.has(group)) continue;
+        if (
+          cohort >= 0 &&
+          selected.some(
+            (prior, i) =>
+              scope.uniqueWithin[i] === cohort && prior.groups.get(i) === row.groups.get(group),
+          )
+        )
+          continue;
+        add(row);
         if (selected.length > before) break;
       }
       if (selected.length === before) return [];
       const row = selected.at(-1)!;
       const matches = row.scope!;
-      selected[before] = { ...row, scope: (text) => matches(text).filter((i) => i === group) };
+      selected[before] = {
+        ...row,
+        scope: (text) =>
+          matches(text).filter(
+            ({ index, site }) => index === group && site === row.groups.get(group),
+          ),
+      };
     }
     return selected;
   }
