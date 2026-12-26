@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { cloudInput, parseCloud } from "../lib/kb/study-cloud.ts";
 
 const key = "mock-shared-model-key";
+const reader = "metrics-test-only";
 const calls = [];
 const docs = [
   { id: "alpha", title: "记录 A", text: "参与者完成任务平均节省两分钟。", intent: "个人记录" },
@@ -94,6 +95,7 @@ const next = spawn(
   {
     env: {
       ...process.env,
+      METRICS_TOKEN: reader,
       DEEPSEEK_API_KEY: key,
       DEEPSEEK_MODEL: "test-model",
       DEEPSEEK_BASE_URL: "http://127.0.0.1:" + mockPort + "/v1",
@@ -134,6 +136,17 @@ async function run(task, status = 200, selected = docs, question = "完成时长
 }
 try {
   const before = await health();
+  assert.ok(before.release===null || /^[0-9a-f]{40}$/.test(before.release));
+  const monitor = root + "/api/metrics";
+  for (const url of [monitor, monitor + "?token=" + reader]) {
+    const res = await fetch(url);
+    assert.equal(res.status, 401);
+    assert.match(res.headers.get("cache-control"), /no-store/);
+  }
+  const snapshot = await fetch(monitor, { headers: { Authorization: "Bearer " + reader } });
+  assert.equal(snapshot.status, 200);
+  assert.match(snapshot.headers.get("cache-control"), /no-store/);
+  assert.ok(!JSON.stringify(await snapshot.json()).includes(reader));
   assert.equal(before.features.cloud.relations, true);
   assert.equal(before.features.cloud.generate, true);
   assert.ok(!JSON.stringify(before).includes(key));
