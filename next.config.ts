@@ -8,6 +8,9 @@ if (ref && !/^[0-9a-f]{40}$/.test(ref)) {
 const nextConfig: NextConfig = {
   env: { LOOM_BUILD_COMMIT: ref },
   poweredByHeader: false,
+  // The public pages do not use on-demand regeneration. Keep the verified
+  // standalone tree immutable, including on the first read of an HTML page.
+  experimental: { isrFlushToDisk: false },
   // The only next/image assets are four small, local demo screenshots.
   images: { unoptimized: true },
   async headers() {
