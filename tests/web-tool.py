@@ -51,12 +51,14 @@ def run(browser,width):
     field=page.get_by_label("待核对的结论")
     field.fill(statement)
     box("先让模型按标题选材").check()
+    expect(L(".lm-read-steps [aria-current=step]")).to_contain_text("暂不发正文")
     L(".lm-check-preview summary").click()
     expect(L(".lm-check-preview")).not_to_contain_text(quote)
     assert not sent
     btn("只发结论和标题").click()
     confirm=btn("发送选段并核对")
     expect(confirm).to_be_enabled()
+    expect(L(".lm-read-steps [aria-current=step]")).to_contain_text("确认范围")
     assert len(sent)==1 and set(sent[0])=={'statement','step','titles'}
     assert sent[0]['statement']==statement and len(sent[0]['titles'])==2
     assert '71.17' not in str(sent) and quote not in str(sent)
@@ -64,12 +66,15 @@ def run(browser,width):
     allow=lambda i:box(f"允许发送素材 {i} 的正文")
     allow(1).uncheck();allow(2).uncheck()
     expect(confirm).to_be_disabled()
+    expect(L(".lm-read-steps")).to_contain_text("已勾选 0 份")
     allow(2).check()
     expect(L(".lm-check-preview")).not_to_contain_text('71.17')
     expect(L(".lm-check-preview")).to_contain_text(quote)
     assert len(sent)==1
     confirm.click()
     expect(L('.lm-verdict')).to_contain_text('有相反线索')
+    expect(L('.lm-read-steps')).to_contain_text("共 68 tokens")
+    expect(L('.lm-read-steps [data-complete]')).to_have_count(3)
     assert len(sent)==2
     body=sent[1]
     assert set(body)=={'statement','step','titles','plan','clips'} and body['plan']==plan
