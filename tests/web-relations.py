@@ -112,7 +112,7 @@ def main(browser):
     # Recompute only an explicit same-unit difference, without another model request.
     page.evaluate("""() => {
       const doc = {id: "timing", title: "车站记录", kind: "text", tags: [], createdAt: 10,
-                   openedAt: 10, text: "候车时间从 12 分钟缩短至 8 分钟。另一班次为 5 分钟。"};
+                   openedAt: 10, summary: "", text: "候车时间从 12 分钟缩短至 8 分钟。另一班次为 5 分钟。"};
       localStorage["loom.kb.v1"] = JSON.stringify([doc]);
       const book = JSON.parse(localStorage["loom.study.v1"]);
       book.studies[0].question = "平均候车时间怎样变化？";
