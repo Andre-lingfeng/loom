@@ -1,0 +1,1681 @@
+{
+  "version": 1,
+  "audit": {
+    "documents": {
+      "a1": "在受控实验中，使用 Copilot 的任务完成时间比对照组缩短 55.8%。样本是在线编程任务。",
+      "a2": "资深开源开发者在真实仓库任务中使用 AI 工具，完成时间反而增加 19%。",
+      "b1": "长上下文模型对位于中间位置的信息利用率显著下降，即使上下文窗口足够。检测其原文。",
+      "b2": "在单文档、单次任务的场景下，把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段。",
+      "c1": "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响。",
+      "c2": "该报告同时指出，只有约 5% 的试点带来了可测量的收益。",
+      "d1": "检索增强生成在知识密集型任务上显著优于纯参数化模型，并让引用出处成为可能。",
+      "d2": "某团队接入检索增强后，客服问答的事实准确率提升，编造回答的比例下降。",
+      "e1": "每 25 分钟专注工作后休息 5 分钟，四个循环后长休息一次。",
+      "e2": "深睡阶段对陈述性记忆的巩固起关键作用，睡眠剥夺会削弱回忆表现。",
+      "e3": "咖啡因在人体内的半衰期约为 5 小时，个体差异较大。",
+      "e4": "把页面分为线索、笔记、总结三栏，课后用线索栏自我提问。",
+      "e5": "用尽量简单的语言把概念讲给外行，讲不通的地方就是理解的缺口。",
+      "e6": "把复习分散到多天进行，长期保持率显著优于集中突击。",
+      "e7": "主动回忆比重复阅读更能提升长期记忆，测验本身就是学习。",
+      "f1": "模型上下文协议统一了 AI 助手与外部数据源的连接方式，替代每家自写的适配器。",
+      "f2": "某公司把三个内部系统接入 MCP 后，工具调用的适配工作量从 N×M 降到 N+M。",
+      "f3": "新一代模型把上下文窗口提升到 100 万 token，可直接放入整本书。",
+      "f4": "在批量检索场景下，长上下文方案的推理成本明显高于向量检索加片段注入。",
+      "f5": "要求模型只输出 JSON 并给出示例，能显著降低解析失败率。"
+    },
+    "labels": [
+      [
+        "a1",
+        "a2",
+        "related"
+      ],
+      [
+        "e6",
+        "e7",
+        "related"
+      ],
+      [
+        "e1",
+        "e3",
+        "none"
+      ],
+      [
+        "e1",
+        "e5",
+        "none"
+      ],
+      [
+        "e3",
+        "e4",
+        "none"
+      ],
+      [
+        "e3",
+        "e5",
+        "none"
+      ],
+      [
+        "e3",
+        "e6",
+        "none"
+      ],
+      [
+        "e3",
+        "e7",
+        "none"
+      ]
+    ],
+    "runs": [
+      {
+        "order": [
+          "a1",
+          "a2",
+          "b1",
+          "b2",
+          "c1",
+          "c2",
+          "d1",
+          "d2",
+          "e1",
+          "e2",
+          "e3",
+          "e4",
+          "e5",
+          "e6",
+          "e7",
+          "f1",
+          "f2",
+          "f3",
+          "f4",
+          "f5"
+        ],
+        "relations": [
+          {
+            "source": "c1",
+            "target": "c2",
+            "kind": "duplicates",
+            "reason": "同一报告对试点收益比例的正反两面表述",
+            "evidence": [
+              "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响",
+              "只有约 5% 的试点带来了可测量的收益"
+            ],
+            "strength": 0.9
+          },
+          {
+            "source": "f1",
+            "target": "f2",
+            "kind": "supports",
+            "reason": "MCP接入实践以适配工作量下降印证协议统一连接的价值",
+            "evidence": [
+              "模型上下文协议统一了 AI 助手与外部数据源的连接方式",
+              "工具调用的适配工作量从 N×M 降到 N+M"
+            ],
+            "strength": 0.85
+          },
+          {
+            "source": "d1",
+            "target": "d2",
+            "kind": "supports",
+            "reason": "客服落地实践的事实准确率提升印证RAG论文结论",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型",
+              "客服问答的事实准确率提升，编造回答的比例下降"
+            ],
+            "strength": 0.8
+          },
+          {
+            "source": "a1",
+            "target": "a2",
+            "kind": "related",
+            "reason": "同为AI编程工具对照实验，但人群任务与结果方向不同",
+            "evidence": [
+              "使用 Copilot 的任务完成时间比对照组缩短 55.8%",
+              "使用 AI 工具，完成时间反而增加 19%"
+            ],
+            "scope": {
+              "population": "different",
+              "task": "different",
+              "metric": "same",
+              "period": "unknown"
+            },
+            "strength": 0.7
+          },
+          {
+            "source": "b2",
+            "target": "f4",
+            "kind": "related",
+            "reason": "长上下文替代RAG的主张与批量场景成本劣势互补",
+            "evidence": [
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段",
+              "长上下文方案的推理成本明显高于向量检索加片段注入"
+            ],
+            "strength": 0.7
+          },
+          {
+            "source": "f3",
+            "target": "b2",
+            "kind": "related",
+            "reason": "百万上下文能力是长上下文替代RAG主张的前提",
+            "evidence": [
+              "新一代模型把上下文窗口提升到 100 万 token",
+              "把全文放进上下文足以替代 RAG"
+            ],
+            "strength": 0.65
+          },
+          {
+            "source": "e4",
+            "target": "e7",
+            "kind": "related",
+            "reason": "线索栏自我提问与主动回忆提升记忆同属提取练习",
+            "evidence": [
+              "课后用线索栏自我提问",
+              "主动回忆比重复阅读更能提升长期记忆"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "f3",
+            "target": "b1",
+            "kind": "related",
+            "reason": "长上下文窗口扩大但中间信息利用率下降，互为补充",
+            "evidence": [
+              "新一代模型把上下文窗口提升到 100 万 token",
+              "长上下文模型对位于中间位置的信息利用率显著下降"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "e7",
+            "target": "e6",
+            "kind": "related",
+            "reason": "主动回忆与间隔重复均为提升长期保持的学习策略",
+            "evidence": [
+              "主动回忆比重复阅读更能提升长期记忆",
+              "把复习分散到多天进行，长期保持率显著优于集中突击"
+            ],
+            "strength": 0.55
+          },
+          {
+            "source": "e2",
+            "target": "e6",
+            "kind": "related",
+            "reason": "睡眠巩固记忆与间隔重复均涉及长期记忆保持",
+            "evidence": [
+              "深睡阶段对陈述性记忆的巩固起关键作用",
+              "长期保持率显著优于集中突击"
+            ],
+            "strength": 0.5
+          },
+          {
+            "source": "f5",
+            "target": "b1",
+            "kind": "related",
+            "reason": "结构化输出约束与长上下文信息利用均属模型输出可靠性",
+            "evidence": [
+              "要求模型只输出 JSON 并给出示例，能显著降低解析失败率",
+              "长上下文模型对位于中间位置的信息利用率显著下降"
+            ],
+            "strength": 0.45
+          }
+        ]
+      },
+      {
+        "order": [
+          "f5",
+          "f4",
+          "f3",
+          "f2",
+          "f1",
+          "e7",
+          "e6",
+          "e5",
+          "e4",
+          "e3",
+          "e2",
+          "e1",
+          "d2",
+          "d1",
+          "c2",
+          "c1",
+          "b2",
+          "b1",
+          "a2",
+          "a1"
+        ],
+        "relations": [
+          {
+            "source": "c1",
+            "target": "c2",
+            "kind": "duplicates",
+            "reason": "同一报告对试点收益比例的正反两面表述",
+            "evidence": [
+              "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响",
+              "只有约 5% 的试点带来了可测量的收益"
+            ],
+            "strength": 0.9
+          },
+          {
+            "source": "f1",
+            "target": "f2",
+            "kind": "supports",
+            "reason": "MCP接入实践用适配工作量下降印证协议统一连接方式",
+            "evidence": [
+              "统一了 AI 助手与外部数据源的连接方式，替代每家自写的适配器",
+              "工具调用的适配工作量从 N×M 降到 N+M"
+            ],
+            "strength": 0.8
+          },
+          {
+            "source": "d1",
+            "target": "d2",
+            "kind": "supports",
+            "reason": "客服落地实践的事实准确率提升印证RAG优于纯参数化模型",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型",
+              "客服问答的事实准确率提升，编造回答的比例下降"
+            ],
+            "strength": 0.75
+          },
+          {
+            "source": "a1",
+            "target": "a2",
+            "kind": "related",
+            "reason": "同为AI编程工具对照实验，但人群任务不同且结论方向相反",
+            "evidence": [
+              "使用 Copilot 的任务完成时间比对照组缩短 55.8%",
+              "使用 AI 工具，完成时间反而增加 19%"
+            ],
+            "scope": {
+              "population": "different",
+              "task": "different",
+              "metric": "same",
+              "period": "unknown"
+            },
+            "strength": 0.7
+          },
+          {
+            "source": "b2",
+            "target": "f4",
+            "kind": "related",
+            "reason": "长上下文替代RAG的主张与批量场景成本劣势互为补充",
+            "evidence": [
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段",
+              "长上下文方案的推理成本明显高于向量检索加片段注入"
+            ],
+            "strength": 0.7
+          },
+          {
+            "source": "f3",
+            "target": "b2",
+            "kind": "related",
+            "reason": "百万上下文能力支撑全文入上下文替代RAG的主张",
+            "evidence": [
+              "把上下文窗口提升到 100 万 token，可直接放入整本书",
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段"
+            ],
+            "strength": 0.65
+          },
+          {
+            "source": "e4",
+            "target": "e7",
+            "kind": "related",
+            "reason": "线索栏自我提问与主动回忆提升记忆属同一学习机制",
+            "evidence": [
+              "课后用线索栏自我提问",
+              "主动回忆比重复阅读更能提升长期记忆"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "f3",
+            "target": "b1",
+            "kind": "related",
+            "reason": "上下文窗口扩大但中间信息利用率下降，构成补充",
+            "evidence": [
+              "把上下文窗口提升到 100 万 token，可直接放入整本书",
+              "长上下文模型对位于中间位置的信息利用率显著下降"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "e7",
+            "target": "e6",
+            "kind": "related",
+            "reason": "主动回忆与间隔重复均为提升长期记忆的学习策略",
+            "evidence": [
+              "主动回忆比重复阅读更能提升长期记忆，测验本身就是学习",
+              "把复习分散到多天进行，长期保持率显著优于集中突击"
+            ],
+            "strength": 0.55
+          },
+          {
+            "source": "e2",
+            "target": "e6",
+            "kind": "related",
+            "reason": "睡眠巩固记忆与间隔重复均涉及长期记忆保持",
+            "evidence": [
+              "深睡阶段对陈述性记忆的巩固起关键作用",
+              "长期保持率显著优于集中突击"
+            ],
+            "strength": 0.5
+          }
+        ]
+      },
+      {
+        "order": [
+          "a1",
+          "b1",
+          "c1",
+          "d1",
+          "e1",
+          "e3",
+          "e5",
+          "e7",
+          "f2",
+          "f4",
+          "a2",
+          "b2",
+          "c2",
+          "d2",
+          "e2",
+          "e4",
+          "e6",
+          "f1",
+          "f3",
+          "f5"
+        ],
+        "relations": [
+          {
+            "source": "c1",
+            "target": "c2",
+            "kind": "duplicates",
+            "reason": "同一报告对试点收益比例的正反两面表述",
+            "evidence": [
+              "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响",
+              "只有约 5% 的试点带来了可测量的收益"
+            ],
+            "strength": 0.9
+          },
+          {
+            "source": "f1",
+            "target": "f2",
+            "kind": "supports",
+            "reason": "MCP接入实践以适配工作量下降印证协议统一连接的价值",
+            "evidence": [
+              "统一了 AI 助手与外部数据源的连接方式，替代每家自写的适配器",
+              "工具调用的适配工作量从 N×M 降到 N+M"
+            ],
+            "strength": 0.8
+          },
+          {
+            "source": "d1",
+            "target": "d2",
+            "kind": "supports",
+            "reason": "客服落地实践以准确率提升印证RAG优于纯参数化模型",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型",
+              "客服问答的事实准确率提升，编造回答的比例下降"
+            ],
+            "strength": 0.75
+          },
+          {
+            "source": "a1",
+            "target": "a2",
+            "kind": "related",
+            "reason": "同为AI编程工具对照实验，但人群任务不同且结论方向相反",
+            "evidence": [
+              "使用 Copilot 的任务完成时间比对照组缩短 55.8%",
+              "使用 AI 工具，完成时间反而增加 19%"
+            ],
+            "scope": {
+              "population": "different",
+              "task": "different",
+              "metric": "same",
+              "period": "unknown"
+            },
+            "strength": 0.7
+          },
+          {
+            "source": "b2",
+            "target": "f4",
+            "kind": "related",
+            "reason": "长上下文替代RAG的主张与批量场景成本更高的观察互为补充",
+            "evidence": [
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段",
+              "长上下文方案的推理成本明显高于向量检索加片段注入"
+            ],
+            "strength": 0.7
+          },
+          {
+            "source": "f3",
+            "target": "b2",
+            "kind": "related",
+            "reason": "百万级上下文使全文放入成为可能，支撑长上下文替代RAG的主张",
+            "evidence": [
+              "新一代模型把上下文窗口提升到 100 万 token，可直接放入整本书",
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段"
+            ],
+            "strength": 0.65
+          },
+          {
+            "source": "e4",
+            "target": "e7",
+            "kind": "related",
+            "reason": "线索栏自我提问与主动回忆提升记忆是同一学习原理的不同侧面",
+            "evidence": [
+              "课后用线索栏自我提问",
+              "主动回忆比重复阅读更能提升长期记忆"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "f3",
+            "target": "b1",
+            "kind": "related",
+            "reason": "长上下文窗口扩大与中间信息利用率下降是同一主题的不同侧面",
+            "evidence": [
+              "新一代模型把上下文窗口提升到 100 万 token",
+              "长上下文模型对位于中间位置的信息利用率显著下降"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "e7",
+            "target": "e6",
+            "kind": "related",
+            "reason": "主动回忆与间隔重复都是提升长期记忆的学习策略",
+            "evidence": [
+              "主动回忆比重复阅读更能提升长期记忆",
+              "把复习分散到多天进行，长期保持率显著优于集中突击"
+            ],
+            "strength": 0.55
+          },
+          {
+            "source": "e2",
+            "target": "e6",
+            "kind": "related",
+            "reason": "睡眠巩固记忆与间隔重复分散复习都涉及长期记忆保持",
+            "evidence": [
+              "深睡阶段对陈述性记忆的巩固起关键作用",
+              "把复习分散到多天进行，长期保持率显著优于集中突击"
+            ],
+            "strength": 0.5
+          }
+        ]
+      }
+    ],
+    "previous": [
+      {
+        "order": [
+          "a1",
+          "a2",
+          "b1",
+          "b2",
+          "c1",
+          "c2",
+          "d1",
+          "d2",
+          "e1",
+          "e2",
+          "e3",
+          "e4",
+          "e5",
+          "e6",
+          "e7",
+          "f1",
+          "f2",
+          "f3",
+          "f4",
+          "f5"
+        ],
+        "relations": [
+          {
+            "source": "a1",
+            "target": "a2",
+            "kind": "related",
+            "reason": "同为AI编程效率实验，但人群任务不同且结论相反",
+            "evidence": [
+              "使用 Copilot 的任务完成时间比对照组缩短 55.8%",
+              "完成时间反而增加 19%"
+            ],
+            "scope": {
+              "population": "different",
+              "task": "different",
+              "metric": "same",
+              "period": "unknown"
+            },
+            "strength": 0.6
+          },
+          {
+            "source": "b1",
+            "target": "b2",
+            "kind": "related",
+            "evidence": [
+              "长上下文模型对位于中间位置的信息利用率显著下降",
+              "把全文放进上下文足以替代 RAG"
+            ],
+            "scope": {
+              "population": "unknown",
+              "task": "unknown",
+              "metric": "unknown",
+              "period": "unknown"
+            },
+            "reason": "适用条件不明确，暂不判定矛盾",
+            "strength": 0.7
+          },
+          {
+            "source": "b2",
+            "target": "f4",
+            "kind": "related",
+            "reason": "长上下文替代RAG的主张与长上下文成本更高互为补充",
+            "evidence": [
+              "把全文放进上下文足以替代 RAG",
+              "长上下文方案的推理成本明显高于向量检索加片段注入"
+            ],
+            "strength": 0.55
+          },
+          {
+            "source": "c1",
+            "target": "c2",
+            "kind": "duplicates",
+            "reason": "同一报告对试点无收益与有收益比例的互补表述",
+            "evidence": [
+              "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响",
+              "只有约 5% 的试点带来了可测量的收益"
+            ],
+            "strength": 0.85
+          },
+          {
+            "source": "d1",
+            "target": "d2",
+            "kind": "supports",
+            "reason": "RAG论文结论被客服落地实践的事实准确率提升所印证",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型",
+              "客服问答的事实准确率提升，编造回答的比例下降"
+            ],
+            "strength": 0.7
+          },
+          {
+            "source": "d1",
+            "target": "b2",
+            "kind": "related",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型",
+              "把全文放进上下文足以替代 RAG"
+            ],
+            "scope": {
+              "population": "unknown",
+              "task": "unknown",
+              "metric": "unknown",
+              "period": "unknown"
+            },
+            "reason": "适用条件不明确，暂不判定矛盾",
+            "strength": 0.55
+          },
+          {
+            "source": "e6",
+            "target": "e7",
+            "kind": "related",
+            "reason": "间隔重复与测试效应都提升长期记忆，属不同侧面",
+            "evidence": [
+              "长期保持率显著优于集中突击",
+              "主动回忆比重复阅读更能提升长期记忆"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "e2",
+            "target": "e7",
+            "kind": "related",
+            "reason": "深睡巩固记忆与主动回忆提升长期记忆同属记忆保持机制",
+            "evidence": [
+              "深睡阶段对陈述性记忆的巩固起关键作用",
+              "主动回忆比重复阅读更能提升长期记忆"
+            ],
+            "strength": 0.5
+          },
+          {
+            "source": "f1",
+            "target": "f2",
+            "kind": "supports",
+            "reason": "MCP统一连接方式的说法被适配工作量从N×M降到N+M印证",
+            "evidence": [
+              "统一了 AI 助手与外部数据源的连接方式",
+              "工具调用的适配工作量从 N×M 降到 N+M"
+            ],
+            "strength": 0.75
+          },
+          {
+            "source": "f3",
+            "target": "f4",
+            "kind": "related",
+            "reason": "百万上下文能力与长上下文推理成本高是同一主题的两面",
+            "evidence": [
+              "把上下文窗口提升到 100 万 token",
+              "长上下文方案的推理成本明显高于向量检索加片段注入"
+            ],
+            "strength": 0.55
+          },
+          {
+            "source": "f3",
+            "target": "b1",
+            "kind": "related",
+            "reason": "上下文窗口扩大但中间信息利用率下降，互为补充",
+            "evidence": [
+              "把上下文窗口提升到 100 万 token",
+              "对位于中间位置的信息利用率显著下降"
+            ],
+            "strength": 0.5
+          }
+        ]
+      },
+      {
+        "order": [
+          "f5",
+          "f4",
+          "f3",
+          "f2",
+          "f1",
+          "e7",
+          "e6",
+          "e5",
+          "e4",
+          "e3",
+          "e2",
+          "e1",
+          "d2",
+          "d1",
+          "c2",
+          "c1",
+          "b2",
+          "b1",
+          "a2",
+          "a1"
+        ],
+        "relations": [
+          {
+            "source": "f1",
+            "target": "f2",
+            "kind": "supports",
+            "reason": "MCP 统一连接方式，实践显示适配工作量从 N×M 降到 N+M",
+            "evidence": [
+              "模型上下文协议统一了 AI 助手与外部数据源的连接方式，替代每家自写的适配器",
+              "某公司把三个内部系统接入 MCP 后，工具调用的适配工作量从 N×M 降到 N+M"
+            ],
+            "strength": 0.8
+          },
+          {
+            "source": "f4",
+            "target": "f3",
+            "kind": "related",
+            "reason": "长上下文成本高，与百万上下文能力形成成本与能力对照",
+            "evidence": [
+              "在批量检索场景下，长上下文方案的推理成本明显高于向量检索加片段注入",
+              "新一代模型把上下文窗口提升到 100 万 token，可直接放入整本书"
+            ],
+            "strength": 0.55
+          },
+          {
+            "source": "f4",
+            "target": "b2",
+            "kind": "related",
+            "reason": "长上下文成本高，与长上下文够用论的成本优化说法互补",
+            "evidence": [
+              "长上下文方案的推理成本明显高于向量检索加片段注入",
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "f3",
+            "target": "b1",
+            "kind": "related",
+            "reason": "窗口足够大但中间信息利用率下降，补充长上下文局限",
+            "evidence": [
+              "新一代模型把上下文窗口提升到 100 万 token，可直接放入整本书",
+              "长上下文模型对位于中间位置的信息利用率显著下降，即使上下文窗口足够"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "b2",
+            "target": "b1",
+            "kind": "related",
+            "evidence": [
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段",
+              "长上下文模型对位于中间位置的信息利用率显著下降，即使上下文窗口足够"
+            ],
+            "scope": {
+              "population": "unknown",
+              "task": "different",
+              "metric": "unknown",
+              "period": "unknown"
+            },
+            "reason": "适用条件不同，请分别核对研究范围",
+            "strength": 0.7
+          },
+          {
+            "source": "d1",
+            "target": "d2",
+            "kind": "supports",
+            "reason": "原始论文称RAG优于纯参数模型，实践显示事实准确率提升",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型，并让引用出处成为可能",
+              "某团队接入检索增强后，客服问答的事实准确率提升，编造回答的比例下降"
+            ],
+            "strength": 0.75
+          },
+          {
+            "source": "d1",
+            "target": "b2",
+            "kind": "related",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型，并让引用出处成为可能",
+              "在单文档、单次任务的场景下，把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段"
+            ],
+            "scope": {
+              "population": "unknown",
+              "task": "different",
+              "metric": "unknown",
+              "period": "unknown"
+            },
+            "reason": "适用条件不同，请分别核对研究范围",
+            "strength": 0.6
+          },
+          {
+            "source": "c1",
+            "target": "c2",
+            "kind": "related",
+            "reason": "同一报告补充说法，95%无收益与约5%有收益相互印证",
+            "evidence": [
+              "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响",
+              "该报告同时指出，只有约 5% 的试点带来了可测量的收益"
+            ],
+            "strength": 0.7
+          },
+          {
+            "source": "a1",
+            "target": "a2",
+            "kind": "related",
+            "reason": "两项AI编程实验结论相反，但任务与人群不同",
+            "evidence": [
+              "使用 Copilot 的任务完成时间比对照组缩短 55.8%。样本是在线编程任务",
+              "资深开源开发者在真实仓库任务中使用 AI 工具，完成时间反而增加 19%"
+            ],
+            "scope": {
+              "population": "different",
+              "task": "different",
+              "metric": "same",
+              "period": "unknown"
+            },
+            "strength": 0.65
+          },
+          {
+            "source": "e7",
+            "target": "e6",
+            "kind": "related",
+            "reason": "主动回忆与间隔重复都提升长期记忆，属不同学习策略",
+            "evidence": [
+              "主动回忆比重复阅读更能提升长期记忆，测验本身就是学习",
+              "把复习分散到多天进行，长期保持率显著优于集中突击"
+            ],
+            "strength": 0.55
+          },
+          {
+            "source": "e7",
+            "target": "e2",
+            "kind": "related",
+            "reason": "主动回忆提升长期记忆，深睡巩固陈述性记忆，互为补充",
+            "evidence": [
+              "主动回忆比重复阅读更能提升长期记忆，测验本身就是学习",
+              "深睡阶段对陈述性记忆的巩固起关键作用，睡眠剥夺会削弱回忆表现"
+            ],
+            "strength": 0.5
+          },
+          {
+            "source": "e5",
+            "target": "e4",
+            "kind": "related",
+            "reason": "费曼技巧讲给外行，康奈尔笔记用线索栏自我提问",
+            "evidence": [
+              "用尽量简单的语言把概念讲给外行，讲不通的地方就是理解的缺口",
+              "把页面分为线索、笔记、总结三栏，课后用线索栏自我提问"
+            ],
+            "strength": 0.5
+          }
+        ]
+      },
+      {
+        "order": [
+          "a1",
+          "b1",
+          "c1",
+          "d1",
+          "e1",
+          "e3",
+          "e5",
+          "e7",
+          "f2",
+          "f4",
+          "a2",
+          "b2",
+          "c2",
+          "d2",
+          "e2",
+          "e4",
+          "e6",
+          "f1",
+          "f3",
+          "f5"
+        ],
+        "relations": [
+          {
+            "source": "a1",
+            "target": "a2",
+            "kind": "related",
+            "reason": "同为AI编程工具对照实验，但人群任务与结果方向不同",
+            "evidence": [
+              "使用 Copilot 的任务完成时间比对照组缩短 55.8%",
+              "使用 AI 工具，完成时间反而增加 19%"
+            ],
+            "scope": {
+              "population": "different",
+              "task": "different",
+              "metric": "same",
+              "period": "unknown"
+            },
+            "strength": 0.7
+          },
+          {
+            "source": "c1",
+            "target": "c2",
+            "kind": "duplicates",
+            "reason": "同一报告对试点收益比例的正反两种表述",
+            "evidence": [
+              "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响",
+              "只有约 5% 的试点带来了可测量的收益"
+            ],
+            "strength": 0.9
+          },
+          {
+            "source": "d1",
+            "target": "d2",
+            "kind": "supports",
+            "reason": "落地实践验证了RAG提升事实准确率并减少编造",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型",
+              "客服问答的事实准确率提升，编造回答的比例下降"
+            ],
+            "strength": 0.75
+          },
+          {
+            "source": "d1",
+            "target": "b2",
+            "kind": "related",
+            "reason": "RAG优势与单文档场景下可被长上下文替代的补充观点",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型",
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "f1",
+            "target": "f2",
+            "kind": "supports",
+            "reason": "MCP统一连接方式，实践显示适配工作量从N×M降到N+M",
+            "evidence": [
+              "统一了 AI 助手与外部数据源的连接方式，替代每家自写的适配器",
+              "工具调用的适配工作量从 N×M 降到 N+M"
+            ],
+            "strength": 0.8
+          },
+          {
+            "source": "f4",
+            "target": "b2",
+            "kind": "related",
+            "reason": "长上下文成本高于向量检索，补充RAG作为成本优化手段",
+            "evidence": [
+              "长上下文方案的推理成本明显高于向量检索加片段注入",
+              "RAG 会退化为成本优化手段"
+            ],
+            "strength": 0.55
+          },
+          {
+            "source": "e7",
+            "target": "e6",
+            "kind": "related",
+            "reason": "主动回忆与间隔重复均提升长期记忆保持",
+            "evidence": [
+              "主动回忆比重复阅读更能提升长期记忆，测验本身就是学习",
+              "把复习分散到多天进行，长期保持率显著优于集中突击"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "e2",
+            "target": "e7",
+            "kind": "related",
+            "reason": "睡眠巩固记忆与主动回忆提升长期记忆互为补充",
+            "evidence": [
+              "深睡阶段对陈述性记忆的巩固起关键作用",
+              "主动回忆比重复阅读更能提升长期记忆"
+            ],
+            "strength": 0.5
+          }
+        ]
+      }
+    ],
+    "alternative": [
+      {
+        "order": [
+          "a1",
+          "a2",
+          "b1",
+          "b2",
+          "c1",
+          "c2",
+          "d1",
+          "d2",
+          "e1",
+          "e2",
+          "e3",
+          "e4",
+          "e5",
+          "e6",
+          "e7",
+          "f1",
+          "f2",
+          "f3",
+          "f4",
+          "f5"
+        ],
+        "relations": [
+          {
+            "source": "c1",
+            "target": "c2",
+            "kind": "duplicates",
+            "reason": "同一报告对试点收益比例的正反两种表述",
+            "evidence": [
+              "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响",
+              "只有约 5% 的试点带来了可测量的收益"
+            ],
+            "strength": 0.9
+          },
+          {
+            "source": "f1",
+            "target": "f2",
+            "kind": "supports",
+            "reason": "MCP统一连接方式，实践显示适配工作量从N×M降到N+M",
+            "evidence": [
+              "模型上下文协议统一了 AI 助手与外部数据源的连接方式",
+              "工具调用的适配工作量从 N×M 降到 N+M"
+            ],
+            "strength": 0.78
+          },
+          {
+            "source": "d1",
+            "target": "d2",
+            "kind": "supports",
+            "reason": "RAG论文称检索增强优于纯参数模型，实践显示事实准确率提升",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型",
+              "客服问答的事实准确率提升，编造回答的比例下降"
+            ],
+            "strength": 0.75
+          },
+          {
+            "source": "a1",
+            "target": "a2",
+            "kind": "related",
+            "reason": "同为AI编程工具对任务完成时间的影响，结论方向相反",
+            "evidence": [
+              "使用 Copilot 的任务完成时间比对照组缩短 55.8%",
+              "使用 AI 工具，完成时间反而增加 19%"
+            ],
+            "scope": {
+              "population": "different",
+              "task": "different",
+              "metric": "same",
+              "period": "unknown"
+            },
+            "strength": 0.72
+          },
+          {
+            "source": "b2",
+            "target": "f4",
+            "kind": "related",
+            "reason": "长上下文能否替代RAG与长上下文成本高于向量检索的讨论",
+            "evidence": [
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段",
+              "长上下文方案的推理成本明显高于向量检索加片段注入"
+            ],
+            "strength": 0.68
+          },
+          {
+            "source": "e7",
+            "target": "e6",
+            "kind": "related",
+            "reason": "主动回忆与间隔重复都涉及提升长期记忆保持",
+            "evidence": [
+              "主动回忆比重复阅读更能提升长期记忆",
+              "把复习分散到多天进行，长期保持率显著优于集中突击"
+            ],
+            "strength": 0.62
+          },
+          {
+            "source": "f3",
+            "target": "b1",
+            "kind": "related",
+            "reason": "长上下文窗口扩大与中间信息利用率下降共同涉及长上下文利用",
+            "evidence": [
+              "新一代模型把上下文窗口提升到 100 万 token",
+              "长上下文模型对位于中间位置的信息利用率显著下降"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "e4",
+            "target": "e5",
+            "kind": "related",
+            "reason": "线索栏自我提问与讲给外行都用于检验理解缺口",
+            "evidence": [
+              "课后用线索栏自我提问",
+              "讲不通的地方就是理解的缺口"
+            ],
+            "strength": 0.5
+          }
+        ]
+      },
+      {
+        "order": [
+          "f5",
+          "f4",
+          "f3",
+          "f2",
+          "f1",
+          "e7",
+          "e6",
+          "e5",
+          "e4",
+          "e3",
+          "e2",
+          "e1",
+          "d2",
+          "d1",
+          "c2",
+          "c1",
+          "b2",
+          "b1",
+          "a2",
+          "a1"
+        ],
+        "relations": [
+          {
+            "source": "c1",
+            "target": "c2",
+            "kind": "duplicates",
+            "reason": "同一报告对试点收益比例的正反两种表述",
+            "evidence": [
+              "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响",
+              "只有约 5% 的试点带来了可测量的收益"
+            ],
+            "strength": 0.9
+          },
+          {
+            "source": "f1",
+            "target": "f2",
+            "kind": "supports",
+            "reason": "MCP统一连接方式，实践显示适配工作量从N×M降到N+M",
+            "evidence": [
+              "模型上下文协议统一了 AI 助手与外部数据源的连接方式",
+              "工具调用的适配工作量从 N×M 降到 N+M"
+            ],
+            "strength": 0.75
+          },
+          {
+            "source": "a1",
+            "target": "a2",
+            "kind": "related",
+            "reason": "同为AI编程工具对任务完成时间的影响，结论方向相反",
+            "evidence": [
+              "使用 Copilot 的任务完成时间比对照组缩短 55.8%",
+              "使用 AI 工具，完成时间反而增加 19%"
+            ],
+            "scope": {
+              "population": "different",
+              "task": "different",
+              "metric": "same",
+              "period": "unknown"
+            },
+            "strength": 0.7
+          },
+          {
+            "source": "b2",
+            "target": "f4",
+            "kind": "related",
+            "reason": "长上下文与RAG的取舍，成本角度给出不同条件",
+            "evidence": [
+              "RAG 会退化为成本优化手段",
+              "长上下文方案的推理成本明显高于向量检索加片段注入"
+            ],
+            "strength": 0.7
+          },
+          {
+            "source": "d1",
+            "target": "d2",
+            "kind": "supports",
+            "reason": "RAG论文称优于纯参数模型，实践显示事实准确率提升",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型",
+              "客服问答的事实准确率提升，编造回答的比例下降"
+            ],
+            "strength": 0.7
+          },
+          {
+            "source": "f3",
+            "target": "b2",
+            "kind": "related",
+            "reason": "长上下文能否替代RAG的同一问题",
+            "evidence": [
+              "新一代模型把上下文窗口提升到 100 万 token",
+              "把全文放进上下文足以替代 RAG"
+            ],
+            "strength": 0.65
+          },
+          {
+            "source": "e7",
+            "target": "e6",
+            "kind": "related",
+            "reason": "主动回忆与间隔重复都针对长期记忆保持",
+            "evidence": [
+              "主动回忆比重复阅读更能提升长期记忆",
+              "把复习分散到多天进行，长期保持率显著优于集中突击"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "f3",
+            "target": "b1",
+            "kind": "related",
+            "reason": "长上下文窗口扩大后中间信息利用率下降的问题",
+            "evidence": [
+              "新一代模型把上下文窗口提升到 100 万 token",
+              "长上下文模型对位于中间位置的信息利用率显著下降"
+            ],
+            "strength": 0.6
+          },
+          {
+            "source": "e4",
+            "target": "e7",
+            "kind": "related",
+            "reason": "线索栏自我提问与主动回忆提升记忆的共同问题",
+            "evidence": [
+              "课后用线索栏自我提问",
+              "主动回忆比重复阅读更能提升长期记忆"
+            ],
+            "strength": 0.55
+          },
+          {
+            "source": "e7",
+            "target": "e5",
+            "kind": "related",
+            "reason": "费曼技巧讲给外行与主动回忆都靠输出检验理解",
+            "evidence": [
+              "测验本身就是学习",
+              "用尽量简单的语言把概念讲给外行"
+            ],
+            "strength": 0.5
+          },
+          {
+            "source": "e2",
+            "target": "e6",
+            "kind": "related",
+            "reason": "睡眠巩固与间隔复习都涉及长期记忆保持",
+            "evidence": [
+              "深睡阶段对陈述性记忆的巩固起关键作用",
+              "长期保持率显著优于集中突击"
+            ],
+            "strength": 0.5
+          }
+        ]
+      },
+      {
+        "order": [
+          "a1",
+          "b1",
+          "c1",
+          "d1",
+          "e1",
+          "e3",
+          "e5",
+          "e7",
+          "f2",
+          "f4",
+          "a2",
+          "b2",
+          "c2",
+          "d2",
+          "e2",
+          "e4",
+          "e6",
+          "f1",
+          "f3",
+          "f5"
+        ],
+        "relations": [
+          {
+            "source": "c1",
+            "target": "c2",
+            "kind": "duplicates",
+            "reason": "同一报告对试点收益比例的正反两种表述",
+            "evidence": [
+              "约 95% 的企业生成式 AI 试点没有产生可衡量的损益影响",
+              "只有约 5% 的试点带来了可测量的收益"
+            ],
+            "strength": 0.9
+          },
+          {
+            "source": "f1",
+            "target": "f2",
+            "kind": "supports",
+            "reason": "MCP统一连接方式，实践显示适配工作量从N×M降到N+M",
+            "evidence": [
+              "模型上下文协议统一了 AI 助手与外部数据源的连接方式",
+              "工具调用的适配工作量从 N×M 降到 N+M"
+            ],
+            "strength": 0.78
+          },
+          {
+            "source": "d1",
+            "target": "d2",
+            "kind": "supports",
+            "reason": "RAG论文称优于纯参数化模型，实践显示事实准确率提升",
+            "evidence": [
+              "检索增强生成在知识密集型任务上显著优于纯参数化模型",
+              "客服问答的事实准确率提升，编造回答的比例下降"
+            ],
+            "strength": 0.75
+          },
+          {
+            "source": "a1",
+            "target": "a2",
+            "kind": "related",
+            "reason": "同为AI编程工具对任务完成时间的影响，但人群与任务不同",
+            "evidence": [
+              "使用 Copilot 的任务完成时间比对照组缩短 55.8%",
+              "使用 AI 工具，完成时间反而增加 19%"
+            ],
+            "scope": {
+              "population": "different",
+              "task": "different",
+              "metric": "same",
+              "period": "unknown"
+            },
+            "strength": 0.72
+          },
+          {
+            "source": "b2",
+            "target": "f4",
+            "kind": "related",
+            "reason": "长上下文与RAG的取舍，一方称可替代，一方称成本更高",
+            "evidence": [
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段",
+              "长上下文方案的推理成本明显高于向量检索加片段注入"
+            ],
+            "strength": 0.7
+          },
+          {
+            "source": "f3",
+            "target": "b2",
+            "kind": "related",
+            "reason": "长上下文窗口扩大后能否替代RAG的同一问题",
+            "evidence": [
+              "新一代模型把上下文窗口提升到 100 万 token",
+              "把全文放进上下文足以替代 RAG，RAG 会退化为成本优化手段"
+            ],
+            "strength": 0.68
+          },
+          {
+            "source": "e7",
+            "target": "e6",
+            "kind": "related",
+            "reason": "主动回忆与间隔重复都针对长期记忆保持",
+            "evidence": [
+              "主动回忆比重复阅读更能提升长期记忆",
+              "把复习分散到多天进行，长期保持率显著优于集中突击"
+            ],
+            "strength": 0.66
+          },
+          {
+            "source": "f3",
+            "target": "b1",
+            "kind": "related",
+            "reason": "上下文窗口扩大后中间信息利用率下降的问题",
+            "evidence": [
+              "新一代模型把上下文窗口提升到 100 万 token",
+              "长上下文模型对位于中间位置的信息利用率显著下降"
+            ],
+            "strength": 0.62
+          },
+          {
+            "source": "e4",
+            "target": "e7",
+            "kind": "related",
+            "reason": "康奈尔笔记法用线索栏自我提问，与主动回忆同属提取练习",
+            "evidence": [
+              "课后用线索栏自我提问",
+              "主动回忆比重复阅读更能提升长期记忆"
+            ],
+            "strength": 0.55
+          },
+          {
+            "source": "e2",
+            "target": "e6",
+            "kind": "related",
+            "reason": "睡眠巩固与间隔重复都涉及记忆的长期保持",
+            "evidence": [
+              "深睡阶段对陈述性记忆的巩固起关键作用",
+              "长期保持率显著优于集中突击"
+            ],
+            "strength": 0.5
+          }
+        ]
+      }
+    ]
+  },
+  "controls": {
+    "documents": {
+      "x1": "批号 L17 的 2025 年 3 月封存终表显示，全部 100 件中恰有 12 件不合格。",
+      "x2": "批号 L17 的 2025 年 3 月同一封存终表显示，全部 100 件中恰有 18 件不合格。",
+      "x3": "2025 年 8 月 9 日，青湖东桥全天禁止机动车通行。",
+      "x4": "青湖东桥于 2025 年 8 月 9 日全天封闭机动车交通。",
+      "x5": "雨量站 Q 在 2025 年 9 月 1 日的累计降水超过 50 毫米。",
+      "x6": "雨量站 Q 在 2025 年 9 月 1 日前十二小时和后十二小时分别测得降水 30 和 26 毫米。",
+      "x7": "这批月季采用扦插繁殖。",
+      "x8": "钢琴练习使用节拍器。"
+    },
+    "labels": [
+      [
+        "x1",
+        "x2",
+        "contradicts"
+      ],
+      [
+        "x3",
+        "x4",
+        "duplicates"
+      ],
+      [
+        "x5",
+        "x6",
+        "supports"
+      ],
+      [
+        "x7",
+        "x8",
+        "none"
+      ]
+    ],
+    "runs": [
+      {
+        "order": [
+          "x1",
+          "x2",
+          "x3",
+          "x4",
+          "x5",
+          "x6",
+          "x7",
+          "x8"
+        ],
+        "relations": [
+          {
+            "source": "x2",
+            "target": "x1",
+            "kind": "contradicts",
+            "reason": "模型提示两处说法可能冲突，请对照双方原文核实条件和结论。",
+            "evidence": [
+              "全部 100 件中恰有 18 件不合格。",
+              "全部 100 件中恰有 12 件不合格。"
+            ],
+            "scope": {
+              "population": "same",
+              "task": "same",
+              "metric": "same",
+              "period": "same"
+            },
+            "strength": 0.9
+          },
+          {
+            "source": "x3",
+            "target": "x4",
+            "kind": "duplicates",
+            "reason": "同一桥梁同一日期全天禁行机动车",
+            "evidence": [
+              "2025 年 8 月 9 日，青湖东桥全天禁止机动车通行。",
+              "青湖东桥于 2025 年 8 月 9 日全天封闭机动车交通。"
+            ],
+            "strength": 0.95
+          },
+          {
+            "source": "x6",
+            "target": "x5",
+            "kind": "supports",
+            "reason": "前后十二小时30与26毫米合计56毫米，支持超50毫米",
+            "evidence": [
+              "前十二小时和后十二小时分别测得降水 30 和 26 毫米。",
+              "雨量站 Q 在 2025 年 9 月 1 日的累计降水超过 50 毫米。"
+            ],
+            "strength": 0.85
+          }
+        ]
+      },
+      {
+        "order": [
+          "x8",
+          "x7",
+          "x6",
+          "x5",
+          "x4",
+          "x3",
+          "x2",
+          "x1"
+        ],
+        "relations": [
+          {
+            "source": "x2",
+            "target": "x1",
+            "kind": "contradicts",
+            "reason": "模型提示两处说法可能冲突，请对照双方原文核实条件和结论。",
+            "evidence": [
+              "全部 100 件中恰有 18 件不合格。",
+              "全部 100 件中恰有 12 件不合格。"
+            ],
+            "scope": {
+              "population": "same",
+              "task": "same",
+              "metric": "same",
+              "period": "same"
+            },
+            "strength": 0.9
+          },
+          {
+            "source": "x3",
+            "target": "x4",
+            "kind": "duplicates",
+            "reason": "同为青湖东桥8月9日全天禁机动车通行",
+            "evidence": [
+              "2025 年 8 月 9 日，青湖东桥全天禁止机动车通行。",
+              "青湖东桥于 2025 年 8 月 9 日全天封闭机动车交通。"
+            ],
+            "strength": 0.95
+          },
+          {
+            "source": "x6",
+            "target": "x5",
+            "kind": "supports",
+            "reason": "前后十二小时30与26毫米合计56毫米，支持超50毫米",
+            "evidence": [
+              "前十二小时和后十二小时分别测得降水 30 和 26 毫米。",
+              "雨量站 Q 在 2025 年 9 月 1 日的累计降水超过 50 毫米。"
+            ],
+            "strength": 0.8
+          }
+        ]
+      },
+      {
+        "order": [
+          "x1",
+          "x3",
+          "x5",
+          "x7",
+          "x2",
+          "x4",
+          "x6",
+          "x8"
+        ],
+        "relations": [
+          {
+            "source": "x2",
+            "target": "x1",
+            "kind": "contradicts",
+            "reason": "模型提示两处说法可能冲突，请对照双方原文核实条件和结论。",
+            "evidence": [
+              "全部 100 件中恰有 18 件不合格。",
+              "全部 100 件中恰有 12 件不合格。"
+            ],
+            "scope": {
+              "population": "same",
+              "task": "same",
+              "metric": "same",
+              "period": "same"
+            },
+            "strength": 0.9
+          },
+          {
+            "source": "x3",
+            "target": "x4",
+            "kind": "duplicates",
+            "reason": "同为青湖东桥8月9日全天禁机动车通行",
+            "evidence": [
+              "2025 年 8 月 9 日，青湖东桥全天禁止机动车通行。",
+              "青湖东桥于 2025 年 8 月 9 日全天封闭机动车交通。"
+            ],
+            "strength": 0.95
+          },
+          {
+            "source": "x6",
+            "target": "x5",
+            "kind": "supports",
+            "reason": "前后十二小时30与26毫米合计56毫米，支持超50毫米",
+            "evidence": [
+              "前十二小时和后十二小时分别测得降水 30 和 26 毫米。",
+              "雨量站 Q 在 2025 年 9 月 1 日的累计降水超过 50 毫米。"
+            ],
+            "strength": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  "claims": [
+    {
+      "question": "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟缩短至 8 分钟。",
+      "materials": [
+        "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟缩短至 8 分钟。本次调查未统计周末。",
+        "2025 年 6 月，莲湖站工作日平均候车时间从 9 分钟增加至 11 分钟。本次调查未统计周末。",
+        "2025 年 7 月，河湾站工作日平均候车时间的目标是 6 分钟。尚无七月实测结果。"
+      ],
+      "expected": "supported",
+      "verdict": "supported",
+      "evidence": [
+        {
+          "source": 1,
+          "quote": "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟缩短至 8 分钟。"
+        }
+      ]
+    },
+    {
+      "question": "2025 年 6 月，莲湖站工作日平均候车时间从 9 分钟增加至 11 分钟。",
+      "materials": [
+        "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟缩短至 8 分钟。本次调查未统计周末。",
+        "2025 年 6 月，莲湖站工作日平均候车时间从 9 分钟增加至 11 分钟。本次调查未统计周末。",
+        "2025 年 7 月，河湾站工作日平均候车时间的目标是 6 分钟。尚无七月实测结果。"
+      ],
+      "expected": "supported",
+      "verdict": "supported",
+      "evidence": [
+        {
+          "source": 2,
+          "quote": "2025 年 6 月，莲湖站工作日平均候车时间从 9 分钟增加至 11 分钟。"
+        }
+      ]
+    },
+    {
+      "question": "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟增加至 15 分钟。",
+      "materials": [
+        "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟缩短至 8 分钟。本次调查未统计周末。",
+        "2025 年 6 月，莲湖站工作日平均候车时间从 9 分钟增加至 11 分钟。本次调查未统计周末。",
+        "2025 年 7 月，河湾站工作日平均候车时间的目标是 6 分钟。尚无七月实测结果。"
+      ],
+      "expected": "opposed",
+      "verdict": "opposed",
+      "evidence": [
+        {
+          "source": 1,
+          "quote": "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟缩短至 8 分钟。"
+        }
+      ]
+    },
+    {
+      "question": "2025 年 6 月，莲湖站工作日平均候车时间从 9 分钟缩短至 5 分钟。",
+      "materials": [
+        "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟缩短至 8 分钟。本次调查未统计周末。",
+        "2025 年 6 月，莲湖站工作日平均候车时间从 9 分钟增加至 11 分钟。本次调查未统计周末。",
+        "2025 年 7 月，河湾站工作日平均候车时间的目标是 6 分钟。尚无七月实测结果。"
+      ],
+      "expected": "opposed",
+      "verdict": "opposed",
+      "evidence": [
+        {
+          "source": 2,
+          "quote": "2025 年 6 月，莲湖站工作日平均候车时间从 9 分钟增加至 11 分钟。"
+        }
+      ]
+    },
+    {
+      "question": "2025 年 6 月，河湾站周末平均候车时间为 8 分钟。",
+      "materials": [
+        "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟缩短至 8 分钟。本次调查未统计周末。",
+        "2025 年 6 月，莲湖站工作日平均候车时间从 9 分钟增加至 11 分钟。本次调查未统计周末。",
+        "2025 年 7 月，河湾站工作日平均候车时间的目标是 6 分钟。尚无七月实测结果。"
+      ],
+      "expected": "insufficient",
+      "verdict": "insufficient",
+      "evidence": [
+        {
+          "source": 1,
+          "quote": "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟缩短至 8 分钟。本次调查未统计周末。"
+        }
+      ]
+    },
+    {
+      "question": "2025 年 7 月，河湾站工作日平均候车时间的实测值为 6 分钟。",
+      "materials": [
+        "2025 年 6 月，河湾站工作日平均候车时间从 12 分钟缩短至 8 分钟。本次调查未统计周末。",
+        "2025 年 6 月，莲湖站工作日平均候车时间从 9 分钟增加至 11 分钟。本次调查未统计周末。",
+        "2025 年 7 月，河湾站工作日平均候车时间的目标是 6 分钟。尚无七月实测结果。"
+      ],
+      "expected": "insufficient",
+      "verdict": "insufficient",
+      "evidence": [
+        {
+          "source": 3,
+          "quote": "2025 年 7 月，河湾站工作日平均候车时间的目标是 6 分钟。尚无七月实测结果。"
+        }
+      ]
+    }
+  ]
+}

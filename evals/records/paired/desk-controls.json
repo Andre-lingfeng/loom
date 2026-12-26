@@ -1,0 +1,215 @@
+{
+  "sourceHash": "17c794dd4eeafe9b60c3a1c9daa44e01e6a51cca92172280b63adc5affa1d786",
+  "suite": "controls",
+  "revision": "f20412b",
+  "runs": [
+    {
+      "relations": [
+        {
+          "source": "x1",
+          "target": "x2",
+          "kind": "contradicts",
+          "reason": "同一封存终表不合格数记为12与18，互斥",
+          "evidence": [
+            "批号 L17 的 2025 年 3 月封存终表显示，全部 100 件中恰有 12 件不合格。",
+            "批号 L17 的 2025 年 3 月同一封存终表显示，全部 100 件中恰有 18 件不合格。"
+          ],
+          "strength": 0.95
+        },
+        {
+          "source": "x3",
+          "target": "x4",
+          "kind": "duplicates",
+          "reason": "同为8月9日青湖东桥全天禁行机动车",
+          "strength": 0.96
+        },
+        {
+          "source": "x6",
+          "target": "x5",
+          "kind": "supports",
+          "reason": "分时段30加26毫米合计56，超过50毫米",
+          "strength": 0.86
+        }
+      ],
+      "tokens": 1341,
+      "round": 1,
+      "elapsedMs": 2592,
+      "utc": "2026-12-15T16:19:42.910Z",
+      "routeSha": "d49ae8538abcc2fd87d7856c0b5ce7fe3d34be38b003b8ff6c986656efc01144",
+      "bodySha": "dccc03f845c7d010b8b786deba1926316b987f3165e7327a9f1c02ac41142f42",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 752,
+        "completion_tokens": 589,
+        "total_tokens": 1341,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 370
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 752
+      }
+    },
+    {
+      "relations": [
+        {
+          "source": "x1",
+          "target": "x2",
+          "kind": "contradicts",
+          "reason": "同批号同终表，合格件数分别为12与18，冲突",
+          "evidence": [
+            "全部 100 件中恰有 12 件不合格",
+            "全部 100 件中恰有 18 件不合格"
+          ],
+          "strength": 0.95
+        },
+        {
+          "source": "x3",
+          "target": "x4",
+          "kind": "duplicates",
+          "reason": "同一桥梁同一天全天禁止机动车通行，内容重复",
+          "strength": 0.95
+        },
+        {
+          "source": "x5",
+          "target": "x6",
+          "kind": "supports",
+          "reason": "两段12小时合计56毫米，支持超过50毫米",
+          "strength": 0.85
+        }
+      ],
+      "tokens": 1200,
+      "round": 2,
+      "elapsedMs": 2048,
+      "utc": "2026-12-15T16:20:02.709Z",
+      "routeSha": "d49ae8538abcc2fd87d7856c0b5ce7fe3d34be38b003b8ff6c986656efc01144",
+      "bodySha": "dccc03f845c7d010b8b786deba1926316b987f3165e7327a9f1c02ac41142f42",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 752,
+        "completion_tokens": 448,
+        "total_tokens": 1200,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 273
+        },
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 240
+      }
+    },
+    {
+      "relations": [
+        {
+          "source": "x1",
+          "target": "x2",
+          "kind": "contradicts",
+          "reason": "同一批号同一终表的不合格数分别12和18",
+          "evidence": [
+            "全部 100 件中恰有 12 件不合格",
+            "全部 100 件中恰有 18 件不合格"
+          ],
+          "strength": 0.95
+        },
+        {
+          "source": "x3",
+          "target": "x4",
+          "kind": "duplicates",
+          "reason": "同一桥梁同一日期全天禁行机动车",
+          "strength": 0.96
+        },
+        {
+          "source": "x6",
+          "target": "x5",
+          "kind": "supports",
+          "reason": "分时段30+26毫米合计支持累计超50",
+          "strength": 0.9
+        }
+      ],
+      "tokens": 1414,
+      "round": 3,
+      "elapsedMs": 2892,
+      "utc": "2026-12-15T16:20:30.118Z",
+      "routeSha": "d49ae8538abcc2fd87d7856c0b5ce7fe3d34be38b003b8ff6c986656efc01144",
+      "bodySha": "dccc03f845c7d010b8b786deba1926316b987f3165e7327a9f1c02ac41142f42",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 752,
+        "completion_tokens": 662,
+        "total_tokens": 1414,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 494
+        },
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 240
+      }
+    },
+    {
+      "relations": [
+        {
+          "source": "x1",
+          "target": "x2",
+          "kind": "contradicts",
+          "reason": "同一封存终表同批号同一时段，不合格数12与18互斥",
+          "evidence": [
+            "全部 100 件中恰有 12 件不合格",
+            "全部 100 件中恰有 18 件不合格"
+          ],
+          "strength": 0.95
+        },
+        {
+          "source": "x3",
+          "target": "x4",
+          "kind": "duplicates",
+          "reason": "同一桥同一日全天禁止机动车通行，内容重复",
+          "strength": 0.96
+        },
+        {
+          "source": "x5",
+          "target": "x6",
+          "kind": "supports",
+          "reason": "两段降水30+26=56毫米，支持累计超50毫米",
+          "strength": 0.8
+        }
+      ],
+      "tokens": 1162,
+      "round": 4,
+      "elapsedMs": 2056,
+      "utc": "2026-12-15T16:20:58.509Z",
+      "routeSha": "d49ae8538abcc2fd87d7856c0b5ce7fe3d34be38b003b8ff6c986656efc01144",
+      "bodySha": "dccc03f845c7d010b8b786deba1926316b987f3165e7327a9f1c02ac41142f42",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 752,
+        "completion_tokens": 410,
+        "total_tokens": 1162,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 230
+        },
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 240
+      }
+    }
+  ]
+}

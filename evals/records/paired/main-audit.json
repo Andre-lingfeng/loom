@@ -1,0 +1,465 @@
+{
+  "sourceHash": "a2bb34ff9532d6300435cc7240775ef3bfa1e9d0530e39909b7fa7e717855564",
+  "suite": "audit",
+  "revision": "e63dc50",
+  "runs": [
+    {
+      "relations": [
+        {
+          "source": "a1",
+          "target": "a2",
+          "kind": "contradicts",
+          "strength": 0.72,
+          "reason": "同为AI编程效率实验，一称省时55.8%一称增时19%"
+        },
+        {
+          "source": "b1",
+          "target": "b2",
+          "kind": "contradicts",
+          "strength": 0.75,
+          "reason": "中间位置信息利用率下降，反驳全文入上下文即够用"
+        },
+        {
+          "source": "b2",
+          "target": "d1",
+          "kind": "contradicts",
+          "strength": 0.55,
+          "reason": "称RAG可被全文上下文替代，与RAG显著优于参数模型相左"
+        },
+        {
+          "source": "b2",
+          "target": "f4",
+          "kind": "supports",
+          "strength": 0.6,
+          "reason": "长上下文成本更高，佐证RAG退化为成本优化手段"
+        },
+        {
+          "source": "b1",
+          "target": "f3",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "窗口扩到百万token仍存在中间信息失效问题"
+        },
+        {
+          "source": "c1",
+          "target": "c2",
+          "kind": "duplicates",
+          "strength": 0.92,
+          "reason": "同一报告：95%无影响与5%有收益是同一事实"
+        },
+        {
+          "source": "d1",
+          "target": "d2",
+          "kind": "supports",
+          "strength": 0.7,
+          "reason": "客服实践印证RAG提升事实准确率、减少编造"
+        },
+        {
+          "source": "e6",
+          "target": "e7",
+          "kind": "related",
+          "strength": 0.6,
+          "reason": "分散复习与主动回忆均为提升长期记忆的方法"
+        },
+        {
+          "source": "e4",
+          "target": "e7",
+          "kind": "related",
+          "strength": 0.55,
+          "reason": "线索栏自我提问本质即主动回忆测验"
+        },
+        {
+          "source": "e5",
+          "target": "e7",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "用简单语言讲解需主动提取，与测试效应相通"
+        },
+        {
+          "source": "f1",
+          "target": "f2",
+          "kind": "supports",
+          "strength": 0.8,
+          "reason": "适配量N×M降为N+M，印证MCP统一连接方式"
+        },
+        {
+          "source": "f3",
+          "target": "f4",
+          "kind": "related",
+          "strength": 0.55,
+          "reason": "百万窗口的能力提升与高昂推理成本是同一权衡"
+        }
+      ],
+      "tokens": 3300,
+      "round": 1,
+      "elapsedMs": 9467,
+      "utc": "2026-12-15T16:19:20.813Z",
+      "routeSha": "c78439e5d738021ac96613bcd4f6a9b347b9307c18a7a2aa08334c4b9fe4866a",
+      "bodySha": "5910e92de0b19a74b752c50f355fc13587d5ce05a91d9dcb0d83ba7735177daf",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1041,
+        "completion_tokens": 2259,
+        "total_tokens": 3300,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1779
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1041
+      }
+    },
+    {
+      "relations": [
+        {
+          "source": "a1",
+          "target": "a2",
+          "kind": "contradicts",
+          "strength": 0.78,
+          "reason": "同为AI编程实验，一个耗时减少55.8%，一个增加19%"
+        },
+        {
+          "source": "b1",
+          "target": "b2",
+          "kind": "contradicts",
+          "strength": 0.66,
+          "reason": "中间信息利用率下降，反驳“全文放入即可替代RAG”"
+        },
+        {
+          "source": "c1",
+          "target": "c2",
+          "kind": "duplicates",
+          "strength": 0.9,
+          "reason": "95%试点无影响与仅5%有收益是同一结论的两种表述"
+        },
+        {
+          "source": "d1",
+          "target": "d2",
+          "kind": "supports",
+          "strength": 0.62,
+          "reason": "落地实践的事实准确率提升，印证原论文的检索增强结论"
+        },
+        {
+          "source": "f1",
+          "target": "f2",
+          "kind": "supports",
+          "strength": 0.7,
+          "reason": "适配工作量从N×M降到N+M，实证MCP统一连接的价值"
+        },
+        {
+          "source": "f3",
+          "target": "f4",
+          "kind": "related",
+          "strength": 0.6,
+          "reason": "同一长上下文主题：窗口能力扩张与推理成本上升"
+        },
+        {
+          "source": "b2",
+          "target": "f3",
+          "kind": "supports",
+          "strength": 0.55,
+          "reason": "百万级窗口可放整本书，为全文入上下文提供前提"
+        },
+        {
+          "source": "b2",
+          "target": "f4",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "都涉及RAG退化为成本优化，长上下文成本更高"
+        },
+        {
+          "source": "b1",
+          "target": "f3",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "窗口能放整本书，但中间位置信息利用率下降"
+        },
+        {
+          "source": "e6",
+          "target": "e7",
+          "kind": "related",
+          "strength": 0.62,
+          "reason": "均属提升长期记忆的学习法：分散复习与主动回忆"
+        },
+        {
+          "source": "e4",
+          "target": "e7",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "线索栏自我提问即主动回忆，与测试效应互补"
+        }
+      ],
+      "tokens": 2885,
+      "round": 2,
+      "elapsedMs": 7381,
+      "utc": "2026-12-15T16:19:54.524Z",
+      "routeSha": "c78439e5d738021ac96613bcd4f6a9b347b9307c18a7a2aa08334c4b9fe4866a",
+      "bodySha": "5910e92de0b19a74b752c50f355fc13587d5ce05a91d9dcb0d83ba7735177daf",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1041,
+        "completion_tokens": 1844,
+        "total_tokens": 2885,
+        "prompt_tokens_details": {
+          "cached_tokens": 896
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1401
+        },
+        "prompt_cache_hit_tokens": 896,
+        "prompt_cache_miss_tokens": 145
+      }
+    },
+    {
+      "relations": [
+        {
+          "source": "a1",
+          "target": "a2",
+          "kind": "contradicts",
+          "strength": 0.75,
+          "reason": "同测AI编程效率，一称快55.8%一称慢19%"
+        },
+        {
+          "source": "c1",
+          "target": "c2",
+          "kind": "duplicates",
+          "strength": 0.85,
+          "reason": "同一报告95%无影响与5%有收益是一体两面"
+        },
+        {
+          "source": "b1",
+          "target": "b2",
+          "kind": "contradicts",
+          "strength": 0.72,
+          "reason": "中间信息利用率下降，反驳长上下文够用论"
+        },
+        {
+          "source": "b2",
+          "target": "d1",
+          "kind": "contradicts",
+          "strength": 0.6,
+          "reason": "RAG论文称显著优于纯参数模型，与退化论相左"
+        },
+        {
+          "source": "b2",
+          "target": "f4",
+          "kind": "supports",
+          "strength": 0.65,
+          "reason": "长上下文成本更高，印证RAG只是成本优化"
+        },
+        {
+          "source": "b1",
+          "target": "f3",
+          "kind": "contradicts",
+          "strength": 0.6,
+          "reason": "窗口够大仍丢中间信息，质疑整本书直接放入"
+        },
+        {
+          "source": "f3",
+          "target": "f4",
+          "kind": "related",
+          "strength": 0.58,
+          "reason": "百万token能力与长上下文成本是同一方案两面"
+        },
+        {
+          "source": "d1",
+          "target": "d2",
+          "kind": "supports",
+          "strength": 0.7,
+          "reason": "落地实践验证RAG提升事实准确率、降编造"
+        },
+        {
+          "source": "f1",
+          "target": "f2",
+          "kind": "supports",
+          "strength": 0.75,
+          "reason": "实践将适配量从N×M降到N+M，印证协议价值"
+        },
+        {
+          "source": "e6",
+          "target": "e7",
+          "kind": "related",
+          "strength": 0.6,
+          "reason": "分散复习与主动回忆均为提升长期记忆手段"
+        },
+        {
+          "source": "e2",
+          "target": "e6",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "多天分散复习依托深睡对记忆的巩固作用"
+        },
+        {
+          "source": "e4",
+          "target": "e5",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "线索栏自问与讲给外行都靠暴露理解缺口"
+        },
+        {
+          "source": "e4",
+          "target": "e7",
+          "kind": "related",
+          "strength": 0.55,
+          "reason": "线索栏自我提问即主动回忆，呼应测试效应"
+        }
+      ],
+      "tokens": 3093,
+      "round": 3,
+      "elapsedMs": 7479,
+      "utc": "2026-12-15T16:20:07.855Z",
+      "routeSha": "c78439e5d738021ac96613bcd4f6a9b347b9307c18a7a2aa08334c4b9fe4866a",
+      "bodySha": "5910e92de0b19a74b752c50f355fc13587d5ce05a91d9dcb0d83ba7735177daf",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1041,
+        "completion_tokens": 2052,
+        "total_tokens": 3093,
+        "prompt_tokens_details": {
+          "cached_tokens": 896
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1538
+        },
+        "prompt_cache_hit_tokens": 896,
+        "prompt_cache_miss_tokens": 145
+      }
+    },
+    {
+      "relations": [
+        {
+          "source": "a1",
+          "target": "a2",
+          "kind": "contradicts",
+          "strength": 0.78,
+          "reason": "Copilot 任务时间缩短55.8%，METR 却增加19%"
+        },
+        {
+          "source": "c1",
+          "target": "c2",
+          "kind": "duplicates",
+          "strength": 0.9,
+          "reason": "95%无收益与5%有收益是同一数据的正反表述"
+        },
+        {
+          "source": "a2",
+          "target": "c1",
+          "kind": "supports",
+          "strength": 0.65,
+          "reason": "真实仓库任务效率反降，印证95%试点无损益影响"
+        },
+        {
+          "source": "b1",
+          "target": "b2",
+          "kind": "contradicts",
+          "strength": 0.7,
+          "reason": "中间信息利用率下降，反驳全文入上下文即可够用"
+        },
+        {
+          "source": "f4",
+          "target": "b2",
+          "kind": "supports",
+          "strength": 0.62,
+          "reason": "长上下文成本更高，印证RAG退化为成本优化"
+        },
+        {
+          "source": "b2",
+          "target": "d1",
+          "kind": "contradicts",
+          "strength": 0.55,
+          "reason": "单文档全文已够，与RAG显著优于纯参数化相对立"
+        },
+        {
+          "source": "d1",
+          "target": "d2",
+          "kind": "supports",
+          "strength": 0.72,
+          "reason": "客服落地准确率提升、编造下降，验证RAG论文结论"
+        },
+        {
+          "source": "f1",
+          "target": "f2",
+          "kind": "supports",
+          "strength": 0.82,
+          "reason": "适配量从N×M降到N+M，印证MCP统一连接价值"
+        },
+        {
+          "source": "e6",
+          "target": "e7",
+          "kind": "related",
+          "strength": 0.62,
+          "reason": "均以主动提取强化长期记忆，可结合使用"
+        },
+        {
+          "source": "e2",
+          "target": "e6",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "睡眠巩固与分散复习都关乎记忆长期保持"
+        },
+        {
+          "source": "e4",
+          "target": "e7",
+          "kind": "related",
+          "strength": 0.52,
+          "reason": "康奈尔线索栏自我提问即主动回忆测验"
+        },
+        {
+          "source": "e4",
+          "target": "e5",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "都用复述与自问暴露理解缺口"
+        },
+        {
+          "source": "b1",
+          "target": "f3",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "百万token窗口仍需面对中间信息利用率下降"
+        },
+        {
+          "source": "f3",
+          "target": "f4",
+          "kind": "related",
+          "strength": 0.5,
+          "reason": "窗口扩到百万token与推理成本上升互为代价"
+        }
+      ],
+      "tokens": 3186,
+      "round": 4,
+      "elapsedMs": 8372,
+      "utc": "2026-12-15T16:20:49.313Z",
+      "routeSha": "c78439e5d738021ac96613bcd4f6a9b347b9307c18a7a2aa08334c4b9fe4866a",
+      "bodySha": "5910e92de0b19a74b752c50f355fc13587d5ce05a91d9dcb0d83ba7735177daf",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1041,
+        "completion_tokens": 2145,
+        "total_tokens": 3186,
+        "prompt_tokens_details": {
+          "cached_tokens": 896
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1598
+        },
+        "prompt_cache_hit_tokens": 896,
+        "prompt_cache_miss_tokens": 145
+      }
+    }
+  ]
+}

@@ -1,0 +1,199 @@
+{
+  "sourceHash": "17c794dd4eeafe9b60c3a1c9daa44e01e6a51cca92172280b63adc5affa1d786",
+  "suite": "controls",
+  "revision": "e63dc50",
+  "runs": [
+    {
+      "relations": [
+        {
+          "source": "x1",
+          "target": "x2",
+          "kind": "contradicts",
+          "strength": 0.95,
+          "reason": "同批号同封存终表，不合格数12与18矛盾"
+        },
+        {
+          "source": "x3",
+          "target": "x4",
+          "kind": "duplicates",
+          "strength": 0.95,
+          "reason": "同为青湖东桥8月9日全天封闭机动车"
+        },
+        {
+          "source": "x6",
+          "target": "x5",
+          "kind": "supports",
+          "strength": 0.88,
+          "reason": "分时段30+26=56毫米，佐证累计超50毫米"
+        }
+      ],
+      "tokens": 1053,
+      "round": 1,
+      "elapsedMs": 2083,
+      "utc": "2026-12-15T16:19:40.022Z",
+      "routeSha": "c78439e5d738021ac96613bcd4f6a9b347b9307c18a7a2aa08334c4b9fe4866a",
+      "bodySha": "ed7bea3ec1b464dd774356dab6046cd806ec0d9ec30885e7a4dea1bd111781bb",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 628,
+        "completion_tokens": 425,
+        "total_tokens": 1053,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 297
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 628
+      }
+    },
+    {
+      "relations": [
+        {
+          "source": "x1",
+          "target": "x2",
+          "kind": "contradicts",
+          "strength": 0.95,
+          "reason": "同一封存终表不合格数12与18相互矛盾"
+        },
+        {
+          "source": "x3",
+          "target": "x4",
+          "kind": "duplicates",
+          "strength": 0.95,
+          "reason": "均为青湖东桥8月9日封闭机动车"
+        },
+        {
+          "source": "x6",
+          "target": "x5",
+          "kind": "supports",
+          "strength": 0.9,
+          "reason": "30+26=56毫米，佐证累计超50毫米"
+        }
+      ],
+      "tokens": 870,
+      "round": 2,
+      "elapsedMs": 1473,
+      "utc": "2026-12-15T16:20:05.579Z",
+      "routeSha": "c78439e5d738021ac96613bcd4f6a9b347b9307c18a7a2aa08334c4b9fe4866a",
+      "bodySha": "ed7bea3ec1b464dd774356dab6046cd806ec0d9ec30885e7a4dea1bd111781bb",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 628,
+        "completion_tokens": 242,
+        "total_tokens": 870,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 120
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 244
+      }
+    },
+    {
+      "relations": [
+        {
+          "source": "x1",
+          "target": "x2",
+          "kind": "contradicts",
+          "strength": 0.95,
+          "reason": "同一封存终表不合格数12与18矛盾"
+        },
+        {
+          "source": "x3",
+          "target": "x4",
+          "kind": "duplicates",
+          "strength": 0.95,
+          "reason": "均称青湖东桥8月9日全天封闭机动车"
+        },
+        {
+          "source": "x5",
+          "target": "x6",
+          "kind": "supports",
+          "strength": 0.9,
+          "reason": "30加26得56毫米，支持累计超50毫米"
+        }
+      ],
+      "tokens": 1061,
+      "round": 3,
+      "elapsedMs": 2245,
+      "utc": "2026-12-15T16:20:27.070Z",
+      "routeSha": "c78439e5d738021ac96613bcd4f6a9b347b9307c18a7a2aa08334c4b9fe4866a",
+      "bodySha": "ed7bea3ec1b464dd774356dab6046cd806ec0d9ec30885e7a4dea1bd111781bb",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 628,
+        "completion_tokens": 433,
+        "total_tokens": 1061,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 311
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 244
+      }
+    },
+    {
+      "relations": [
+        {
+          "source": "x1",
+          "target": "x2",
+          "kind": "contradicts",
+          "strength": 0.95,
+          "reason": "同份封存终表不合格数12与18互相矛盾"
+        },
+        {
+          "source": "x3",
+          "target": "x4",
+          "kind": "duplicates",
+          "strength": 0.95,
+          "reason": "同为青湖东桥8月9日机动车封闭通告"
+        },
+        {
+          "source": "x6",
+          "target": "x5",
+          "kind": "supports",
+          "strength": 0.9,
+          "reason": "两段30+26=56毫米印证累计超50毫米"
+        }
+      ],
+      "tokens": 1046,
+      "round": 4,
+      "elapsedMs": 1944,
+      "utc": "2026-12-15T16:21:01.455Z",
+      "routeSha": "c78439e5d738021ac96613bcd4f6a9b347b9307c18a7a2aa08334c4b9fe4866a",
+      "bodySha": "ed7bea3ec1b464dd774356dab6046cd806ec0d9ec30885e7a4dea1bd111781bb",
+      "model": "deepseek-flash",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 628,
+        "completion_tokens": 418,
+        "total_tokens": 1046,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 294
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 244
+      }
+    }
+  ]
+}
