@@ -1,7 +1,9 @@
 # 织识 Loom · 作品介绍文档
 
+> **省赛历史资料**　当时的功能、统计、演示地址、日期和提交方法已过期。国赛请查阅 [当前说明](NATIONAL.md) 与 [实测记录](../evals/records/README.md)。
+
 > 个人知识库助手 —— AI 负责让你看清，不负责替你想清楚
-> 在线演示：http://8.163.104.134
+> 在线演示：https://legacy.example.invalid
 > 代码仓库：https://github.com/Andre-lingfeng/loom
 
 ---
@@ -51,7 +53,7 @@
 
 **路径 A：直接用线上演示（推荐）**
 
-打开 http://8.163.104.134 ，无需注册、无需配置 Key。服务端已配置共享模型，按 IP 限流。
+打开 https://legacy.example.invalid ，无需注册、无需配置 Key。服务端已配置共享模型，按 IP 限流。
 
 **路径 B：本地运行**
 

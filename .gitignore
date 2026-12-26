@@ -35,3 +35,7 @@ public/third-party-licenses.txt
 .venv/
 **/__pycache__/
 *.pyc
+
+# Provincial release snapshots remain available in history
+/release/
+/docs/report/*.pdf

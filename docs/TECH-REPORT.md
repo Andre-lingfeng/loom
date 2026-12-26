@@ -1,7 +1,9 @@
 # 织识 Loom · 技术报告
 
+> **省赛历史资料**　当时的功能、统计、演示地址、日期和提交方法已过期。国赛请查阅 [当前说明](NATIONAL.md) 与 [实测记录](../evals/records/README.md)。
+
 > 个人知识库助手 · 传智杯 AI Web 开发挑战赛
-> 线上演示：http://8.163.104.134
+> 线上演示：https://legacy.example.invalid
 > 仓库：https://github.com/Andre-lingfeng/loom
 
 ---
@@ -418,7 +420,7 @@ fetch /api/*  ──→ 服务端校验（SSRF / 限流 / token 预算）
 
 ## 5. 评测
 
-> 所有数字均为线上环境（http://8.163.104.134）实测，DeepSeek-V4.1-Flash，2025-11。
+> 所有数字均为线上环境（https://legacy.example.invalid）实测，DeepSeek-V4.1-Flash，2025-11。
 
 ### 5.1 功能验证
 

@@ -115,7 +115,7 @@ const cover = WITH_COVER
     <div class="lead">个人知识库助手<br>AI 负责让你看清，不负责替你想清楚</div>
     <div class="meta">
       作品类型：Web 应用（Next.js 全栈）<br>
-      线上演示：http://8.163.104.134<br>
+      省赛存档，当前版本见 docs/NATIONAL.md<br>
       代码仓库：https://github.com/Andre-lingfeng/loom<br>
       提交日期：2025 年 11 月
     </div>
