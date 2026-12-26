@@ -37,7 +37,7 @@ export function isPrivateAddress(ip: string) {
   if (family === 4) return restricted.check(host, "ipv4");
   return family !== 6 || !unicast.check(host, "ipv6") || restricted.check(host, "ipv6");
 }
-const publicLookup: LookupFunction = (hostname, options, callback) => {
+export const publicLookup: LookupFunction = (hostname, options, callback) => {
   lookup(hostname, { ...options, all: true }, (error, addresses) => {
     if (error) return callback(error, "");
     if (!addresses.length || addresses.some((a) => isPrivateAddress(a.address)))

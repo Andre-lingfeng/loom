@@ -2,7 +2,10 @@ import type { RelationKind } from "./graph.ts";
 
 export const relationLimit = 24;
 export const excerpt = (text: string) =>
-  text.replace(/\s+/g, " ").slice(0, 520).replace(/[\uD800-\uDBFF]$/u, "");
+  text
+    .replace(/\s+/g, " ")
+    .slice(0, 520)
+    .replace(/[\uD800-\uDBFF]$/u, "");
 
 export const scopeKeys = ["population", "task", "metric", "period"] as const;
 export type Scope = Record<(typeof scopeKeys)[number], "same" | "different" | "unknown">;
@@ -95,7 +98,9 @@ export function splitAnswer(raw: string, count: number) {
   if (!none(grounded)) {
     validateCitations(grounded, count);
   }
-  if (none(grounded) && none(extra)) throw new Error("模型没有给出可用回答");
+  // An explicit “无” in both sections is a valid abstention. Empty markup is not.
+  if (none(grounded) && none(extra) && (!grounded || !extra))
+    throw new Error("模型没有给出可用回答");
   return { grounded: none(grounded) ? "" : grounded, extra: none(extra) ? "" : extra };
 }
 

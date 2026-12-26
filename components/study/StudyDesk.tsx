@@ -39,7 +39,11 @@ export function StudyDesk() {
           <ResearchTitle study={study} open={nav.open} workspace={workspace} />
           <EvidencePanel
             cite={commands.chooseRef}
-            key={JSON.stringify([study.notebook.id, study.notebook.question, study.notebook.ids])}
+            key={JSON.stringify([
+              study.notebook.id,
+              study.notebook.question,
+              [...study.notebook.ids].sort(),
+            ])}
             {...panels}
             connection={connection}
           />

@@ -29,7 +29,7 @@
     "build:pdf:all": "pnpm build:pdf && pnpm build:pdf:video && pnpm build:pdf:demo",
     "package": "node scripts/package-release.mjs",
     "test:evidence": "python3 evals/evidence-test.py && python3 evals/evidence-check.py",
-    "test:web": "python3 tests/workbench.py && python3 tests/web-privacy.py"
+    "test:web": "python3 tests/workbench.py && python3 tests/web-privacy.py && python3 tests/web-relations.py"
   },
   "dependencies": {
     "clsx": "^2.1.1",

@@ -1,4 +1,4 @@
-import { modelFetch, readProbe } from "@/lib/server/model-transport";
+import { modelFetch, modelTarget, officialDeepSeek, readProbe } from "@/lib/server/model-transport";
 import { NextResponse } from "next/server";
 
 import { explainProviderError } from "@/lib/server/errors";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 /**
- * 连接测试：用 1 个 token 的请求验证 baseUrl / apiKey / model 是否可用。
+ * 用一次短请求验证实际可见的生成结果。仅收到 HTTP 200 还不能说明能输出正文。
  * 注意：密钥只在本次请求内使用，不落库、不回显、不打日志。
  */
 export async function POST(request: Request) {
@@ -49,8 +49,11 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         model,
-        messages: [{ role: "user", content: "ping" }],
-        max_tokens: 8,
+        messages: [{ role: "user", content: "Reply with only the word OK." }],
+        max_tokens: 64,
+        ...(officialDeepSeek(modelTarget(provider)) && model === "deepseek-flash"
+          ? { thinking: { type: "disabled" } }
+          : {}),
         temperature: 0,
         stream: false,
       }),
@@ -106,7 +109,19 @@ export async function POST(request: Request) {
     const data = (await response.json()) as {
       model?: string;
       usage?: { total_tokens?: number };
+      choices?: { finish_reason?: string; message?: { content?: unknown } }[];
     };
+    const choice = data.choices?.[0];
+    const text = choice?.message?.content;
+    if (choice?.finish_reason === "length" || typeof text !== "string" || !text.trim()) {
+      return NextResponse.json({
+        ok: false,
+        latencyMs,
+        code: "no_output",
+        error: "服务已连接，但模型未返回完整正文。请检查模型或推理设置。",
+        tokens: data.usage?.total_tokens ?? null,
+      });
+    }
 
     return NextResponse.json({
       ok: true,

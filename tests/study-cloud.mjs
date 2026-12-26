@@ -21,19 +21,22 @@ async function bind(server) {
 const mock = createServer(async (req, res) => {
   let text = "";
   for await (const chunk of req) text += chunk;
-  const { model, messages } = JSON.parse(text);
-  calls.push({ url: req.url, token: req.headers.authorization, model, messages });
+  const { model, messages, temperature } = JSON.parse(text);
+  calls.push({ url: req.url, token: req.headers.authorization, model, messages, temperature });
   // A length-truncated reply can still contain a parseable prefix. Discard it and
   // account for both upstream attempts, even if the first JSON object parses.
   if (calls.length === 1) {
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({
-      choices: [{finish_reason:"length",message:{content:'{"relations":[]}'}}],
-      usage:{total_tokens:8},
-    }));
+    res.end(
+      JSON.stringify({
+        choices: [{ finish_reason: "length", message: { content: '{"relations":[]}' } }],
+        usage: { total_tokens: 8 },
+      }),
+    );
     return;
   }
   const scope = calls.length === 2 ? "different" : "same";
+  const question = messages[1].content;
   const content = messages[0].content.includes("知识图谱构建器")
     ? JSON.stringify({
         relations: [
@@ -54,15 +57,28 @@ const mock = createServer(async (req, res) => {
       })
     : messages[0].content.includes("核查单句结论")
       ? JSON.stringify({
-          verdict:"supported",reason:"时长减少",evidence:[{source:1,quote:calls.length===7?"不在原文里的话":"平均节省两分钟"}],
+          verdict: "supported",
+          reason: "时长减少",
+          evidence: [
+            { source: 1, quote: calls.length === 7 ? "不在原文里的话" : "平均节省两分钟" },
+          ],
         })
-    : messages[0].content.includes("研究简报")
-      ? "【主要发现】两组耗时不同 [1][2]。【适用范围】任务需要核对 [1]。【待核对】补充样本信息 [2]。"
-      : "【库中依据】两份记录的耗时方向不同 [1][2]。【库外补充】无";
+      : messages[0].content.includes("研究简报")
+        ? "【主要发现】两组耗时不同 [1][2]。【适用范围】任务需要核对 [1]。【待核对】补充样本信息 [2]。"
+        : question.includes("缺少数据")
+          ? "【库中依据】无【库外补充】缺实测"
+          : question.includes("错编号")
+            ? "【库中依据】内容不符 [3]。【库外补充】无"
+            : "【库中依据】两份记录的耗时方向不同 [1][2]。【库外补充】建议取 4 个周末日，计算 95% 置信区间。";
   res.writeHead(200, { "Content-Type": "application/json" });
   res.end(
     JSON.stringify({
-      choices: [{ message: { role: "assistant", content } }],
+      choices: [
+        {
+          finish_reason: question.includes("回答截断") ? "length" : "stop",
+          message: { role: "assistant", content },
+        },
+      ],
       usage: { total_tokens: 12 },
     }),
   );
@@ -81,8 +97,8 @@ const next = spawn(
       DEEPSEEK_API_KEY: key,
       DEEPSEEK_MODEL: "test-model",
       DEEPSEEK_BASE_URL: "http://127.0.0.1:" + mockPort + "/v1",
-      DEMO_QUOTA_PER_IP: "6",
-      DEMO_QUOTA_GLOBAL: "6",
+      DEMO_QUOTA_PER_IP: "10",
+      DEMO_QUOTA_GLOBAL: "10",
     },
     stdio: ["ignore", "ignore", "inherit"],
   },
@@ -98,8 +114,8 @@ async function health() {
   }
   throw new Error("测试服务超时");
 }
-async function run(task, status = 200) {
-  const input = cloudInput(task, docs, "完成时长有什么变化？");
+async function run(task, status = 200, selected = docs, question = "完成时长有什么变化？") {
+  const input = cloudInput(task, selected, question);
   const response = await fetch(root + (task === "relations" ? "/api/relations" : "/api/generate"), {
     method: "POST",
     body: JSON.stringify(input),
@@ -109,8 +125,9 @@ async function run(task, status = 200) {
   assert.equal(response.status, status);
   const data = await response.json();
   assert.ok(!JSON.stringify(data).includes(key));
+  assert.doesNotMatch(JSON.stringify(data), /4 个周末日|95%|置信区间/);
   if (status === 200) {
-    if (calls.length === 2) assert.equal(data.tokens,20);
+    if (calls.length === 2) assert.equal(data.tokens, 20);
     return parseCloud(task, input, data);
   }
   return data;
@@ -120,11 +137,23 @@ try {
   assert.equal(before.features.cloud.relations, true);
   assert.equal(before.features.cloud.generate, true);
   assert.ok(!JSON.stringify(before).includes(key));
+  const tooMany = await fetch(root + "/api/relations", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sources: Array.from({ length: 25 }, (_, i) => ({ ...docs[0], id: String(i) })),
+    }),
+  });
+  assert.equal(tooMany.status, 400);
+  assert.equal(calls.length, 0);
   const first = await run("relations");
   assert.equal(first.pairs[0].kind, "related");
   assert.equal(first.pairs[0].scope.task, "different");
   assert.equal((await health()).quota.used, 20);
-  const conflict = (await run("relations")).pairs[0];
+  const conflict = (await run("relations", 200, [...docs].reverse())).pairs[0];
+  assert.deepEqual(calls[0].messages, calls[2].messages);
+  assert.equal(calls[0].temperature, 0);
+  assert.deepEqual([conflict.left, conflict.right], [1, 0]);
   assert.equal(conflict.kind, "contradicts");
   assert.deepEqual(conflict.evidence, ["平均节省两分钟", "平均多用五分钟"]);
   assert.match((await run("answer")).grounded, /\[1\]\[2\]/);
@@ -133,30 +162,42 @@ try {
     const response = await fetch(root + "/api/generate", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({task:"checkClaim",question,sources,notes:["私人备注"],history:[{role:"user",text:"私人历史"}]}),
+      body: JSON.stringify({
+        task: "checkClaim",
+        question,
+        sources,
+        notes: ["私人备注"],
+        history: [{ role: "user", text: "私人历史" }],
+      }),
     });
-    assert.equal(response.status,status);
+    assert.equal(response.status, status);
     return response.json();
   };
-  const parts=cloudInput("answer",docs.slice(0,1),"test").sources;
-  await check("",parts,400);
-  await check("检查",Array(9).fill(parts[0]),400);
-  await check("检查",[{...parts[0],text:"文".repeat(901)}],400);
-  const result=await check("平均节省两分钟",parts,200);
-  assert.equal(result.check.verdict,"supported");
-  assert.equal(result.check.evidence[0].quote,"平均节省两分钟");
-  assert.doesNotMatch(JSON.stringify(calls[5].messages),/私人备注|私人历史|多用五分钟/);
-  assert.doesNotMatch(JSON.stringify(await check("不在原文里的话",parts,422)),/不在原文里的话/);
+  const parts = cloudInput("answer", docs.slice(0, 1), "test").sources;
+  await check("", parts, 400);
+  await check("检查", Array(9).fill(parts[0]), 400);
+  await check("检查", [{ ...parts[0], text: "文".repeat(901) }], 400);
+  const result = await check("平均节省两分钟", parts, 200);
+  assert.equal(result.check.verdict, "supported");
+  assert.equal(result.check.evidence[0].quote, "平均节省两分钟");
+  assert.doesNotMatch(JSON.stringify(calls[5].messages), /私人备注|私人历史|多用五分钟/);
+  assert.doesNotMatch(JSON.stringify(await check("不在原文里的话", parts, 422)), /不在原文里的话/);
+  const missing = await run("answer", 200, docs, "缺少数据");
+  assert.equal(missing.grounded, "");
+  assert.match(missing.extra, /实测记录/);
+  await run("answer", 422, docs, "错编号");
+  await run("answer", 422, docs, "回答截断");
+  await run("studyBrief", 422, docs, "回答截断");
   assert.match((await run("answer", 429)).error, /额度/);
-  assert.equal(calls.length, 7);
-  assert.equal((await health()).quota.used, 80);
+  assert.equal(calls.length, 11);
+  assert.equal((await health()).quota.used, 128);
   for (const call of calls) {
     assert.equal(call.url, "/v1/chat/completions");
     assert.equal(call.model, "test-model");
     assert.equal(call.token, "Bearer " + key);
     assert.doesNotMatch(JSON.stringify(call.messages), /个人记录|alpha|beta/);
   }
-  console.log("通过 · 共享模型、条件核对、冲突双引、问答、研究简报、单句核查与错引拒绝、用量与限额");
+  console.log("通过 · 共享模型、顺序与双引、证据缺口、错引和截断拒绝、简报、单句核查、用量与限额");
 } finally {
   next.kill("SIGTERM");
   mock.close();

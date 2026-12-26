@@ -174,7 +174,7 @@ export function AskView() {
             {answerStatus === "loading" ? "生成中…" : "让模型补充背景"}
           </button>
           <p className="mt-1.5 text-2xs text-white/20">
-            库里的材料答不了，但模型可能知道——补充内容会被单独标出来
+            模型只能补充一般背景。具体事实和数据需要材料支持。
           </p>
         </div>
       )}
@@ -203,13 +203,13 @@ export function AskView() {
               <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3">
                 <div className="flex items-center gap-1.5 text-2xs text-amber-300/90">
                   <TriangleAlert size={11} />
-                  库外补充 · 以下内容不在你的素材里
+                  {answer?.empty ? "库外补充 · 没有素材出处" : "还需补充的证据"}
                 </div>
                 <div className="mt-1.5 text-xs leading-relaxed whitespace-pre-wrap text-white/70">
                   {answerCloud.extra}
                 </div>
                 <p className="mt-2 text-2xs text-white/25">
-                  来自模型自身知识，没有出处。需要证据时去「缺口」看看该补什么。
+                  补充提示不能当作证据。可在「缺口」查找需要核对的材料。
                 </p>
               </div>
             ) : null}
@@ -227,7 +227,7 @@ export function AskView() {
               <span className="text-2xs text-white/25">
                 {answerCloud
                   ? answerCloud.extra
-                    ? "综述已拆成两段：有出处的 + 库外的"
+                    ? "补充内容单独列出，不能用于引用"
                     : "点击出处核对原文"
                   : "以上摘自素材正文，请点开出处核实上下文"}
               </span>
@@ -245,7 +245,7 @@ export function AskView() {
                   ? "生成中…"
                   : answerCloud
                     ? "重新生成"
-                    : "让模型补充背景"}
+                    : "根据素材回答"}
               </button>
             </div>
 

@@ -1,4 +1,4 @@
-import { splitAnswer } from "../evidence.ts";
+import { checkedAnswer } from "../answer-policy.ts";
 import type { Answer, Conflict, Source } from "../types.ts";
 import type { SuggestedSource } from "../suggest.ts";
 
@@ -157,7 +157,7 @@ export function createAnalysis(
         try {
           const result = await api.generateAnswer(get().question, picked);
           if (run !== answerRun) return;
-          const split = splitAnswer(result.text, picked.length);
+          const split = checkedAnswer(result.text, picked.length);
           set({
             answerCloud: { ...result, text: split.grounded, extra: split.extra },
             answerStatus: "idle",

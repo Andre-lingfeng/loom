@@ -1,3 +1,4 @@
+import type { RelationSession } from "@/lib/kb/relation-session";
 import type { Source } from "@/lib/kb/types";
 import type { Pair } from "@/lib/kb/cloud-analysis";
 import type { Anchor } from "@/lib/kb/anchors";
@@ -14,4 +15,9 @@ export type Props = {
   flash: (msg: string) => void;
   blocked: boolean;
   review: (pair: Pair) => void;
+};
+
+export type RelationState = {
+  previous?: RelationSession;
+  remember: (value: RelationSession | undefined) => void;
 };

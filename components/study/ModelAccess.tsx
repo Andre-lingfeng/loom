@@ -128,9 +128,11 @@ export function ModelPanel({
         setError(
           info.status === 401 || info.status === 403
             ? "服务商没有接受这个 Key，请核对权限。"
-            : info.status === 429
-              ? "服务商额度不足或请求过于频繁。"
-              : "未能连接，请核对服务地址、模型名和 Key。",
+            : info.code === "no_output"
+              ? "服务已连接，但模型未返回完整正文。请检查模型或推理设置。"
+              : info.status === 429
+                ? "服务商额度不足或请求过于频繁。"
+                : "未能连接，请核对服务地址、模型名和 Key。",
         );
         return;
       }
@@ -257,7 +259,9 @@ export function ModelPanel({
           只保留在当前页面内存中，刷新后清除。连接测试会通过织识服务器向所选服务发送测试请求，不发送研究材料，可能消耗少量额度。
         </p>
         {base.trim().startsWith("http:") && (
-          <p className="lm-cloud-error">个人接入请使用公网 HTTPS 地址。自建内网模型请在服务器上配置。</p>
+          <p className="lm-cloud-error">
+            个人接入请使用公网 HTTPS 地址。自建内网模型请在服务器上配置。
+          </p>
         )}
         {error && (
           <p role="alert" className="lm-cloud-error">

@@ -23,7 +23,7 @@ import { Emblem } from "./Evidence";
 import { Results } from "./cloud/Results";
 import { WindowPicker } from "./cloud/WindowPicker";
 import { useCloudAnalysis } from "./cloud/useCloudAnalysis";
-import type { Props } from "./cloud/types";
+import type { Props, RelationState } from "./cloud/types";
 
 const tasks = {
   relations: {
@@ -38,7 +38,7 @@ const tasks = {
     label: "获取回答",
     icon: MessagesSquare,
     action: Send,
-    hint: "基于所选材料回答。库外补充单独列出，点击编号可核对出处。",
+    hint: "回答仅依据所选材料。点击编号可核对原文，证据不足时会提示还缺什么。",
   },
   studyBrief: {
     title: "研究简报",
@@ -48,7 +48,23 @@ const tasks = {
     hint: "围绕研究问题整理主要发现、适用范围和仍需核对的细节，逐段标明出处。",
   },
 };
-export function CloudAnalysis({
+export function CloudAnalysis(props: Props) {
+  const [previous, remember] = useState<RelationState["previous"]>();
+  // Reordering remounts position-sensitive answers and in-flight requests.
+  // Only a completed, unchanged relation set may be rebound to new indexes.
+  return (
+    <OrderedAnalysis
+      {...props}
+      key={JSON.stringify(props.sources.map((s) => s.id))}
+      previous={previous}
+      remember={remember}
+    />
+  );
+}
+
+function OrderedAnalysis({
+  previous,
+  remember,
   sources,
   question,
   connection,
@@ -58,7 +74,7 @@ export function CloudAnalysis({
   flash,
   blocked,
   review,
-}: Props) {
+}: Props & RelationState) {
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const {
@@ -72,6 +88,7 @@ export function CloudAnalysis({
     choices,
     origin,
     result,
+    reused,
     failure,
     busy,
     stop,
@@ -79,7 +96,7 @@ export function CloudAnalysis({
     switchTask,
     changeQuestion,
     changeWindow,
-  } = useCloudAnalysis({ sources, question, connection, blocked, configure });
+  } = useCloudAnalysis({ sources, question, connection, blocked, configure, previous, remember });
   const info = tasks[task];
   return (
     <div className="lm-cloud">
@@ -232,6 +249,11 @@ export function CloudAnalysis({
           </p>
         )}
       </div>
+      {reused && (
+        <p role="status" className="lm-cloud-tip">
+          仅调整了素材顺序，已保留上次的关系和引文。没有再次调用模型。
+        </p>
+      )}
       {result && snapshot && (
         <Results
           key={result.at}

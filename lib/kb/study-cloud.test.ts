@@ -100,7 +100,7 @@ test("问答分开库内外，简报三段各自要求有效出处", () => {
   assert.throws(() => parseCloud("answer", answer, { text: "【库中依据】无【库外补充】补充 [1]" }));
   assert.deepEqual(
     parseCloud("answer", answer, { text: "【库中依据】回答 [1]【库外补充】另外的资料" }),
-    { task: "answer", grounded: "回答 [1]", extra: "另外的资料" },
+    { task: "answer", grounded: "回答 [1]", extra: "" },
   );
 });
 test("模型接入仅取文本模型参数，标准化端点并过滤错误回显", async (t) => {

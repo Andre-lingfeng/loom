@@ -170,7 +170,7 @@ export function Results({
           <p>{value.grounded ? cite(value.grounded) : "本次材料不足以回答问题。"}</p>
           {value.extra && (
             <aside>
-              <h3>库外补充 · 请独立核实</h3>
+              <h3>还需补充的证据</h3>
               <p>{value.extra}</p>
             </aside>
           )}

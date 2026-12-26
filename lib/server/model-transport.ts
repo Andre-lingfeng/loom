@@ -1,10 +1,34 @@
 import { checkCredentials } from "../kb/model-config.ts";
-import { Agent, fetch } from "undici";
-import { assertPublicUrl, publicConnections } from "./ssrf.ts";
+import { Agent, EnvHttpProxyAgent, fetch } from "undici";
+import { assertPublicUrl, publicConnections, publicLookup } from "./ssrf.ts";
 import type { ResolvedModel } from "./model.ts";
 
 type Provider = Pick<ResolvedModel, "baseUrl" | "shared">;
 const configuredConnections = new Agent({ connections: 8, maxResponseSize: 8 * 1024 * 1024 });
+let deepSeekConnections: EnvHttpProxyAgent | undefined;
+
+// A CONNECT proxy resolves the remote host itself. Never let a caller choose
+// that host, port or path. Custom providers keep the existing socket checks.
+export function officialDeepSeek(base: string) {
+  return base === "https://api.deepseek.com" || base === "https://api.deepseek.com/v1";
+}
+
+function connectionsFor(base: string, shared: boolean) {
+  const httpsProxy = (process.env.https_proxy ?? process.env.HTTPS_PROXY)?.trim();
+  if (httpsProxy && officialDeepSeek(base)) {
+    if (!/^https?:\/\//i.test(httpsProxy)) throw Error("请检查服务器的 HTTPS 代理配置");
+    // Environment is read at service start. Undici also honours NO_PROXY.
+    // On that direct path the socket must still resolve to public addresses.
+    return (deepSeekConnections ??= new EnvHttpProxyAgent({
+      httpProxy: "",
+      httpsProxy,
+      connect: { lookup: publicLookup, timeout: 10000 },
+      connections: 4,
+      maxResponseSize: 8 * 1024 * 1024,
+    }));
+  }
+  return shared ? configuredConnections : publicConnections;
+}
 
 // Only a URL selected by the operator through server configuration can be
 // local. Never trust a client-provided 'shared' flag or follow redirects.
@@ -30,10 +54,10 @@ export async function modelFetch(
     signal: AbortSignal;
   },
 ) {
-  const url = modelTarget(provider) + "/" + path;
-  return fetch(url, {
+  const base = modelTarget(provider);
+  return fetch(base + "/" + path, {
     ...init,
-    dispatcher: provider.shared ? configuredConnections : publicConnections,
+    dispatcher: connectionsFor(base, provider.shared),
     redirect: "error",
   });
 }

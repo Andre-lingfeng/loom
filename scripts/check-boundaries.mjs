@@ -15,6 +15,7 @@ const domain = [
   "revisit",
   "catalog",
   "cloud-analysis",
+  "relation-session",
   "claims",
   "importing/plan",
   "storage/workspace-plan",

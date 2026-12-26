@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { prepareCloud, bindWindows, cloudIssue } from "@/lib/kb/cloud-analysis";
 import type { CloudResult, CloudTask } from "@/lib/kb/cloud-analysis";
 import { requestCloud } from "@/lib/kb/cloud-client";
-import type { Props } from "./types";
+import type { Props, RelationState } from "./types";
+import { rememberRelations, reorderRelations } from "@/lib/kb/relation-session";
 
 // Preserve one result per task. Presentation components only edit the input,
 // select a passage or start/stop a run. Never send during render or on mount.
@@ -12,17 +13,24 @@ export function useCloudAnalysis({
   connection,
   blocked,
   configure,
-}: Pick<Props, "sources" | "question" | "connection" | "blocked" | "configure">) {
+  previous,
+  remember,
+}: RelationState & Pick<Props, "sources" | "question" | "connection" | "blocked" | "configure">) {
   const [task, setTask] = useState<CloudTask>("relations");
   const [ask, setAsk] = useState(question);
-  const [results, setResults] = useState<Partial<Record<CloudTask, CloudResult>>>({});
+  const [restored] = useState(() => reorderRelations(previous, question, sources));
+  const [results, setResults] = useState<Partial<Record<CloudTask, CloudResult>>>({
+    relations: restored?.result,
+  });
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const activeQuestion = task === "answer" ? ask : question;
   const access = connection.accessFor(task === "relations" ? "relations" : "generate");
   const issue = cloudIssue(task, sources, activeQuestion);
-  const [choices, setChoices] = useState<Partial<Record<CloudTask, (number | undefined)[]>>>({});
+  const [choices, setChoices] = useState<Partial<Record<CloudTask, (number | undefined)[]>>>({
+    relations: restored?.choices,
+  });
   const snapshot = useMemo(
     () => (issue ? null : prepareCloud(task, sources, activeQuestion, choices[task])),
     [task, activeQuestion, issue, sources, choices],
@@ -59,8 +67,11 @@ export function useCloudAnalysis({
         sources,
         snapshot.windows,
       );
-      if (controller.current === handle && !handle.signal.aborted)
+      if (controller.current === handle && !handle.signal.aborted) {
         setResults((old) => ({ ...old, [task]: value }));
+        if (value.task === "relations")
+          remember(rememberRelations(question, sources, choices.relations, value));
+      }
     } catch (e) {
       if (controller.current !== handle) return;
       setFailure(
@@ -98,6 +109,7 @@ export function useCloudAnalysis({
     if (busy) return;
     const next = [...(choices[task] ?? [])];
     next[i] = start;
+    if (task === "relations") remember(undefined);
     setChoices((old) => ({ ...old, [task]: next }));
     setResults((old) => ({ ...old, [task]: undefined }));
     setFailure("");
@@ -113,6 +125,7 @@ export function useCloudAnalysis({
     choices,
     origin,
     result,
+    reused: !!result && result === restored?.result,
     failure,
     busy,
     stop,

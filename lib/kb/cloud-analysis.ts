@@ -1,9 +1,9 @@
+import { checkedAnswer } from "./answer-policy.ts";
 import { selectWindow, quoteRange, type Span } from "./passage.ts";
 import type { Scope } from "./evidence.ts";
 import {
   excerpt,
   relationLimit,
-  splitAnswer,
   validateCitations,
   scopeOf,
   pairedEvidence,
@@ -149,7 +149,7 @@ export function parseCloud(
     return { task, pairs };
   }
   if (typeof data.text !== "string") throw new Error(bad);
-  if (task === "answer") return { task, ...splitAnswer(data.text, input.sources.length) };
+  if (task === "answer") return { task, ...checkedAnswer(data.text, input.sources.length) };
   const match = data.text
     .trim()
     .match(/^【主要发现】([\s\S]*?)【适用范围】([\s\S]*?)【待核对】([\s\S]*)$/);
