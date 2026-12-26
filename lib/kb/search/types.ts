@@ -18,6 +18,7 @@ export type Candidate = {
   scope?: (text: string) => { index: number; site?: string }[];
   /** Satisfied notice slots. A site key distinguishes repeated requests for several locations. */
   groups: Map<number, string | undefined>;
+  jointQuote?: string;
   nearby?: number;
   matched: Set<Term>;
   focus: Set<Term>;

@@ -1,45 +1,31 @@
-import { normalize } from "../retrieval-terms.ts";
-
-// Normalize only dates and periods, never replace Chinese numbers in a name,
-// an amount, or an arbitrary count. Every quote still uses the raw source text.
-const months = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
-export const calendar = (s: string) =>
-  normalize(s)
-    .replace(/\s+年/g, "年")
-    .replace(
-      /(?<![\d一二三四五六七八九十])([一二三四五六七八九]|十二|十一|十|0?[1-9]|1[0-2])\s*月/g,
-      (_, value) => (Number(value) || months.indexOf(value) + 1) + "月",
-    )
-    .replace(
-      /(?:第?([1234])季度|(?<![a-z])q([1234])(?![a-z\d]))/g,
-      (_, d, q) => "第" + "一二三四"[Number(d ?? q) - 1] + "季度",
-    );
+import { calendar, periods } from "./calendar.ts";
 export const clean = (text: string) =>
   calendar(text)
     .replace(/图书馆/g, "馆")
     .replace(/年底/g, "年末");
 const patterns = {
-  year: /(?:19|20)\d\d年/g,
-  month: /(?<!\d)(?:1[0-2]|[1-9])月|年末/g,
-  quarter: /第[一二三四]季度/g,
-  vacation: /寒假|暑假/g,
-  season: /春季|夏季|秋季|冬季/g,
-  schedule: /工作日|周末|节假日/g,
+  ...periods,
   zone: /(?:东北|西北|东南|西南|[东西南北中甲乙丙丁a-z])区(?!分|别|域|间|块)/g,
 };
 const facility =
   /医院|校区|分店|门店|分院|分校|分馆|馆|园区|车站|机场|食堂|餐厅|工坊|车间|实验室|工作室/gu;
+const organization = /协会|研究所|合作社|俱乐部|基金会|社团|[剧乐舞]团|社(?!会|区|交|保|科|团)/gu;
+const domain = new RegExp(facility.source + "|" + organization.source, "gu");
 const displayName = new RegExp("[\\p{Script=Han}a-z0-9]{1,12}?(?:" + facility.source + ")", "gu");
-const quantity = new RegExp("([两二三])(?:家|个|间|所|座|处)(?:" + facility.source + ")", "u");
+const issuerName = new RegExp(
+  "[\\p{Script=Han}a-z0-9]{1,12}?(?:" + organization.source + ")",
+  "gu",
+);
+const quantity = new RegExp("([两二三])(?:家|个|间|所|座|处)(?:" + domain.source + ")", "u");
 const jointName = new RegExp(
   "([\\p{Script=Han}a-z0-9]{1,12}?)[和与、]([\\p{Script=Han}a-z0-9]{1,12}?)[两二](?:家|个|间|所|座|处)(" +
-    facility.source +
+    domain.source +
     ")",
   "gu",
 );
-const planned = /预算|规划|计划支出|目标|控制在|拟支出|计划在/;
+const planned = /预算|规划|计划(?:支出|招|安排|在)|目标|控制在|拟支出|报名上限|名额/;
 const observed =
-  /实付|已付|支付了|已支付|实际(?:支付|付|支出|花费|测量)|实测|测得|称得|称重结果|已支出|结算/;
+  /实付|已付|支付了|已支付|实际(?:支付|付|支出|花费|测量)|实测|测得|称得|称重结果|已支出|结算|实到|签到|到场|实有|实际(?:来|到|出席)|出勤/;
 const distinct = (values: string[]) => [...new Set(values)];
 const keys = <T extends object>(value: T) => Object.keys(value) as (keyof T)[];
 function dimensions(text: string) {
@@ -53,14 +39,18 @@ function dimensions(text: string) {
   // Shared suffixes in explicit enumerations, e.g. 甲和乙两家门店.
   // Bare 和 by itself can be part of a name.
   s = s
+    .replace(/(?:^|\s)(?:起|按|关于|请(?!问|查|告诉)|来自|由|向)(?=[\p{Script=Han}])/gu, " ")
     .replace(
-      /请告诉我|告诉我|想知道|帮我查一下|请问|查询|请查|对比|比较|分别|以及|列出|说明|标明|期间|哪个|哪家|每个|(?<=[馆院区店校站场堂厅坊间室])[和与及跟]|[、在的把给]|(?:开|闭)馆/g,
+      /请告诉我|告诉我|想知道|帮我查一下|请问|查询|请查|对比|比较|分别|以及|列出|说明|标明|期间|哪个|哪家|每个|(?<=[馆院区店校站场堂厅坊间室社会所团部])[和与及跟]|[、在的把给]|(?:开|闭)馆/g,
       " ",
     )
     .replace(jointName, (_, a: string, b: string, kind: string) =>
       [a, b].map((x) => (x.endsWith(kind) ? x : x + kind)).join(" "),
     )
     .replace(/[两二三](?:家|个|间|所|座|处)/g, " ");
+  // An organization and a venue may co-occur in the same assertion.
+  const issuer = distinct(s.match(issuerName) ?? []);
+  s = s.replace(issuerName, " ");
   const place = distinct(s.match(displayName) ?? []);
   const kind = distinct(s.match(facility) ?? []);
   const positive = text.replace(
@@ -71,12 +61,13 @@ function dimensions(text: string) {
   if (planned.test(positive)) role.push("planned");
   if (observed.test(positive)) role.push("observed");
   if (!role.length && positive !== text) role.push("negated");
-  return { ...values, kind, place, role };
+  return { ...values, kind, place, issuer, role };
 }
 type Fields = ReturnType<typeof dimensions>;
 type Field = keyof Fields;
 type Slot = Partial<Record<Field, string>>;
-const anySite = (f: Fields) => f.kind.length || f.place.length || f.zone.length;
+const qualified = (fields: Fields) =>
+  keys(fields).some((k) => k !== "role" && k !== "kind" && fields[k].length);
 
 // Link only unambiguous alternatives. A list of locations and a separate
 // list of months without an explicit pairing is not a sequence of pairs.
@@ -127,42 +118,43 @@ function alternatives(q: string, fields: Fields) {
 // particular, spotting a shared date and "consumables" does not identify
 // the equipment. Keep unmarked prose on the regular lexical scoring path.
 export function explicitSubjects(q: string) {
-  let s = q.replace(facility, " ");
+  let s = q.replace(domain, " ");
   for (const pattern of Object.values(patterns)) s = s.replace(pattern, " ");
   s = s.replace(/[起的]/g, " ");
   const forms = [
     /(?:借用|租用|申领|购置|购买|借)([\p{Script=Han}a-z0-9]{1,8}?[机仪车器])/gu,
     /(?:^|[,;\s])([\p{Script=Han}a-z0-9]{2,10}?)(?=耗材|配件)/gu,
-    /(?:^|[,;\s])([\p{Script=Han}]{1,8}?社)(?=成员|同学|可借|借|\s)/gu,
   ];
   return distinct(forms.flatMap((form) => Array.from(s.matchAll(form), (m) => m[1])));
 }
 export function noticePlan(q: string) {
   const fields = dimensions(q);
   if (
-    !keys(fields).some((k) => k !== "role" && k !== "kind" && fields[k].length) &&
+    !qualified(fields) &&
     !quantity.test(q) &&
     !(fields.role.length && fields.kind.length) &&
     !/预算|实付|已付/.test(q)
   )
     return;
   const parts = q.split(/[,;]\s*(?:并且|并|同时|另(?:外)?|还要|再)/);
-  const groups = parts.length > 1 && parts.every((part) => anySite(dimensions(part))) ? parts : [q];
-  const slots: Slot[] = [];
-  const uniqueWithin: number[] = [];
+  const groups =
+    parts.length > 1 && parts.every((part) => qualified(dimensions(part))) ? parts : [q];
+  const slots: { fields: Slot; clause: string; cohort: number }[] = [];
   for (const [group, part] of groups.entries()) {
     const f = groups.length === 1 ? fields : dimensions(part);
     const requested = part.match(quantity)?.[1];
     const count = requested === "三" ? 3 : requested ? 2 : 1;
     const choices = alternatives(part, f);
-    if (!choices.length || (count > 1 && choices.length > 1 && choices.length !== count))
-      return { slots: [], uniqueWithin: [] };
+    if (!choices.length || (count > 1 && choices.length > 1 && choices.length !== count)) return [];
     for (let n = 0; n < Math.max(choices.length, count); n++) {
-      slots.push(choices[n] ?? choices[0]);
-      uniqueWithin.push(count > 1 ? group : -1);
+      slots.push({
+        fields: choices[n] ?? choices[0],
+        clause: part,
+        cohort: count > 1 ? group : -1,
+      });
     }
   }
-  return { slots, uniqueWithin };
+  return slots;
 }
 
 // A date or place in the body overrides the title. Never inherit it from
@@ -183,9 +175,9 @@ export function forHeader(title: string) {
           );
         }),
       site:
-        get("place").length > 1 || get("zone").length > 1
+        get("place").length > 1 || get("zone").length > 1 || get("issuer").length > 1
           ? undefined
-          : [...get("zone"), ...get("place")].join(""),
+          : [...get("zone"), ...get("place"), ...get("issuer")].join(""),
     };
   };
 }

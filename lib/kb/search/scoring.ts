@@ -1,5 +1,5 @@
 import { normalize, type Term } from "../retrieval-terms.ts";
-import { calendar } from "./notices.ts";
+import { calendar } from "./calendar.ts";
 import { core, type QueryPlan } from "./query.ts";
 import type { Candidate, Document } from "./types.ts";
 

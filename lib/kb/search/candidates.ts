@@ -1,6 +1,6 @@
-import { refine } from "./proximity.ts";
+import { refine, onlySeriesLabel } from "./proximity.ts";
 import { scoreDocuments } from "./scoring.ts";
-import { windows } from "./passages.ts";
+import { windows, citationWidth } from "./passages.ts";
 import type { QueryPlan } from "./query.ts";
 import type { Candidate, Document } from "./types.ts";
 
@@ -87,7 +87,7 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
     )
       return false;
     if (!row.matched.size || (anchors.length && !row.focus.size)) return false;
-    if (answering && !row.body) return false;
+    if (answering && (!row.body || onlySeriesLabel(row, plan))) return false;
     if (!mixed && ai && metrics && !named.length && !row.matched.has(ai)) return false;
     if (!named.length && !comparing && topics.length && !topics.some((t) => row.focus.has(t)))
       return false;
@@ -142,7 +142,11 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
         [...row.focus].every((t) => /^\d+$/.test(t.raw))
       )
         return false;
-      for (const chunk of windows(row.doc.text, answering ? 120 : 110)) {
+      for (const chunk of windows(
+        row.doc.text,
+        answering ? citationWidth : 110,
+        plan.scope?.adjacent,
+      )) {
         for (const { index, site } of row.scope(chunk))
           if (!row.groups.has(index)) row.groups.set(index, site);
       }

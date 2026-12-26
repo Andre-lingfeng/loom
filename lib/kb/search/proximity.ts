@@ -52,3 +52,14 @@ export function refine(rows: Candidate[], plan: QueryPlan) {
     row.score *= plan.multiple ? 0.8 + 0.2 * ratio : 0.22 + 0.78 * ratio * ratio;
   }
 }
+
+// A series label before a title separator can name the collection but says
+// little about the requested procedure. When it accounts for every lexical
+// match, look for at least one short, independent phrase in the text or title.
+export function onlySeriesLabel(row: Candidate, plan: QueryPlan) {
+  const label = row.title.match(/^([\p{Script=Han}a-z0-9]{2,16})\s*[·•|—]/u)?.[1];
+  if (!label || !plan.q.includes(label) || [...row.focus].some((t) => !t.pattern.test(label)))
+    return false;
+  const phrases = phraseFeatures(plan.q.replaceAll(label, " "));
+  return phrases.length >= 3 && !phrases.some((p) => row.body.includes(p) || row.title.includes(p));
+}

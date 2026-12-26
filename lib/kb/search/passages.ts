@@ -2,10 +2,11 @@ import { phraseHits } from "./proximity.ts";
 import { normalize } from "../retrieval-terms.ts";
 import type { Candidate, Ranked } from "./types.ts";
 import type { QueryPlan } from "./query.ts";
+export const citationWidth = 120;
 const quantitative = /\d+(?:\.\d+)?\s*(?:%|倍|分钟|小时|秒|人|位|个|件|元|天|万|亿)/;
 const outcome = /实测|观察到|实际|发现|结果|表明|导致|反而|结论|影响|证明/;
 // 在原文上切有重叠的窗口。NFKC 与空白折叠会改变下标，归一化后的下标不能用来截原文。
-function* spans(text: string, width: number) {
+function* sentences(text: string, width: number) {
   if (width < 2 || !Number.isInteger(width)) throw new RangeError("原文窗口至少需要两个字符");
   for (const match of text.matchAll(/[^。！？；\n]*[。！？；\n]|[^。！？；\n]+$/gu)) {
     const sentence = match[0];
@@ -27,8 +28,29 @@ function* spans(text: string, width: number) {
   }
 }
 
-export function* windows(text: string, width: number) {
-  for (const span of spans(text, width)) yield span.value;
+// Some receipts name an item in one sentence and record the settlement
+// in the next. Joined windows remain a continuous slice of the original.
+function* spans(text: string, width: number, adjacent = false) {
+  let previous: { value: string; offset: number } | undefined;
+  for (const span of sentences(text, width)) {
+    yield span;
+    if (
+      adjacent &&
+      previous &&
+      span.offset > previous.offset &&
+      /[。！？；]$/.test(previous.value)
+    ) {
+      const end = span.offset + span.value.length;
+      if (end - previous.offset <= width) {
+        const value = text.slice(previous.offset, end);
+        if (!/\n/.test(value)) yield { value, offset: previous.offset };
+      }
+    }
+    previous = span;
+  }
+}
+export function* windows(text: string, width: number, adjacent = false) {
+  for (const span of spans(text, width, adjacent)) yield span.value;
 }
 
 // 评分与展示分离：引用一定是原文里的连续片段，不能把同义词当成原话。
@@ -56,7 +78,7 @@ function passage(row: Candidate, plan: QueryPlan, width: number): string {
       (t) => t.kind === "name" && !/^\d/.test(t.raw) && t.pattern.test(row.title),
     ),
   );
-  for (const { value: raw, offset } of spans(row.doc.text, width)) {
+  for (const { value: raw, offset } of spans(row.doc.text, width, plan.scope?.adjacent)) {
     if (row.scope && !row.scope(raw).length) continue;
     const s = normalize(raw);
     let score = 0;
@@ -126,16 +148,58 @@ function passage(row: Candidate, plan: QueryPlan, width: number): string {
   }
   // Keep the contiguous example or qualification after the winning sentence
   // when it supplies a missing concept. Never splice unrelated text together.
-  if (prose && position >= 0 && /[。！？；]$/u.test(best) && best.length < width) {
+  if ((prose || row.scope) && position >= 0 && /[。！？；]$/u.test(best) && best.length < width) {
     const rest = row.doc.text.slice(position + best.length, position + width);
     const extra = rest.match(/^\s*[^。！？；\n]+[。！？；]/u)?.[0];
     if (extra && !/^\s*(?:#{1,6}\s|[一二三四五六七八九十]+、)/u.test(extra)) {
       const a = normalize(best),
         b = normalize(extra);
-      if ([...row.focus].some((t) => !t.pattern.test(a) && t.pattern.test(b))) return best + extra;
+      // Both sentences must still agree on every scoped field. Another
+      // date or a different measured group invalidates a joined quotation.
+      const quote = best + extra;
+      const fillsGap = [...row.focus].some((t) => !t.pattern.test(a) && t.pattern.test(b));
+      const followUp =
+        prose &&
+        /用什么|怎样|如何|为什么/.test(query) &&
+        !/^\s*\n\s*\n/u.test(extra) &&
+        (a.at(-2) === b[0] || /^(?:该|这|随后|然后|再|接着|此时|其中|还|并|它|其|因此)/.test(b));
+      if ((fillsGap || followUp) && (!row.scope || row.scope(quote).length)) return quote;
     }
   }
   return best;
+}
+
+// Fallback for a single short record with one complete sentence per
+// requested condition. Never join non-contiguous observations, repeated
+// sites, different paragraphs or excerpts beyond the same quote budget.
+export function singleRecord(rows: Candidate[], count: number): Candidate[] {
+  for (const row of rows) {
+    if (!row.scope || row.groups.size !== count) continue;
+    const sequence: { index: number; offset: number; end: number }[] = [];
+    for (const span of sentences(row.doc.text, citationWidth)) {
+      const matches = row.scope(span.value);
+      const last = sequence.at(-1);
+      if (
+        last &&
+        (last.end > span.offset || !/^[ \t]*$/u.test(row.doc.text.slice(last.end, span.offset)))
+      )
+        sequence.length = 0;
+      if (matches.length !== 1 || matches[0].site !== undefined) {
+        sequence.length = 0;
+        continue;
+      }
+      const end = span.offset + span.value.length;
+      sequence.push({ index: matches[0].index, offset: span.offset, end });
+      if (sequence.length > count) sequence.shift();
+      if (
+        sequence.length === count &&
+        end - sequence[0].offset <= citationWidth &&
+        new Set(sequence.map((s) => s.index)).size === count
+      )
+        return [{ ...row, jointQuote: row.doc.text.slice(sequence[0].offset, end) }];
+    }
+  }
+  return [];
 }
 
 export function result(row: Candidate, plan: QueryPlan, width: number): Ranked {
@@ -143,6 +207,6 @@ export function result(row: Candidate, plan: QueryPlan, width: number): Ranked {
     sourceId: row.doc.id,
     hits: row.matched.size,
     score: row.score,
-    snippet: passage(row, plan, width),
+    snippet: row.jointQuote ?? passage(row, plan, width),
   };
 }

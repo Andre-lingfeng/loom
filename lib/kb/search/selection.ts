@@ -1,3 +1,4 @@
+import { singleRecord } from "./passages.ts";
 import { canonicalUrl } from "../source-url.ts";
 import type { Source } from "../types.ts";
 import type { Term } from "../retrieval-terms.ts";
@@ -55,7 +56,7 @@ export function selectSources(plan: QueryPlan, rows: Candidate[], sources: Sourc
         add(row);
         if (selected.length > before) break;
       }
-      if (selected.length === before) return [];
+      if (selected.length === before) return singleRecord(rows, scope.count);
       const row = selected.at(-1)!;
       const matches = row.scope!;
       selected[before] = {
