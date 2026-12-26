@@ -152,3 +152,40 @@ test("其他材料有相同数字时仍检查算错、方向写反、单位混�
     "insufficient",
   );
 });
+
+test("逐句核对按行识别句首标注，不把下一句的来源带回上一句", () => {
+  const docs = [
+    { title: "甲", text: "甲站 7.5 米。" },
+    { title: "乙", text: "乙站 4 米。" },
+    { title: "丙", text: "丙站 3 米。" },
+  ];
+  const rows = claimRows(
+    " [1] 甲站 7.5 米。[2] 乙站 4 米。\n[1][2] 两站有记录。没有来源。\n丙站 3 米。[3] 仍需核对。",
+    docs,
+  );
+  assert.deepEqual(
+    rows.map((r) => r.indices),
+    [[0], [1], [0, 1], [], [2], []],
+  );
+  assert.equal(rows[0].sentence, "甲站 7.5 米。");
+  assert.equal(rows[1].flag, "");
+  assert.match(rows[3].flag, /没有标明/);
+  assert.match(rows[5].flag, /没有标明/);
+  const swapped = claimRows("[1] 甲站 4 米。[2] 乙站 7.5 米。", docs);
+  assert.equal(swapped.length, 2);
+  assert.ok(swapped.every((r) => r.flag.includes("数字")));
+});
+
+test("句首标注的末尾引用仍保留，分号后无出处的分句不自动继承", () => {
+  const docs = [sample, sample, sample];
+  const rows = claimRows(
+    "[1] 样本数量明确；还缺其他任务。[2] 另一项实验。[3]\n[1]\n孤立编号不跨行。",
+    docs,
+  );
+  assert.deepEqual(
+    rows.map((r) => r.indices),
+    [[0], [], [1, 2], []],
+  );
+  assert.match(rows[1].flag, /没有标明/);
+  assert.match(rows[3].flag, /没有标明/);
+});

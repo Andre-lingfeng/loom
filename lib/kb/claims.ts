@@ -12,12 +12,25 @@ export type Verdict = {
 type Piece = { text: string; title: string };
 const ref = /\[(\d+)\]/g;
 export function claimRows(text: string, sources: Piece[]) {
-  // A reference after punctuation belongs to the preceding sentence.
+  // Use the first reference position on each line to distinguish
+  // "[1] A. [2] B." from "A. [1] B. [2]". Do not inherit citations
+  // across lines, or between separately checkable clauses.
   const rows: string[] = [];
   for (const line of text.split(/\n+/)) {
-    const parts =
-      line.match(/(?:[^。！？!?；;.]|\.(?=\d))+[。！？!?；;.]*[ \t]*(?:\[\d+\][ \t]*)*/gu) ?? [];
-    for (const part of parts) if (part.trim()) rows.push(part.trim());
+    const prefix = /^\s*(?:[-*•]\s*)?\[\d+\]/u.test(line);
+    const pattern = prefix
+      ? /(?:[^。！？!?；;.]|\.(?=\d))+[。！？!?；;.]*/gu
+      : /(?:[^。！？!?；;.]|\.(?=\d))+[。！？!?；;.]*[ \t]*(?:\[\d+\][ \t]*)*/gu;
+    const start = rows.length;
+    for (const match of line.matchAll(pattern)) {
+      const part = match[0].trim();
+      if (!part) continue;
+      if (rows.length > start && /^(?:\[\d+\]\s*)+$/u.test(part)) {
+        rows[rows.length - 1] += part;
+      } else {
+        rows.push(part);
+      }
+    }
   }
   return rows.flatMap((line) => {
     const ids = [...new Set(Array.from(line.matchAll(ref), (m) => Number(m[1]) - 1))];
