@@ -2,6 +2,10 @@
 
 [本地原文核验与反例](EVIDENCE.md) · [范围检索与参考项目](PHASE5.md) · [网页版复验命令](../docs/WEB.md)
 
+## 国赛复核
+
+在仓库根目录用 Node.js 22.24 与 Python 3.10+ 运行 `python3 -B scripts/recheck-national.py`。从完整克隆可再加 `--full-history` 重建历史记录。复核在本地运行，无需密钥。逐题分数、失败样例与识别边界见[国赛索引](../docs/NATIONAL.md)、[检索](records/README.md)、[两轮问答](rag-record/RESULTS.md)、[浏览器模型记录](records/cloud/README.md)及[虚构抽检单](records/vision/README.md)。
+
 ## 关系判定评测
 
 [DeepSeek 四轮真实对照及应用检查](RELATIONS-LIVE.md)记录了后续实测、解释错误和统计限制。

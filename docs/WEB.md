@@ -32,6 +32,8 @@ python3 evals/relations-check.py
 pnpm build:local
 pnpm build
 node tests/study-cloud.mjs
+node tests/tool-api.mjs
+python3 -B scripts/recheck-national.py
 pnpm start -H 127.0.0.1 -p 3000
 ~~~
 
@@ -51,6 +53,7 @@ python3 scripts/guide-pdf.py
 LOOM_LOCAL_FILE=out/loom-local.html LOOM_RESTORE_WEB=1 python3 tests/workbench.py
 ~~~
 
+- `pnpm test:web` 还会用两种导入顺序核对已知 16 题与封存 36 题，检查桌面与窄屏上的原文预览、手动修正、改题清空和重载。另检验编号交互、逐项撤回、两步工具请求、失败恢复和无额外发送。工具路由与模型响应采用受控替身，真实调用记录单列在 [国赛说明](NATIONAL.md)。
 - CDP 测试会在专用测试浏览器中变更本地演示数据。使用隔离的测试服务，切勿把环境变量指向公共实例或生产环境。Python 用例要求回环地址。网络测试在浏览器中截获模拟请求。
 - 对禁止浏览器导航到 `file:` 的环境，离线测试可额外设置 `LOOM_MEMORY_ORIGIN=1`，在内存中提供同一份 HTML 字节并阻止其他网络请求。该方式不覆盖操作系统双击行为和实际本地文件的存储策略。
 - `scripts/guide-pdf.py` 从运行中的 `/guide` 打印 `out/loom-web-guide.pdf`。Linux 建议安装 Noto CJK 字体。验收时检查 4 页均有标题、正文与练习，末页无底色异常。
