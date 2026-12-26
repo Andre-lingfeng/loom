@@ -9,7 +9,7 @@ const category =
 const ask =
   /多少(?:[元钱]|[\p{Script=Han}]{1,4}费)|几元|几块钱|金额|价格|价钱|报价|定价|月费|费用|收费|单价|资费|售价|月租|贵不贵/u;
 const basis = /每(?:小时|分钟|个月|公斤|千克|千米|公里|平方米|[年天月人件台米斤块张份辆套册])/;
-const action = /购入|购买|采购|借用|租用|租借|租赁|支付|买|租/g;
+const action = /购入|购买|采购|借用|租用|租借|租赁|支付|买|租(?!金)/g;
 const end =
   /[?。;,的]|每|分别|实际|结算|单价|总价|报价|价钱|费用|花费|价格|支付|[两二三]笔|花了|多少|需要|用了|实付|一共|共计/;
 const paid =
@@ -17,11 +17,20 @@ const paid =
 const received = /到账|入账|拿到|收到|实收|领到/;
 const initial = /报价|标价|开价|原价/;
 const negated = /(?:未|并未|尚未|无|没有)(?:实际)?(?:支付|付款|结算|到账|收到|实收|报价|实付)/;
+// In account notes Chinese amounts are often colloquial. Require a
+// payment cue and a number boundary: "花了三百小时" is not a price.
+export const payment =
+  /(?:花了?|实付|支出|结算为?|买成|卖了|预算.{0,4}(?:是|为|定))\s*[一二三四五六七八九十百千万零两\d]{1,12}(?=[,。;!?]|$)|[零一二三四五六七八九十百千万两\d]{1,12}块(?:钱|[零一二三四五六七八九\d](?:毛|角)?(?=[,。;!?]|$)|(?=[,。;!?]|$))/u;
 export const monetary = (q: string) => {
   // A question about splitting a bill or a settlement ratio may have no price.
   if (
     /费用(?:怎么|如何)(?:分|摊|算谁)|按售价的(?:多少|几成)/.test(q) &&
     !/多少钱|几元|多少元/.test(q)
+  )
+    return false;
+  if (
+    /报价单?.{0,6}(?:有效|作废|失效|生效|过期|沿用)|哪些费用(?:另算|单算|包含|不含)/.test(q) &&
+    !/多少钱|几元|多少元|报价(?:是|为)?多少/.test(q)
   )
     return false;
   const kind = q.match(category)?.[0];
@@ -87,9 +96,10 @@ export function priceChecks(q: string, anchors: Term[]) {
     const body = parts.at(-1) ?? "";
     const has = (s: string) => body.includes(s) || title.includes(s);
     if (kind && !has(kind)) return false;
-    const cash = (part: string) =>
-      /多少钱|几块钱/.test(q) && /[一二三四五六七八九十百千万两\d]+块(?:钱|$)/.test(part);
+    const cash = (part: string) => (amount || debit) && payment.test(part);
     const claims = body.split(/[,;、]/u).filter((part) => money.test(part) || cash(part));
+    const quotedList =
+      operation === initial && initial.test(body) && !paid.test(body) && claims.length > 1;
     if (amount || operation) {
       const applies = claims.some((part) => {
         const local = (name: string) => part.includes(name) || title.includes(name);
@@ -100,7 +110,10 @@ export function priceChecks(q: string, anchors: Term[]) {
           cash(part) &&
           /一共|总计|合计/.test(part) &&
           /购买|采购|开支|账单|花费|支出/.test(title);
-        if (operation && ((!operation.test(part) && !recordedTotal) || negated.test(part)))
+        if (
+          operation &&
+          ((!operation.test(part) && !recordedTotal && !quotedList) || negated.test(part))
+        )
           return false;
         return !item || claims.length === 1 || local(item);
       });

@@ -1,3 +1,4 @@
+import { time } from "./fields.ts";
 import { classifier, measurements } from "./measurements.ts";
 import { phraseFeatures } from "./proximity.ts";
 import { calendar, scopeFor } from "../scope.ts";
@@ -13,10 +14,7 @@ const facets: [RegExp, RegExp][] = [
   [/品牌|牌子|厂牌/, /品牌|牌子|厂牌/],
   [/成本|花费/, /成本|花费|费用|\d+\s*(?:元|美元)|免费|价格/],
   [/哪年|哪一年|发表日期|发布日期|提交日期|几月/, /(?:19|20)\d\d年?|\d{1,2}月/],
-  [
-    /何时|什么时候/,
-    /(?:19|20)\d\d年?|\d{1,2}月|周[一二三四五六日天末]|星期|工作日|\d{1,2}:\d\d|[一二三四五六七八九十两\d]点/,
-  ],
+  [/何时|什么时候/, time],
   [/漏洞|安全性|安全隐患|信息安全/, /漏洞|安全|风险|攻击/],
   [/缺陷|错误率|bug\b/, /缺陷|错误率|出错|故障率|\bbugs?\b/],
   [/怎么分组|如何分组|如何随机|按什么.{0,8}随机|抽签/, /分组|随机|抽签|对照组|实验组|试验组/],

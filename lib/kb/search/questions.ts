@@ -77,6 +77,23 @@ const grammar =
   /[的了是在我你他她它那这还和与被把给着就也又来得请想能会要让该都从到只好有吗呢谁哪几或]/;
 const common =
   /^(?:最后|时候|那里|这里|地方|一天|一张|一条|只有|个人|同学|后面|前面|底下|下面|上面|老师|然后|内容|要求|顺序|知道|有人|提醒|第一次|两天|头一|一个|以后|另外|同时|东西|时间|小时|分钟|日期|开始|结束|周[一二三四五六日天末]|下午|上午|晚上|目前|别人|如果|推出|就是|位置|下次|当天)$/;
+// A single Han character can occur in unrelated words. It may help
+// resolve a paraphrase in untitled prose, but never identifies a subject
+// on its own. Frequency and co-occurrence are checked by the caller.
+export function contentLetters(text: string) {
+  const clean = text
+    .replace(stop, " ")
+    .replace(/(?:上次|第一|这个|一个|要是|有人|时候|什么|为什么|按照|顺便|才能)/gu, " ");
+  return new Set(
+    (clean.match(/\p{Script=Han}/gu) ?? []).filter(
+      (c) =>
+        !grammar.test(c) &&
+        !/[一二三四五六七八九十百千万零两第儿何里外谁啥点样条做个张份次东西前后照按之或就也将又用过对再时天请]/u.test(
+          c,
+        ),
+    ),
+  );
+}
 export function fragments(text: string) {
   const keys = new Map<string, number>();
   for (const run of text

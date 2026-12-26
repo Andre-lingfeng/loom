@@ -1,8 +1,10 @@
 // Keep the public API independent of the browser, state stores and model clients.
 import type { Source } from "./types.ts";
 import type { Document, Ranked } from "./search/types.ts";
-import { boundaryText } from "./search/questions.ts";
+import { boundaryText, requests } from "./search/questions.ts";
 import { independentRows } from "./search/independent.ts";
+import { qualify } from "./search/qualification.ts";
+import { factCheck } from "./search/facts.ts";
 import { proseRows } from "./search/compose.ts";
 import { canonicalUrl } from "./source-url.ts";
 import { parseQuestion, separateQuestions } from "./search/query.ts";
@@ -16,11 +18,20 @@ export function rank(query: string, docs: Document[]): Ranked[] {
   return candidates(plan, docs, false).map((row) => result(row, plan, 110));
 }
 export function citationRows(question: string, docs: Source[]): Ranked[] {
-  const sources = docs.filter((s) => !s.absorbedBy && !s.supersededBy);
+  return qualify(question.slice(0, 512), select(question, docs), docs);
+}
+
+function select(question: string, docs: Source[]): Ranked[] {
   const query = boundaryText(question);
+  const check = factCheck(query);
+  const verify = check && requests(query).length === 1 ? check : undefined;
+  const sources = docs.filter(
+    (s) => !s.absorbedBy && !s.supersededBy && (!verify || verify(s.text)),
+  );
+  if (!sources.length) return [];
   const plan = parseQuestion(query);
   const retrieve = (p: typeof plan) => selectSources(p, candidates(p, sources, true), sources);
-  const joined = independentRows(query, plan, sources, (part) => citationRows(part, sources));
+  const joined = independentRows(query, plan, sources, (part) => select(part, sources));
   if (joined) return joined;
   const parts = separateQuestions(plan);
   if (parts) {
@@ -56,5 +67,6 @@ export function citationRows(question: string, docs: Source[]): Ranked[] {
       ];
   }
   const ordinary = retrieve(plan).map((row) => result(row, plan, citationWidth));
-  return proseRows(query, plan, sources, ordinary);
+  const rows = proseRows(query, plan, sources, ordinary);
+  return verify ? rows.filter((r) => verify(r.snippet)) : rows;
 }

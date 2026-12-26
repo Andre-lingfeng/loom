@@ -1,6 +1,7 @@
 import { normalize } from "../retrieval-terms.ts";
 import { citationWidth, sentences } from "./passages.ts";
 import { affinity, cues, type Feature, type Need, type Note } from "./alignment.ts";
+import { weekdays } from "./qualification.ts";
 import { supports } from "./fields.ts";
 
 const continuation =
@@ -21,6 +22,7 @@ export function chooseExcerpt(
   needs: Need[],
   bridges: string[],
   fallback?: string,
+  accept?: (text: string) => boolean,
 ) {
   const body = note.doc.text;
   let best = -Infinity,
@@ -32,18 +34,24 @@ export function chooseExcerpt(
   const lead = needs.flatMap((n) => n.context);
   const foreground = keys.filter((t) => !note.title.includes(t.key));
   const header = keys.filter((t) => note.title.includes(t.key));
+  const days = [...new Set(needs.flatMap((n) => weekdays(n.text)))];
+  const sparse = note.weakTitle && !focus.some((k) => k.key.length > 1);
   const score = (text: string) => {
     const raw = normalize(text);
     const direct = affinity(focus, raw),
       all = affinity(foreground, raw);
     let value =
       direct +
-      Math.min(all, 5) * 0.41 +
+      Math.min(all, 5) * (sparse ? 0.19 : 0.41) +
       Math.min(affinity(header, raw), 2) * 0.1 +
       Math.min(affinity(lead, raw), 2) * 0.33;
     for (const need of needs) {
       if (need.required.length && supports(need.text, raw, need.required)) value += 4;
       value += cues(need, raw) * 1.45;
+    }
+    if (days.length && direct > 0) {
+      const shown = weekdays(text);
+      if (days.some((d) => shown.includes(d))) value += 2.25;
     }
     if (bridges.some((key) => raw.includes(key))) value += 2;
     if (fallback && text.includes(fallback)) value += 0.23;
@@ -68,7 +76,7 @@ export function chooseExcerpt(
       const span = previous[i];
       const quote = body.slice(span.offset, end);
       const points = score(quote) - penalty - 0.002 * quote.length;
-      if (points > best) {
+      if (points > best && (!accept || accept(quote))) {
         best = points;
         snippet = quote;
       }

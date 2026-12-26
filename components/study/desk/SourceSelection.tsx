@@ -36,7 +36,7 @@ export function SourceSelection({
   manual: boolean;
   change: (ids?: string[]) => void;
 }) {
-  const missing = !manual && suggested[0]?.unmatched?.[0];
+  const missing = !manual && suggested[0]?.unmatched?.join("」「");
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [limit, setLimit] = useState(24);

@@ -1,5 +1,5 @@
-import { normalize, type Term } from "../retrieval-terms.ts";
-import { calendar } from "./calendar.ts";
+import type { Term } from "../retrieval-terms.ts";
+import { normalized } from "./normalized.ts";
 import { core, type QueryPlan } from "./query.ts";
 import type { Candidate, Document } from "./types.ts";
 
@@ -8,11 +8,9 @@ import type { Candidate, Document } from "./types.ts";
 export function scoreDocuments({ terms, entities, scope }: QueryPlan, docs: Document[]) {
   const lengths = docs.map((d) => d.text.length);
   const avg = Math.max(1, lengths.reduce((a, b) => a + b, 0) / docs.length);
-  const normalizeDoc = scope ? calendar : normalize;
   const rows: Candidate[] = docs.map((doc) => ({
     doc,
-    title: normalizeDoc(doc.title),
-    body: normalizeDoc(doc.text),
+    ...normalized(doc, !!scope),
     scope: scope?.forTitle(doc.title),
     groups: new Map(),
     matched: new Set(),

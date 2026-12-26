@@ -91,6 +91,7 @@ function substantiated(need: Need, m: Match) {
     ((need.size <= 6 && (title || typed || support >= 2)) || (all >= 5 && support > 0))
   )
     return true;
+  if (subject === 0 && all >= 1.3 && (support >= 2 || (support > 0 && local >= 0.85))) return true;
   const context = lead >= 2.3 && (support > 0 || !need.size);
   if (context || (subject >= 1 && support >= 3)) return true;
   return (all >= 4 && typed && support > 0) || (all >= 3 && subject >= 1 && support >= 2);
@@ -103,10 +104,19 @@ function belongsWithPrior(choices: Evidence[], need: Need, top: Match) {
   const gain = need.keys
     .filter((k) => found(note, k) && !choices.some((p) => found(p.note, k)))
     .reduce((n, k) => n + k.strength, 0);
-  if (!gain && local && eligible(need, prior.note) && support <= cues(need, prior.note.body) + 1)
+  if (
+    !gain &&
+    local &&
+    !note.weakTitle &&
+    eligible(need, prior.note) &&
+    support <= cues(need, prior.note.body) + 1
+  )
     return true;
   const direct = local >= 1 && (title || support > 0 || gain >= 1.6 || need.separate);
-  const contextual = lead >= 2 || (support >= 2 && all >= 1);
+  const contextual =
+    lead >= 2 ||
+    (support >= 2 && all >= 1) ||
+    (top.subject === 0 && local >= 0.85 && support > 0 && all >= 1.3);
   return !direct && !contextual && !need.required.length;
 }
 
@@ -258,6 +268,22 @@ export function proseRows(
     !sources.some((doc) => supports(q, normalize(doc.title + " " + doc.text), tests))
   )
     return [];
+  // If a question asks for both a duration and its reason, prefer the
+  // passage stating both over another that only repeats the measurement.
+  if (
+    ordinary.length > 1 &&
+    !plan.scope &&
+    !plan.comparing &&
+    !parallel &&
+    plan.wants.length === 1 &&
+    /多久|几分钟|几天/.test(q) &&
+    /为什么|原因|为何/.test(q)
+  ) {
+    const explained = ordinary.filter(
+      (r) => plan.wants[0].test(r.snippet) && /因为|由于|所以|原因是|这是为了/.test(r.snippet),
+    );
+    if (explained.length === 1 && explained[0] === ordinary[0]) return explained;
+  }
   if (useStructured(plan, q, needs.length, parallel, ordinary)) return ordinary;
   if (!/[?,。;、]|哪位|几点|哪家|多少|什么颜色|几时/.test(q)) return ordinary;
   const pool = indexNotes(sources);
