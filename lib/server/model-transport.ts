@@ -13,6 +13,15 @@ export function officialDeepSeek(base: string) {
   return base === "https://api.deepseek.com" || base === "https://api.deepseek.com/v1";
 }
 
+// DeepSeek's structured answers and the provider probe must reserve their
+// output window for the final response. Never send this proprietary field
+// to a generic OpenAI-compatible server or infer support from a model prefix.
+export function completionSettings(base: string, model: string) {
+  return officialDeepSeek(base) && model === "deepseek-flash"
+    ? { thinking: { type: "disabled" as const } }
+    : {};
+}
+
 function connectionsFor(base: string, shared: boolean) {
   const httpsProxy = (process.env.https_proxy ?? process.env.HTTPS_PROXY)?.trim();
   if (httpsProxy && officialDeepSeek(base)) {

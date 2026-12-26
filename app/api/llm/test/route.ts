@@ -1,4 +1,9 @@
-import { modelFetch, modelTarget, officialDeepSeek, readProbe } from "@/lib/server/model-transport";
+import {
+  modelFetch,
+  modelTarget,
+  completionSettings,
+  readProbe,
+} from "@/lib/server/model-transport";
 import { NextResponse } from "next/server";
 
 import { explainProviderError } from "@/lib/server/errors";
@@ -51,9 +56,7 @@ export async function POST(request: Request) {
         model,
         messages: [{ role: "user", content: "Reply with only the word OK." }],
         max_tokens: 64,
-        ...(officialDeepSeek(modelTarget(provider)) && model === "deepseek-flash"
-          ? { thinking: { type: "disabled" } }
-          : {}),
+        ...completionSettings(modelTarget(provider), model),
         temperature: 0,
         stream: false,
       }),

@@ -1,5 +1,5 @@
 import { generationMessages, readGeneration } from "@/lib/server/generation-request";
-import { modelFetch } from "@/lib/server/model-transport";
+import { completionSettings, modelFetch } from "@/lib/server/model-transport";
 import { checkedAnswerText } from "@/lib/kb/answer-policy";
 import { verifyClaim } from "@/lib/kb/claims";
 import { NextResponse } from "next/server";
@@ -71,12 +71,14 @@ async function handle(request: Request) {
         model: resolved.model,
         temperature: 0.2,
         max_tokens: 1600,
+        ...completionSettings(resolved.baseUrl, resolved.model),
         messages,
       }),
       signal: AbortSignal.timeout(60_000),
     });
 
     if (!response.ok) {
+      await response.body?.cancel();
       return NextResponse.json(
         { error: `模型请求失败（HTTP ${response.status}），请检查模型配置与服务额度` },
         { status: 502 },
@@ -180,6 +182,7 @@ async function handle(request: Request) {
             model: resolved.model,
             temperature: 0.2,
             max_tokens: 1600,
+            ...completionSettings(resolved.baseUrl, resolved.model),
             messages: [
               ...messages,
               { role: "assistant", content: enriched.slice(0, 400) },

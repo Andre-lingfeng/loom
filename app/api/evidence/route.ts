@@ -3,7 +3,7 @@ import { isObject, parseToolRequest } from "@/lib/kb/evidence-tool";
 import { evidenceCompletion, evidenceResult } from "@/lib/server/evidence-tool";
 import { withMetrics } from "@/lib/server/metrics";
 import { resolveTextModel, consumeQuota, recordTokens, clientIp } from "@/lib/server/model";
-import { modelFetch, officialDeepSeek } from "@/lib/server/model-transport";
+import { modelFetch, completionSettings } from "@/lib/server/model-transport";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,9 +70,7 @@ async function handle(request: Request) {
       body: JSON.stringify({
         model: model.model,
         temperature: 0,
-        ...(officialDeepSeek(model.baseUrl) && model.model === "deepseek-flash"
-          ? { thinking: { type: "disabled" } }
-          : {}),
+        ...completionSettings(model.baseUrl, model.model),
         ...evidenceCompletion(input),
       }),
     });

@@ -3,7 +3,12 @@ import { test } from "node:test";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { Response } from "undici";
-import { modelFetch, modelTarget, officialDeepSeek } from "./model-transport.ts";
+import {
+  completionSettings,
+  modelFetch,
+  modelTarget,
+  officialDeepSeek,
+} from "./model-transport.ts";
 import { assertPublicUrl, readLimitedText } from "./ssrf.ts";
 
 test("外部模型使用公开的 HTTPS 地址，文档链接不接受账号，只有服务端显式配置允许本地模型", () => {
@@ -111,4 +116,14 @@ test("代理仅匹配官方 HTTPS 端点，不匹配相似域名、其他端口�
     "http://127.0.0.1:8080/v1",
   ])
     assert.equal(officialDeepSeek(modelTarget({ baseUrl, shared: true })), false);
+});
+
+test("only the configured official Flash model gets provider-specific output settings", () => {
+  const model = "deepseek-flash";
+  for (const base of ["https://api.deepseek.com", "https://api.deepseek.com/v1"]) {
+    assert.deepEqual(completionSettings(base, model), { thinking: { type: "disabled" } });
+    assert.deepEqual(completionSettings(base, "custom"), {});
+  }
+  assert.deepEqual(completionSettings("https://provider.example/v1", model), {});
+  assert.deepEqual(completionSettings("https://api.deepseek.com/other", model), {});
 });

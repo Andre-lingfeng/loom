@@ -1,4 +1,4 @@
-import { modelFetch, officialDeepSeek } from "@/lib/server/model-transport";
+import { modelFetch, completionSettings } from "@/lib/server/model-transport";
 import { NextResponse } from "next/server";
 
 import {
@@ -97,7 +97,6 @@ async function handle(request: Request) {
 
   const { apiKey, model } = resolved;
   const batch = relationBatch(sources);
-  const officialFlash = officialDeepSeek(resolved.baseUrl) && model === "deepseek-flash";
 
   let usageKnown = true,
     totalTokens = 0;
@@ -122,7 +121,7 @@ async function handle(request: Request) {
         temperature: 0,
         max_tokens: 4096,
         // Keep room for quotations when many sources share the output budget.
-        ...(officialFlash ? { thinking: { type: "disabled" } } : {}),
+        ...completionSettings(resolved.baseUrl, model),
         messages,
       }),
       signal: AbortSignal.timeout(60_000),
