@@ -269,8 +269,8 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
           </p>
         )}
         {review && (
-          <div className="lm-verdict">
-            <b>模型意见 · {labels[review.verdict]}</b>
+          <div className="lm-verdict" data-verdict={review.verdict}>
+            <b>核对结果 · {labels[review.verdict]}</b>
             <p>{review.reason}</p>
             {review.evidence.map(({ source, quote }, i) => {
               const ref = reference(source, quote);

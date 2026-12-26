@@ -192,3 +192,7 @@
  .lm-read-steps li {flex-direction:row;align-items:center;gap:7px;padding:7px}
  .lm-read-steps li span {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:3px;flex:1}
 }
+.lm-verdict[data-verdict=insufficient] {background:#faf6ec}
+.lm-verdict[data-verdict=insufficient] b {color:#865617}
+.lm-verdict[data-verdict=opposed] {background:#fcf3ea}
+.lm-verdict[data-verdict=opposed] b {color:#9a431e}
