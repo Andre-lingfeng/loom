@@ -189,3 +189,29 @@ test("句首标注的末尾引用仍保留，分号后无出处的分句不自�
   assert.match(rows[1].flag, /没有标明/);
   assert.match(rows[3].flag, /没有标明/);
 });
+
+test("未披露不意味着未发生，明确的资料边界和保留意见不应误报", () => {
+  const record = "公示材料没有公布验收结果。";
+  const rawStatement = "海报没有公布验收结果，所以这项目标没有对应的实测数据。";
+  assert.match(warning(rawStatement, [record]), /未披露/);
+  assert.match(warning("本学期没有开展过调查。", ["学院没有公开本学期的调查数据。"]), /未披露/);
+  assert.match(warning("从未进行验收。", ["项目简报未披露验收结果。"]), /未披露/);
+  for (const s of [
+    "海报没有公布验收结果。",
+    "所给材料中没有对应的实测数据。",
+    "不能据此推断没有实测数据。",
+    "尚无法确认是否开展调查。",
+    "未披露不能说明不存在实测结果。",
+  ]) {
+    assert.doesNotMatch(warning(s, [record]), /未披露/);
+  }
+  assert.equal(warning("今年没有开展调查。", ["监测中心未公布历史数据。今年没有开展调查。"]), "");
+  assert.equal(
+    verifyClaim(rawStatement, [{ title: "记录", text: record }], {
+      verdict: "supported",
+      reason: "据公示材料",
+      evidence: [{ source: 1, quote: record }],
+    }).verdict,
+    "insufficient",
+  );
+});

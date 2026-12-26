@@ -158,6 +158,23 @@ function generalizes(text: string) {
     );
   });
 }
+// Missing documentation does not prove that the event never happened.
+// Ask for a second look only when a claim extends beyond the document. A
+// warning is a review prompt, not a decision about the truth of the event.
+function overstatesAbsence(sentence: string, evidence: string) {
+  if (!/(?:尚未|未|没有|并未)(?:对外)?(?:公布|披露|公开|发布|提供|说明|提及|报告)/u.test(evidence))
+    return false;
+  return sentence.split(/[。！？；，,;\n]/u).some((part) => {
+    const claim = part.match(
+      /(?:没有|不存在|从未|未曾|未)(?:(?:相应|对应|相关|任何)的?)?(?:(?:实测|测量|检测|调查|监测|验收|统计)(?:结果|数据|记录)|(?:开展|发生|进行|实施|完成|接受|举办)[\p{Script=Han}]{0,8})/u,
+    );
+    if (!claim || evidence.includes(claim[0])) return false;
+    const prefix = part.slice(0, claim.index);
+    return !/(?:材料|文中|文内|资料|已公开|公示中|报告中|页面|选段|这份|给出|可见|已知|现有|披露|是否|未必|可能|无法|不能|并非|不代表|不等于|不意味着|不一定|不说明|尚难|并不|难以|不足以)/u.test(
+      prefix,
+    );
+  });
+}
 function checkSource(sentence: string, texts: string[]) {
   const source = texts.join("\n");
   const values = new Set(numbers(source));
@@ -165,6 +182,7 @@ function checkSource(sentence: string, texts: string[]) {
   if (absent.length) return "引文中未找到数字 " + absent.join("、");
   const units = new Set(quantities(source));
   if (quantities(sentence).some((value) => !units.has(value))) return "请核对数字单位或数量级";
+  if (overstatesAbsence(sentence, source)) return "请区分材料未披露和事实未发生";
   if (mismatchedDirection(sentence, texts)) return "请核对否定词或变化方向";
   if (generalizes(sentence) && !generalizes(source)) return "请核对结论是否扩大了范围";
   return "";
