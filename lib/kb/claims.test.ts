@@ -92,3 +92,63 @@ test("核对英文原文中的实测增减与自评，不能把相反方向的�
   assert.equal(warning("自评耗时缩短 20%。", lines), "");
   assert.match(warning("上升", ["下降"]), /方向/);
 });
+
+test("材料缺项允许不同措辞或并列列举，不能把相反断言放行", () => {
+  const docs = ["尚无七月实测结果。尚无下月数据。"];
+  assert.equal(warning("现有材料缺少该站七月实测结果。", docs), "");
+  assert.equal(warning("材料未包含原始记录、四舍五入前均值和下月数据。", docs), "");
+  assert.match(warning("七月已有实测结果。", docs), /否定/);
+  assert.match(warning("材料包含下月数据。", docs), /否定/);
+  assert.match(warning("缺少样本量，但七月已有实测结果。", docs), /否定/);
+});
+
+test("非长期与不是长期含义一致，不同条件与同一代码库不矛盾", () => {
+  const docs = ["被试不是长期维护同一代码库的资深开发者。"];
+  assert.equal(warning("两项研究的任务条件与被试条件不同。", docs), "");
+  assert.equal(warning("被试是非长期维护同一代码库的开发者。", docs), "");
+  assert.match(warning("被试是长期维护同一代码库的开发者。", docs), /否定/);
+  assert.match(warning("两项研究的条件不同。", ["两项研究的条件相同。"]), /否定/);
+});
+
+test("仅从同一条原文的同单位起止值复算差额，并保留本机算式", () => {
+  const source = "工作日平均候车时间从 12 分钟缩短至 8 分钟。";
+  const rise = "均值从 9 分钟增加至 11 分钟。";
+  const rows = claimRows(
+    "工作日平均候车时间从12分钟缩短至8分钟，缩短4分钟[1]；均值从9分钟增加至11分钟，增加2分钟[2]。",
+    [
+      { title: "甲", text: source },
+      { title: "乙", text: rise },
+    ],
+  );
+  assert.deepEqual(
+    rows.map((row) => row.flag),
+    ["", ""],
+  );
+  assert.deepEqual(
+    rows.map((row) => row.calculation),
+    ["12 − 8 = 4 分钟", "11 − 9 = 2 分钟"],
+  );
+  assert.equal(
+    warning("费用由0.3元降至0.1元，共减少了0.2元。", ["费用由 0.3 元降至 0.1 元。"]),
+    "",
+  );
+  assert.ok(warning("共缩短4分钟。", [source]));
+  assert.ok(warning("工作日从12分钟缩短至8分钟，缩短4分钟。", ["起点12分钟。", "终点8分钟。"]));
+  assert.ok(warning("工作日从12分钟缩短至8分钟，缩短4分钟，人数为400人。", [source]));
+});
+
+test("其他材料有相同数字时仍检查算错、方向写反、单位混用和比例", () => {
+  const docs = ["平均耗时从12分钟缩短至8分钟。对照组用时5分钟，费用4元。"];
+  assert.match(warning("从12分钟缩短至8分钟，缩短5分钟。", docs), /差值/);
+  assert.match(warning("从12分钟缩短至8分钟，增加4分钟。", docs), /方向/);
+  assert.match(warning("从12分钟缩短至8分钟，缩短4元。", docs), /单位/);
+  assert.ok(warning("从12%下降至8%，下降4%。", ["从12%下降至8%。"]));
+  assert.ok(warning("从12分钟缩短至8分钟，缩短4分钟。", []));
+  const raw = { verdict: "supported", reason: "已引用", evidence: [{ source: 1, quote: docs[0] }] };
+  const sources = [{ title: "甲", text: docs[0] }];
+  assert.equal(verifyClaim("从12分钟缩短至8分钟，缩短4分钟。", sources, raw).verdict, "supported");
+  assert.equal(
+    verifyClaim("从12分钟缩短至8分钟，缩短5分钟。", sources, raw).verdict,
+    "insufficient",
+  );
+});

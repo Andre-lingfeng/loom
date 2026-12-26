@@ -1,4 +1,4 @@
-import { warning } from "./claim-checks.ts";
+import { checkStatement, warning } from "./claim-checks.ts";
 import { locateQuote } from "./evidence.ts";
 
 export { warning };
@@ -28,7 +28,7 @@ export function claimRows(text: string, sources: Piece[]) {
       {
         sentence,
         indices,
-        flag: warning(
+        ...checkStatement(
           sentence,
           indices.map((i) => sources[i].text),
         ),

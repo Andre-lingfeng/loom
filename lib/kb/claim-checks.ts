@@ -1,3 +1,5 @@
+import { checkDifference } from "./claim-arithmetic.ts";
+
 const ref = /\[(\d+)\]/g;
 const numbers = (text: string) =>
   text
@@ -21,13 +23,17 @@ const down =
 const up =
   /增加|增长|上升|提高|提升|延长|更多|更慢|变慢|增至|\b(?:increas(?:e[ds]?|ing)|longer|slower)\b/;
 const movement = new RegExp(down.source + "|" + up.source, "g");
+const omission = /尚无|暂无|没有|缺少|缺乏|未提供|未包含|不包含/u;
 const negative =
-  /(?:不得|无法|不能|没有|未能|未|不(?!是)|尚无|从未)\s*(?:完全|显著|直接|据此|明显)?([\p{Script=Han}]{1,2})|(?:并非|不是)\s*([\p{Script=Han}]{1,5})|\b(?:not|never|no)\s+([a-z]+)/giu;
+  /(?:不得|无法|不能|没有|未能|未|不(?!是)|尚无|暂无|缺少|缺乏|从未)\s*(?:完全|显著|直接|据此|明显)?([\p{Script=Han}]{1,2})|(?:并非|不是)\s*([\p{Script=Han}]{1,5})|\b(?:not|never|no)\s+([a-z]+)/giu;
 
 // Keep the predicate with its negator. “未统计周末” must not negate “工作日实测”.
 function negatedPredicates(text: string) {
   // Date modifiers can intervene (“尚无七月实测结果”).
-  const normalized = text.replace(/(尚无|没有)(?:[0-9一二三四五六七八九十]+[年月日])+/gu, "$1");
+  const normalized = text
+    .replace(/不同(?!意|步|时|行)/gu, "不相同")
+    .replace(/(?<![并除])非(?!常|洲|法|凡|遗|对错)/gu, "不是")
+    .replace(/(尚无|暂无|没有|缺少|缺乏)(?:[0-9一二三四五六七八九十]+[年月日])+/gu, "$1");
   return new Set(Array.from(normalized.matchAll(negative), (m) => m[1] ?? m[2] ?? m[3]));
 }
 
@@ -35,44 +41,52 @@ function negatedPredicates(text: string) {
 // separators in a clause. An unrelated limitation elsewhere in a document
 // is not a negation of its measurements.
 function clauses(text: string) {
-  return text
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(ref, "")
-    .split(/[。！？!?;；、\n]+|[.,，](?!\d)|(?:但是|但|然而|而(?=实测)|\bbut\b)/iu)
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => {
-      // Remove the signs that we are testing from the similarity measure:
-      // otherwise an opposite claim would prefer a different subject.
-      const topic = s
-        .replace(movement, "")
-        .replace(/并非|不是|没有|无法|不能|不|未|\b(?:not|never|no)\b/gi, "")
-        .replace(/[^\p{L}]+/gu, "");
-      const words = new Set<string>();
-      for (let n = 0; n + 1 < topic.length; n++) words.add(topic.slice(n, n + 2));
-      return {
-        words,
-        values: new Set(numbers(s)),
-        amounts: quantities(s).filter((q) => !q.endsWith("年")),
-        text: s,
-        planned:
-          /目标|计划|预估|预测|预计|自评|\b(?:target|forecast|predict(?:ed)?|estimate[ds]?)\b/.test(
-            s,
-          ),
-        measured: /实测|实际|观测|\b(?:actual(?:ly)?|measured|observed)\b/.test(s),
-        negated: negatedPredicates(s),
-        down: down.test(s),
-        up: up.test(s),
-      };
-    });
+  return (
+    text
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(ref, "")
+      .split(/[。！？!?;；\n]+|[.,，](?!\d)|(?:但是|但|然而|而(?=实测)|\bbut\b)/iu)
+      // An absence can govern a whole list, e.g. "未包含六月、七月数据".
+      .flatMap((s) => (omission.test(s) ? [s] : s.split("、")))
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => {
+        // Remove the signs that we are testing from the similarity measure:
+        // otherwise an opposite claim would prefer a different subject.
+        const topic = s
+          .replace(movement, "")
+          .replace(/并非|不是|没有|无法|不能|不|未|\b(?:not|never|no)\b/gi, "")
+          .replace(/[^\p{L}]+/gu, "");
+        const words = new Set<string>();
+        for (let n = 0; n + 1 < topic.length; n++) words.add(topic.slice(n, n + 2));
+        return {
+          words,
+          values: new Set(numbers(s)),
+          amounts: quantities(s).filter((q) => !q.endsWith("年")),
+          text: s,
+          planned:
+            /目标|计划|预估|预测|预计|自评|\b(?:target|forecast|predict(?:ed)?|estimate[ds]?)\b/.test(
+              s,
+            ),
+          measured: /实测|实际|观测|\b(?:actual(?:ly)?|measured|observed)\b/.test(s),
+          negated: negatedPredicates(s),
+          down: down.test(s),
+          up: up.test(s),
+        };
+      })
+  );
 }
 type Clause = ReturnType<typeof clauses>[number];
 
 function lostNegation(a: Clause, b: Clause) {
   if (/(?:无法|不能|不得)(?:据此)?(?:当作|视为|当成|推断|认定)/u.test(b.text)) return false;
   for (const key of a.negated) {
-    if (!b.negated.has(key) && b.text.includes(key)) return true;
+    const pos = b.text.indexOf(key);
+    if (pos < 0 || b.negated.has(key)) continue;
+    // The two descriptions may give different detail before the same missing item.
+    if (omission.test(a.text) && omission.test(b.text.slice(0, pos))) continue;
+    return true;
   }
   return false;
 }
@@ -144,8 +158,7 @@ function generalizes(text: string) {
     );
   });
 }
-export function warning(sentence: string, texts: string[]) {
-  if (!texts.length) return "这句话没有标明出处";
+function checkSource(sentence: string, texts: string[]) {
   const source = texts.join("\n");
   const values = new Set(numbers(source));
   const absent = [...new Set(numbers(sentence).filter((n) => !values.has(n)))];
@@ -155,4 +168,15 @@ export function warning(sentence: string, texts: string[]) {
   if (mismatchedDirection(sentence, texts)) return "请核对否定词或变化方向";
   if (generalizes(sentence) && !generalizes(source)) return "请核对结论是否扩大了范围";
   return "";
+}
+
+export function checkStatement(sentence: string, texts: string[]) {
+  if (!texts.length) return { flag: "这句话没有标明出处", calculation: "" };
+  const difference = checkDifference(sentence, texts);
+  const flag = difference.error || checkSource(difference.sentence, texts);
+  return { flag, calculation: flag ? "" : difference.calculation };
+}
+
+export function warning(sentence: string, texts: string[]) {
+  return checkStatement(sentence, texts).flag;
 }

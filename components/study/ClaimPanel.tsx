@@ -118,7 +118,10 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
               <span>
                 {row.sentence} {row.indices.map((id) => "[" + (id + 1) + "]").join("")}
                 <small className={row.flag ? "lm-flag" : ""}>
-                  {row.flag || "有出处 · 含义待核对"}
+                  {row.flag ||
+                    (row.calculation
+                      ? "本机复算　" + row.calculation + " · 含义待核对"
+                      : "有出处 · 含义待核对")}
                 </small>
               </span>
             </button>

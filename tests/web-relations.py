@@ -38,6 +38,10 @@ def main(browser):
                 return route.fulfill(json={"relations": [row], "tokens": 320 + len(sent)})
             if path == "/api/generate":
                 sent.append(req.post_data_json)
+                if req.post_data_json["question"] == "平均候车时间怎样变化？":
+                    raw = ("【库中依据】从12分钟缩短至8分钟，缩短4分钟[1]。"
+                           "从12分钟缩短至8分钟，缩短5分钟[1]。【库外补充】无")
+                    return route.fulfill(json={"text": raw, "tokens": 42})
                 raw = "【库中依据】实测结果是完成任务时间增加了 19% [1]。"
                 raw += "【库外补充】以下内容库中没有出处。建议采样 4 个周末，计算 95% 置信区间。"
                 return route.fulfill(json={"text": raw, "tokens": 123})
@@ -105,6 +109,28 @@ def main(browser):
     # Generated model opinions and estimates must not be persisted on reorder.
     assert "任务和人群不同" not in page.evaluate("JSON.stringify([localStorage,sessionStorage])")
     print("PASS unrelated warning removed. Unverified advice hidden. Changed selection clears results.")
+    # Recompute only an explicit same-unit difference, without another model request.
+    page.evaluate("""() => {
+      const doc = {id: "timing", title: "车站记录", kind: "text", tags: [], createdAt: 10,
+                   openedAt: 10, text: "候车时间从 12 分钟缩短至 8 分钟。另一班次为 5 分钟。"};
+      localStorage["loom.kb.v1"] = JSON.stringify([doc]);
+      const book = JSON.parse(localStorage["loom.study.v1"]);
+      book.studies[0].question = "平均候车时间怎样变化？";
+      book.studies[0].ids = [doc.id];
+      localStorage["loom.study.v1"] = JSON.stringify(book);
+    }""")
+    page.reload()
+    loc("main.lm-main[aria-busy=false]").wait_for()
+    go("云端分析")
+    go("云端问答")
+    go("获取回答")
+    expect(loc(".lm-claims > summary")).to_contain_text("2 句 · 1 句需留意")
+    loc(".lm-claims > summary").click()
+    expect(loc(".lm-claim-list small").first).to_contain_text("12 − 8 = 4 分钟")
+    expect(loc(".lm-claim-list .lm-flag")).to_contain_text("差值")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    assert len(sent) == 4 and not errors and not denied
+    print("PASS local arithmetic and wrong differences with no additional model calls.")
     page.close()
 
 
