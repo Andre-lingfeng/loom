@@ -16,12 +16,16 @@ def digest(file):
     return hashlib.sha256(file.read_bytes()).hexdigest()
 
 
-base = Path(__file__).resolve().parent / "unseen"
+require(sys.argv[1:] in ([], ["--release"]), "unknown option")
+release = "--release" in sys.argv
+base = Path(__file__).resolve().parent / ("release-test" if release else "unseen")
+n_docs, n_all, n_single, n_multi, n_empty = ((20,36,16,12,8) if release else (16,28,14,8,6))
+frozen = ("caf63dff2f932f3f74962b90d3d44d72f3da0fb6d7f649fdee95211be7035b8a" if release else
+          "4ece5e17d9eeda6b7dbc99f767c9f7ededf68bc1ae6c435bad8b8c79d77ad63e")
 report = json.loads(sys.stdin.buffer.read())
 manifest = base / "SHA256SUMS"
-corpus = base / "unseen.json"
-require(report["manifestSHA256"] == digest(manifest) ==
-        "4ece5e17d9eeda6b7dbc99f767c9f7ededf68bc1ae6c435bad8b8c79d77ad63e", "manifest")
+corpus = base / ("corpus.json" if release else "unseen.json")
+require(report["manifestSHA256"] == digest(manifest) == frozen, "manifest")
 require(report["dataSHA256"] == digest(corpus), "data")
 for line in manifest.read_text(encoding="utf-8").splitlines():
     expected, name = line.split("  ")
@@ -29,7 +33,7 @@ for line in manifest.read_text(encoding="utf-8").splitlines():
 suite = json.loads(corpus.read_bytes())
 docs = {doc["id"]: doc["text"] for doc in suite["docs"]}
 items = {q["id"]: q for q in suite["items"]}
-require(len(docs) == 16 and len(items) == 28, "dimensions")
+require(len(docs) == n_docs and len(items) == n_all, "dimensions")
 for name, item in items.items():
     must, may, banned = set(item["must"]), set(item["may"]), set(item["forbid"])
     require((must | may) == docs.keys() - banned and not must & may, name)
@@ -64,11 +68,11 @@ def inspect_order(rows, order, published):
             diagnostics["anyForbidden"] += bool(cited - needed - extra)
             diagnostics["empty"] += not top
     require((len(passed), len(rows)) == (published["pass"], published["total"]), order)
-    for category, size in (("single", 14), ("multi", 8), ("abstain", 6)):
+    for category, size in (("single", n_single), ("multi", n_multi), ("abstain", n_empty)):
         require(published["byKind"][category] == {"pass": by_type[category], "total": size}, category)
     for field in ("errors", "falseCitationOnAbstain"):
         require(published[field] == failures[field], field)
-    require(published["answerable"]["total"] == 22, order)
+    require(published["answerable"]["total"] == n_all-n_empty, order)
     for field in ("allRequired", "anyForbidden", "empty"):
         require(published["answerable"][field] == diagnostics[field], field)
     return passed
@@ -84,19 +88,19 @@ for i, run in enumerate(report["variants"]):
     pairs = [(r["forward"]["top3"], r["reverse"]["top3"]) for r in data
              if "top3" in r["forward"] and "top3" in r["reverse"]]
     require(run["stability"] == {
-        "total": 28, "bothPass": len(primary & reverse),
+        "total": n_all, "bothPass": len(primary & reverse),
         "sameSourceSet": sum(set(a) == set(b) for a, b in pairs),
         "sameRanking": sum(a == b for a, b in pairs),
     }, "stability")
     answers.append(primary)
-    print(f"variant {i}  forward {len(primary)}/28  reverse {len(reverse)}/28"
+    print(f"variant {i}  forward {len(primary)}/{n_all}  reverse {len(reverse)}/{n_all}"
           f"  errors {run['primary']['errors']} + {run['reversed']['errors']}")
 
 indices = list(combinations(range(len(answers)), 2))
 require(sorted((p["before"], p["after"]) for p in report["pairedForward"]) == indices, "pairs")
 for change in report["pairedForward"]:
     before, after = answers[change["before"]], answers[change["after"]]
-    require(change["delta"] == len(after) - len(before) and change["total"] == 28, "delta")
+    require(change["delta"] == len(after) - len(before) and change["total"] == n_all, "delta")
     for field, group in (("bothPass", before & after), ("bothFail", items.keys() - before - after),
                          ("improved", after - before), ("regressed", before - after)):
         require(change[field] == [q for q in items if q in group], field)

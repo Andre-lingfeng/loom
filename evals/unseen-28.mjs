@@ -6,7 +6,25 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { failure, paired, score, stability, summarize } from "./holdout/score.mjs";
 
-const read = (name) => readFileSync(new URL("unseen/" + name, import.meta.url));
+const release = process.argv[2] === "--release";
+const profile = release
+  ? {
+      dir: "release-test",
+      file: "corpus.json",
+      manifest: "caf63dff2f932f3f74962b90d3d44d72f3da0fb6d7f649fdee95211be7035b8a",
+      docs: 20,
+      items: 36,
+      counts: { single: 16, multi: 12, abstain: 8 },
+    }
+  : {
+      dir: "unseen",
+      file: "unseen.json",
+      manifest: "4ece5e17d9eeda6b7dbc99f767c9f7ededf68bc1ae6c435bad8b8c79d77ad63e",
+      docs: 16,
+      items: 28,
+      counts: { single: 14, multi: 8, abstain: 6 },
+    };
+const read = (name) => readFileSync(new URL(profile.dir + "/" + name, import.meta.url));
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const manifest = read("SHA256SUMS");
 const pinned = new Set();
@@ -17,19 +35,19 @@ for (const row of manifest.toString().trimEnd().split(/\r?\n/)) {
   assert.equal(sha256(read(name)), hash, "Checksum mismatch: " + name);
   pinned.add(name);
 }
-assert.equal(sha256(manifest), "4ece5e17d9eeda6b7dbc99f767c9f7ededf68bc1ae6c435bad8b8c79d77ad63e");
-for (const name of [".gitattributes", "README.md", "unseen.json"]) assert(pinned.has(name));
-const frozen = read("unseen.json");
+assert.equal(sha256(manifest), profile.manifest);
+for (const name of ["README.md", profile.file]) assert(pinned.has(name));
+const frozen = read(profile.file);
 const suite = JSON.parse(frozen);
 const ids = suite.docs.map((d) => d.id).sort();
 const populated = (value) => typeof value === "string" && value.trim().length > 0;
-assert.equal(ids.length, 16);
-assert.equal(new Set(ids).size, 16);
+assert.equal(ids.length, profile.docs);
+assert.equal(new Set(ids).size, profile.docs);
 assert.ok(suite.docs.every((d) => [d.id, d.title, d.text].every(populated)));
-assert.equal(suite.items.length, 28);
+assert.equal(suite.items.length, profile.items);
 for (const field of ["id", "question"])
-  assert.equal(new Set(suite.items.map((q) => q[field])).size, 28);
-for (const [kind, n] of Object.entries({ single: 14, multi: 8, abstain: 6 })) {
+  assert.equal(new Set(suite.items.map((q) => q[field])).size, profile.items);
+for (const [kind, n] of Object.entries(profile.counts)) {
   assert.equal(suite.items.filter((q) => q.kind === kind).length, n);
 }
 for (const q of suite.items) {
@@ -86,7 +104,7 @@ async function evaluate(root, index) {
   };
 }
 
-const targets = process.argv.slice(2);
+const targets = process.argv.slice(release ? 3 : 2);
 if (targets.length === 0) targets.push(fileURLToPath(new URL("../", import.meta.url)));
 const report = {
   node: process.version,
