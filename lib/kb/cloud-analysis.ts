@@ -33,7 +33,12 @@ export type CloudContent =
   | { task: "relations"; pairs: Pair[] }
   | { task: "answer"; grounded: string; extra: string }
   | { task: "studyBrief"; sections: string[] };
-export type CloudResult = CloudContent & { tokens: number | null; at: number; via: string };
+export type CloudResult = CloudContent & {
+  tokens: number | null;
+  at: number;
+  via: string;
+  elapsedMs?: number;
+};
 
 export const cloudLimits = { relations: relationLimit, answer: 8, studyBrief: 8 };
 export const briefHeadings = ["主要发现", "适用范围", "待核对"] as const;

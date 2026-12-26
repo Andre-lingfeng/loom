@@ -8,7 +8,6 @@ import {
   CircleHelp,
   FileText,
   ListFilter,
-  LoaderCircle,
   MessagesSquare,
   Network,
   PlugZap,
@@ -20,6 +19,7 @@ import type { CloudTask } from "@/lib/kb/cloud-analysis";
 import { studyOf } from "@/lib/kb/papers";
 import { ClaimPanel } from "./ClaimPanel";
 import { Emblem } from "./Evidence";
+import { Waiting } from "./cloud/RequestStatus";
 import { Results } from "./cloud/Results";
 import { WindowPicker } from "./cloud/WindowPicker";
 import { useCloudAnalysis } from "./cloud/useCloudAnalysis";
@@ -98,6 +98,7 @@ function OrderedAnalysis({
     changeWindow,
   } = useCloudAnalysis({ sources, question, connection, blocked, configure, previous, remember });
   const info = tasks[task];
+  const characters = input?.sources.reduce((count, item) => count + [...item.text].length, 0) ?? 0;
   return (
     <div className="lm-cloud">
       <div className="lm-cloud-head">
@@ -158,7 +159,8 @@ function OrderedAnalysis({
               <BookOpen size={16} />
               核对发送内容{" "}
               <span>
-                {sources.length} 份素材{task !== "relations" ? "和问题" : ""}
+                {sources.length} 份素材{task !== "relations" ? "和问题" : ""} · 正文 {characters}{" "}
+                字符
               </span>
               <ChevronDown size={16} />
             </summary>
@@ -236,17 +238,17 @@ function OrderedAnalysis({
         )}
       </div>
       <div aria-live="polite">
-        {busy && (
-          <div className="lm-cloud-wait">
-            <LoaderCircle className="lm-spin" size={16} />
-            正在分析 {sources.length} 份素材，请稍候…
-          </div>
-        )}
+        {busy && <Waiting message={"正在分析 " + sources.length + " 份素材，等待模型返回…"} />}
         {failure && (
-          <p className="lm-cloud-error" role="alert">
-            {failure}
-            {result ? " 下方保留上次结果。" : ""}
-          </p>
+          <div className="lm-cloud-error lm-recovery" role="alert">
+            <div>
+              {failure}
+              <small>{result ? "下方仍是上次的结果。" : "本次选段仍在页面上。"}</small>
+            </div>
+            <button className="lm-inline" type="button" onClick={configure}>
+              检查模型设置
+            </button>
+          </div>
         )}
       </div>
       {reused && (

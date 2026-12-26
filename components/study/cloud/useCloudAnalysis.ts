@@ -56,17 +56,19 @@ export function useCloudAnalysis({
       configure();
       return;
     }
+    const started = performance.now();
     const handle = new AbortController();
     controller.current = handle;
     const timer = setTimeout(() => handle.abort(), 135000);
     setFailure("");
     setBusy(true);
     try {
-      const value = bindWindows(
+      const bound = bindWindows(
         await requestCloud(task, input, access, handle.signal),
         sources,
         snapshot.windows,
       );
+      const value = { ...bound, elapsedMs: Math.round(performance.now() - started) };
       if (controller.current === handle && !handle.signal.aborted) {
         setResults((old) => ({ ...old, [task]: value }));
         if (value.task === "relations")

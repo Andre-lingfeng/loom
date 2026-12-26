@@ -1,3 +1,4 @@
+import { useLinkedSources } from "./useLinkedSources";
 import { useState } from "react";
 import { ArrowUpRight, BookOpenCheck, Copy, TriangleAlert } from "lucide-react";
 import { briefHeadings, type prepareCloud, quoteRange } from "@/lib/kb/cloud-analysis";
@@ -79,24 +80,7 @@ export function Results({
   review: Props["review"];
 }) {
   const [conflictsOnly, setConflictsOnly] = useState(false);
-  const cite = (text: string) =>
-    text.split(/(\[\d+\])/g).map((part, i) => {
-      const token = part.match(/^\[(\d+)\]$/);
-      if (!token) return part;
-      const source = sources[Number(token[1]) - 1];
-      const span = snapshot.windows[Number(token[1]) - 1];
-      return (
-        <button
-          key={i}
-          className="lm-citation"
-          title={source.title}
-          aria-label={"核对素材 " + token[1]}
-          onClick={() => inspect(source, anchorAt(source, span.start, span.end))}
-        >
-          {part}
-        </button>
-      );
-    });
+  const { cite, links } = useLinkedSources(value, sources, snapshot, inspect);
   const conflicts =
     value.task === "relations" ? value.pairs.filter((p) => p.kind === "contradicts") : [];
   async function copyBrief() {
@@ -123,6 +107,7 @@ export function Results({
         <span>
           AI 生成 · {value.via} ·{" "}
           {new Date(value.at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+          {value.elapsedMs !== undefined && " · " + (value.elapsedMs / 1000).toFixed(1) + " 秒"}
           {value.tokens !== null ? " · " + value.tokens + " tokens" : ""}
         </span>
         {value.task === "studyBrief" && (
@@ -132,6 +117,7 @@ export function Results({
           </button>
         )}
       </div>
+      {links}
       {value.task === "relations" && (
         <>
           <div className="lm-pair-meta">
@@ -184,7 +170,7 @@ export function Results({
           </section>
         ))}
       {value.task !== "relations" && (
-        <small>编号对应当前对照素材。请核对原文后，再为自己的判断选择引用。</small>
+        <small>点编号可打开模型收到的原文选段。请核对文字含义后再引用。</small>
       )}
     </section>
   );

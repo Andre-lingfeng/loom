@@ -28,6 +28,7 @@ async function sendToModel(
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...input, ...creds }),
+    redirect: "error",
     signal,
   });
   if (!response.ok) {

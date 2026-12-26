@@ -24,3 +24,7 @@
 [第五阶段记录](../evals/PHASE5.md) 保留 Open Notebook、LlamaIndex、Haystack 等项目的许可文件标识及具体参考点。仅参考可选发送范围、命中位置附近的上下文和条件过滤等方法。没有集成这些项目的运行包。旧资料中的候选清单不表示已经授权或集成。
 
 用户导入资料、研究原文、品牌标识和第三方服务分别受相应权利与条款约束。以上为本轮工程核对范围，不能替代对整个旧仓库、商标或用户资料的商用法律审查。
+
+## 交互研究记录
+
+查阅 [DawnUI](https://github.com/csuyincs-creator/dawnui/tree/fd3a5a3dce0560cdc41053b831cd1b07e5f2c47a) 的公开说明、界面示例与组件目录。作者为清晨方白晓。[仓库许可](https://github.com/csuyincs-creator/dawnui/blob/fd3a5a3dce0560cdc41053b831cd1b07e5f2c47a/LICENSE.md) 为 PolyForm Noncommercial 1.0.0，商业使用需另获许可。调研关注用户能否辨认对应出处、判断发送范围、从失败中恢复。织识基于原有文档锚点、选段和请求生命周期独立实现。未引入该项目的组件、素材、样式、代码、包或远程服务。本项用于说明设计调研来源，无第三方文件随包分发。

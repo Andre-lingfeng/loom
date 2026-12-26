@@ -6,6 +6,7 @@ import { anchorAt, type Anchor } from "@/lib/kb/anchors";
 import { claimRows, warning } from "@/lib/kb/claims";
 import { rangeInWindow } from "@/lib/kb/passage";
 import type { Source } from "@/lib/kb/types";
+import { ReadSteps, Waiting } from "./cloud/RequestStatus";
 import { useClaimCheck } from "./cloud/useClaimCheck";
 import type { ModelAccess, prepareCloud } from "@/lib/kb/cloud-analysis";
 
@@ -141,12 +142,30 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
                 />
                 先让模型按标题选材
               </label>
-              {useTool && (
-                <small>
-                  分两次确认，分别计费。第一次只发结论和标题，确认后才发送选中的正文。需要支持工具调用的模型。
-                </small>
-              )}
+              {useTool && <small>分两次确认，分别计费。需要支持工具调用的模型。</small>}
             </div>
+          )}
+          {useTool && (
+            <ReadSteps
+              stage={
+                noSelection
+                  ? "empty"
+                  : choosing
+                    ? "title"
+                    : review
+                      ? "done"
+                      : busy
+                        ? "sending"
+                        : "confirm"
+              }
+              requested={choice?.plan.numbers.length ?? 0}
+              permitted={choice?.allowed.length ?? 0}
+              tokens={
+                choice?.tokens != null && review?.tokens != null
+                  ? choice.tokens + review.tokens
+                  : null
+              }
+            />
           )}
           {choice && (
             <div className="lm-tool-plan" role="status">
@@ -197,6 +216,10 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
                   : choice
                     ? "核对范围 · 结论、全部候选标题和 " + sending.length + " 份选段"
                     : "核对发送范围 · 这句话和 " + selected.length + " 份选段"}
+                {!choosing &&
+                  " · 正文 " +
+                    sending.reduce((sum, i) => sum + [...pieces[i].text].length, 0) +
+                    " 字符"}
               </summary>
               <b>{sentence}</b>
               {ids.map((i) => (
@@ -239,7 +262,7 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
         </>
       )}
       <div aria-live="polite">
-        {busy && <p>{choosing ? "正在按标题选材…" : "正在核对这句话…"}</p>}
+        {busy && <Waiting message={choosing ? "正在按标题选材…" : "正在核对这句话…"} />}
         {error && (
           <p role="alert" className="lm-flag">
             {error}
