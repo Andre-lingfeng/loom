@@ -2,6 +2,7 @@
 // No personal key, provider traffic or changes to the running preview are needed.
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -24,6 +25,17 @@ const mock = createServer(async (req, res) => {
   for await (const chunk of req) text += chunk;
   const { model, messages, temperature } = JSON.parse(text);
   calls.push({ url: req.url, token: req.headers.authorization, model, messages, temperature });
+  if (Array.isArray(messages[0].content)) {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({
+      choices: [{
+        finish_reason: calls.length === 12 ? "length" : "stop",
+        message: { content: [{ text: "复检记录 L17 不合格 12 件" }] },
+      }],
+      usage: { total_tokens: 19 },
+    }));
+    return;
+  }
   // A length-truncated reply can still contain a parseable prefix. Discard it and
   // account for both upstream attempts, even if the first JSON object parses.
   if (calls.length === 1) {
@@ -99,8 +111,11 @@ const next = spawn(
       DEEPSEEK_API_KEY: key,
       DEEPSEEK_MODEL: "test-model",
       DEEPSEEK_BASE_URL: "http://127.0.0.1:" + mockPort + "/v1",
-      DEMO_QUOTA_PER_IP: "10",
-      DEMO_QUOTA_GLOBAL: "10",
+      VISION_BASE_URL: "",
+      VISION_MODEL: "test-model",
+      VISION_API_KEY: "",
+      DEMO_QUOTA_PER_IP: "12",
+      DEMO_QUOTA_GLOBAL: "12",
     },
     stdio: ["ignore", "ignore", "inherit"],
   },
@@ -174,6 +189,23 @@ try {
   }
   assert.equal(calls.length, 0);
   assert.equal((await health()).quota.used,0);
+  const image = "data:image/jpeg;base64," +
+    readFileSync(new URL("../evals/records/vision/sent.jpg", import.meta.url)).toString("base64");
+  const vision = async (input, status) => {
+    const res = await fetch(root + "/api/vision", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input),
+    });
+    assert.equal(res.status, status);
+    const result = await res.json();
+    assert.ok(!JSON.stringify(result).includes(key));
+    return result;
+  };
+  for (const invalid of [
+    null, [], { image: 3 }, { image, apiKey: {} }, { image, baseUrl: [] }, { image, model: null },
+    { image: image.slice(0, -4) }, { image: image.replace("jpeg", "png") }, { image: image + "####" },
+  ]) await vision(invalid, 400);
+  assert.equal(calls.length, 0);
+  assert.equal((await health()).quota.used, 0);
   const first = await run("relations");
   assert.equal(first.pairs[0].kind, "related");
   assert.equal(first.pairs[0].scope.task, "different");
@@ -216,16 +248,26 @@ try {
   await run("answer", 422, docs, "错编号");
   await run("answer", 422, docs, "回答截断");
   await run("studyBrief", 422, docs, "回答截断");
-  assert.match((await run("answer", 429)).error, /额度/);
+
   assert.equal(calls.length, 11);
   assert.equal((await health()).quota.used, 128);
+  const truncated = await vision({ image }, 422);
+  assert.match(truncated.error, /未完整/);
+  assert.ok(!truncated.text);
+  const transcript = await vision({ image }, 200);
+  assert.equal(transcript.text, "复检记录 L17 不合格 12 件");
+  assert.equal(transcript.tokens, 19);
+  assert.equal(calls[12].messages[0].content[1].image_url.url, image);
+  assert.match((await run("answer", 429)).error, /额度/);
+  assert.equal(calls.length, 13);
+  assert.equal((await health()).quota.used, 166);
   for (const call of calls) {
     assert.equal(call.url, "/v1/chat/completions");
     assert.equal(call.model, "test-model");
     assert.equal(call.token, "Bearer " + key);
     assert.doesNotMatch(JSON.stringify(call.messages), /个人记录|alpha|beta/);
   }
-  console.log("通过 · 共享模型、顺序与双引、证据缺口、错引和截断拒绝、简报、单句核查、用量与限额");
+  console.log("通过 · 共享模型、顺序与双引、证据缺口、错引和截断拒绝、简报、单句核查、图片格式与截断、用量与限额");
 } finally {
   next.kill("SIGTERM");
   mock.close();

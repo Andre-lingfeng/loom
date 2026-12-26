@@ -73,7 +73,7 @@ export async function toDataUrls(file: File): Promise<{ image: string; thumb: st
 
 /**
  * 图片入库：先本地压缩，再交给视觉模型转录成文本。
- * 视觉模型必须单独配置 —— DeepSeek / GLM-4-Flash 这类纯文本模型看不了图。
+ * 能否看图取决于具体模型与接口。服务端可独立指定视觉模型。
  */
 export async function extractImageText(
   file: File,
@@ -100,6 +100,7 @@ export async function recognizeImage(
 ) {
   const response = await fetch("/api/vision", {
     method: "POST",
+    redirect: "error",
     signal,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
