@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowRight, BookOpen, Check, Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { suggestEvidence, type Study } from "@/lib/kb/study";
-import { isExample } from "@/lib/kb/papers";
+import { citationRows, type Ranked } from "@/lib/kb/retrieval";
+import { SourceSelection } from "./SourceSelection";
 import { initialSearchPool, researchPools, type SearchPool } from "@/lib/kb/research";
 import type { Source } from "@/lib/kb/types";
 import type { StudyCommands } from "./studyCommands";
 
 const scopeNames = { all: "全部素材", mine: "我的资料", picked: "当前对照" } as const;
-type Match = { question: string; pool: Source[]; ids: string[] };
+type Match = { question: string; pool: Source[]; rows: Ranked[] };
 
 export function ResearchForm({
   mode,
@@ -34,11 +35,14 @@ export function ResearchForm({
   const question = custom.trim();
   const runSearch = mode === "new" || refresh;
   const previous = mode === "new" && studies.find((s) => s.question === question);
-  const ids = match?.question === question && match.pool === pool ? match.ids : undefined;
+  const rows = match?.question === question && match.pool === pool ? match.rows : undefined;
+  const [override, setOverride] = useState<{ pool: Source[]; ids: string[] }>();
+  const chosen = override?.pool === pool ? override.ids : undefined;
+  const ids = chosen ?? rows?.map((r) => r.sourceId);
   useEffect(() => {
     if (!runSearch || !question) return;
     const timer = setTimeout(
-      () => setMatch({ question, pool, ids: suggestEvidence(question, pool) }),
+      () => setMatch({ question, pool, rows: citationRows(question, pool) }),
       240,
     );
     return () => clearTimeout(timer);
@@ -55,7 +59,10 @@ export function ResearchForm({
         <textarea
           data-focus
           value={custom}
-          onChange={(e) => setCustom(e.target.value)}
+          onChange={(e) => {
+            setCustom(e.target.value);
+            setOverride(undefined);
+          }}
           placeholder="例如，哪两份材料给出了不同的解释？"
           maxLength={135}
           rows={3}
@@ -66,7 +73,14 @@ export function ResearchForm({
       </label>
       {mode === "edit" && (
         <label className="lm-tick">
-          <input type="checkbox" checked={refresh} onChange={(e) => setRefresh(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={refresh}
+            onChange={(e) => {
+              setRefresh(e.target.checked);
+              setOverride(undefined);
+            }}
+          />
           重新检索，更新对照素材
         </label>
       )}
@@ -82,7 +96,12 @@ export function ResearchForm({
                   aria-pressed={scope === key}
                   aria-label={scopeNames[key]}
                   disabled={key !== "all" && !pools[key].length}
-                  onClick={() => setScope(key)}
+                  onClick={() => {
+                    if (key !== scope) {
+                      setScope(key);
+                      setOverride(undefined);
+                    }
+                  }}
                 >
                   {scopeNames[key]}
                   <span>{pools[key].length}</span>
@@ -90,44 +109,29 @@ export function ResearchForm({
               ))}
             </div>
           </fieldset>
-          <div className="lm-match-summary" role="status">
-            {question && ids?.length ? (
-              <>
-                <b>
-                  <Check size={15} />
-                  找到 {ids.length} 份相关素材
-                </b>
-                <ul>
-                  {ids.map((id) => {
-                    const source = pool.find((s) => s.id === id);
-                    if (!source) return null;
-                    return (
-                      <li key={id}>
-                        <BookOpen size={14} />
-                        <span>
-                          {isExample(source) && "示例 · "}
-                          {source.title}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            ) : (
+          {question && rows && ids ? (
+            <SourceSelection
+              key={scope + ":" + question}
+              pool={pool}
+              suggested={rows}
+              selected={ids}
+              manual={!!chosen}
+              change={(ids) => setOverride(ids ? { pool, ids } : undefined)}
+            />
+          ) : (
+            <div className="lm-match-summary" role="status">
               <p>
                 <Search size={15} />
-                {!question
-                  ? scope === "mine"
+                {question
+                  ? "正在本机检索…"
+                  : scope === "mine"
                     ? "只查自己添加的资料，排除示例。"
                     : scope === "all" && pools.all.length > pools.mine.length
                       ? "包含示例资料，开始后仍可调整。"
-                      : "在本机检索，开始后仍可调整素材。"
-                  : ids
-                    ? "暂未找到匹配。可换个问法，或开始后手动选材。"
-                    : "正在本机检索…"}
+                      : "在本机检索，开始后仍可调整素材。"}
               </p>
-            )}
-          </div>
+            </div>
+          )}
         </>
       )}
       {mode === "edit" && (
