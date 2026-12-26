@@ -29,3 +29,26 @@ python3 evals/holdout/audit.py < "$out/first.json"
 # 以下逐字节比较还包括 Node 版本。原运行版本为 v22.24.0。
 cmp "$out/first.json" evals/records/campus-24-initial.json
 ~~~
+
+## 第二轮检索的交叉检查
+
+第二轮冻结提交为 `d67473d73b2fc596dc7a824290a648b29eedf15d`。在前述 3 个实现之后附加它作为索引 3。用四份独立的 `lib` 目录运行，目录顺序不能改动。
+
+| 记录 | 交接版 | 上一版网页 | 第一轮 | 第二轮 |
+|---|---:|---:|---:|---:|
+| [24 题再测](campus-24-retest.json)，第二轮已看过样本 | 10/24 | 9/24 | 12/24 | 24/24 |
+| [新 28 题首次测量](unseen-28-initial.json)，冻结前未见这批样本 | 10/28 | 17/28 | 19/28 | 17/28 |
+
+28 题由另一位 AI 代理在不接触实现和旧题的情况下独立编写和标注。清单摘要及评分程序在第二轮提交前固定。没有真人盲评。这是检索检查，不涉及调用模型。第二轮和上一版网页同为 17/28，具体有两题变好，两题退步。与第一轮相比，单来源均为 12/14，应拒答均为 3/6。多来源从 4/8 降至 2/8，A5 与 B4 没有返回来源。调换文档顺序没有改变这两个版本的逐题排序。这组结果表明，开发题全过也不能保证对未见表述有效。首次检查后 28 题开放诊断，后续一律标作回归。
+
+```sh
+# 接上面的脚本
+v2=d67473d73b2fc596dc7a824290a648b29eedf15d
+mkdir "$out/$v2"
+git archive "$v2" lib | tar -xf - -C "$out/$v2"
+set -- "$out/e63dc50" "$out/1a84c855ba96148c458db919a7af4e3618bdafbc" "$out/b95ce8627915705aafa3c102d39537f33904ec08" "$out/$v2"
+node evals/holdout/run.mjs "$@" > "$out/retest.json"
+node evals/unseen-28.mjs "$@" > "$out/28.json"
+python3 evals/holdout/audit.py < "$out/retest.json"
+python3 evals/audit28.py < "$out/28.json"
+```
