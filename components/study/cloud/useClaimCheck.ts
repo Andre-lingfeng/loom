@@ -4,7 +4,7 @@ import type { ReadPlan } from "@/lib/kb/evidence-tool";
 import type { CloudInput, ModelAccess } from "@/lib/kb/cloud-analysis";
 
 type Check = Awaited<ReturnType<typeof requestCheck>>;
-type Suggestion = { plan: ReadPlan; tokens: number | null };
+type Suggestion = { allowed: number[]; plan: ReadPlan; tokens: number | null };
 
 // Only deliberate clicks can run either step. Changing the provider, the
 // statement or the excerpts discards a pending selection and cancels late work.
@@ -55,7 +55,8 @@ export function useClaimCheck(
       controller.current ||
       disabled ||
       sentence.length > 600 ||
-      noSelection
+      noSelection ||
+      (choice && !choice.allowed.length)
     )
       return;
     const handle = new AbortController();
@@ -66,14 +67,21 @@ export function useClaimCheck(
     const timer = setTimeout(() => handle.abort(), 75000);
     try {
       const output = useTool
-        ? await requestEvidenceTool(sentence, selected, access, handle.signal, choice?.plan)
+        ? await requestEvidenceTool(
+            sentence,
+            selected,
+            access,
+            handle.signal,
+            choice?.plan,
+            choice?.allowed,
+          )
         : {
             kind: "review" as const,
             check: await requestCheck(sentence, selected, access, handle.signal),
           };
       if (controller.current !== handle || handle.signal.aborted) return;
       if (output.kind === "plan") {
-        setChoice({ plan: output.plan, tokens: output.tokens });
+        setChoice({ plan: output.plan, tokens: output.tokens, allowed: output.plan.numbers });
         return;
       }
       for (const q of output.check.evidence) reference(q.source, q.quote);
@@ -104,6 +112,14 @@ export function useClaimCheck(
     noSelection,
     useTool,
     check,
+    permit(n: number, value: boolean) {
+      if (controller.current || review || !choice || !choice.plan.numbers.includes(n)) return;
+      const allowed = choice.plan.numbers.filter((id) =>
+        id === n ? value : choice.allowed.includes(id),
+      );
+      setChoice({ ...choice, allowed });
+      setError("");
+    },
     reset() {
       reset();
       setByTitle(false);

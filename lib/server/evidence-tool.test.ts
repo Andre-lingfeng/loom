@@ -97,7 +97,8 @@ test("拒绝工具名替换、并行调用、额外参数、越界、重复、�
 test("二次调用禁止范围外片段、换序、空文、额外片段与过长输入", () => {
   if (second.step !== "review") throw Error();
   for (const clips of [
-    second.clips.slice(1),
+    [],
+    [second.clips[0], second.clips[0]],
     [...second.clips].reverse(),
     [...second.clips, { source: 1, text: "extra" }],
     [{ source: 3, text: " " }, second.clips[1]],
@@ -128,4 +129,25 @@ test("二次核对只接受已选原话，不将未选正文、错引、截断�
   assert.throws(() => evidenceResult(second, completion([plan()])));
   const bad = prepareToolRequest("周五实测只有 19 分钟。", items, chosen);
   assert.equal(verifyToolVerdict(bad, verdict).verdict, "insufficient");
+});
+test("用户可拒绝部分申请，模型无法引用用户取消勾选的正文", () => {
+  const protectedItem = {
+    title: items[2].title,
+    get text(): string {
+      throw Error("读取了被拒绝的片段");
+    },
+  };
+  const allowed = prepareToolRequest(question, [items[0], items[1], protectedItem], chosen, [2]);
+  if (allowed.step !== "review") throw Error();
+  assert.deepEqual(allowed.plan.numbers, [3, 2]);
+  assert.deepEqual(allowed.clips, [{ source: 2, text: items[1].text }]);
+  assert.throws(() => verifyToolVerdict(allowed, verdict));
+  assert.throws(() => prepareToolRequest(question, items, chosen, []));
+  assert.throws(() => prepareToolRequest(question, items, chosen, [1]));
+  const permitted = {
+    ...verdict,
+    verdict: "opposed",
+    evidence: [{ source: 2, quote: items[1].text }],
+  };
+  assert.deepEqual(verifyToolVerdict(allowed, permitted), permitted);
 });

@@ -51,13 +51,20 @@ export function parseToolRequest(data: unknown): ToolRequest {
   if (
     !plan.numbers.length ||
     !Array.isArray(data.clips) ||
-    data.clips.length !== plan.numbers.length
+    !data.clips.length ||
+    data.clips.length > plan.numbers.length
   )
     throw invalid();
-  const clips = data.clips.map((item, i) => {
-    if (!isObject(item) || item.source !== plan.numbers[i] || !plain(item.text, 900))
+  // The user may decline individual reads. The actual clips must be a
+  // non-empty ordered subset of the requested resources, without repeats.
+  let last = -1;
+  const clips = data.clips.map((item) => {
+    if (!isObject(item) || typeof item.source !== "number" || !plain(item.text, 900))
       throw invalid();
-    return { source: plan.numbers[i], text: item.text };
+    const position = plan.numbers.indexOf(item.source);
+    if (position <= last) throw invalid();
+    last = position;
+    return { source: item.source, text: item.text };
   });
   return { ...base, step: "review", plan, clips };
 }
@@ -68,6 +75,7 @@ export function prepareToolRequest(
   statement: string,
   sources: { title: string; text: string }[],
   choice?: ReadPlan,
+  allowed?: readonly number[],
 ): ToolRequest {
   const titles = sources.map((s) => s.title);
   if (!choice) return parseToolRequest({ step: "choose", statement, titles });
@@ -77,7 +85,9 @@ export function prepareToolRequest(
     statement,
     titles,
     plan,
-    clips: plan.numbers.map((source) => ({ source, text: sources[source - 1].text })),
+    clips: plan.numbers
+      .filter((n) => !allowed || allowed.includes(n))
+      .map((source) => ({ source, text: sources[source - 1].text })),
   });
 }
 
@@ -93,7 +103,7 @@ export function verifyToolVerdict(input: ToolRequest, value: unknown) {
     throw invalid();
   const evidence = value.evidence.map((e) => {
     if (!isObject(e) || typeof e.source !== "number") throw invalid();
-    const position = input.plan.numbers.indexOf(e.source);
+    const position = input.clips.findIndex((item) => item.source === e.source);
     if (position < 0) throw invalid();
     return { source: position + 1, quote: e.quote };
   });
@@ -102,7 +112,7 @@ export function verifyToolVerdict(input: ToolRequest, value: unknown) {
   return {
     ...check,
     evidence: check.evidence.map(({ source, quote }) => ({
-      source: input.plan.numbers[source - 1],
+      source: input.clips[source - 1].source,
       quote,
     })),
   };

@@ -84,8 +84,9 @@ export async function requestEvidenceTool(
   access: ModelAccess,
   signal: AbortSignal,
   selection?: ReadPlan,
+  allowed?: readonly number[],
 ) {
-  const input = prepareToolRequest(statement, sources, selection);
+  const input = prepareToolRequest(statement, sources, selection, allowed);
   const creds = access.credentials ? checkCredentials(access.credentials) : {};
   const response = await fetch("/api/evidence", {
     method: "POST",

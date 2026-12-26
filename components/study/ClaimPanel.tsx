@@ -52,12 +52,13 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
     noSelection,
     useTool,
     check,
+    permit,
     reset,
     toggle,
     cancel,
   } = useClaimCheck(sentence, selected, access, disabled, reference);
   const sending = choice
-    ? choice.plan.numbers.map((n) => ids[n - 1]).filter((n) => n !== undefined)
+    ? choice.allowed.map((n) => ids[n - 1]).filter((n) => n !== undefined)
     : ids;
   return (
     <details className="lm-claims">
@@ -154,10 +155,35 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
                   ? "模型没有选出相关材料，未发送正文。"
                   : (review ? "本次已发送" : "模型申请读取") +
                     " " +
-                    sending.map((i) => "[" + (i + 1) + "]").join(" ")}
+                    (review ? choice.allowed : choice.plan.numbers)
+                      .map((n) => "[" + (ids[n - 1] + 1) + "]")
+                      .join(" ")}
               </b>
               <span>{choice.tokens === null ? "" : "选材 " + choice.tokens + " tokens"}</span>
             </div>
+          )}
+          {choice && !noSelection && !review && (
+            <fieldset className="lm-allow-read">
+              <legend>允许发送哪些正文？可取消勾选。</legend>
+              {choice.plan.numbers.map((n) => {
+                const index = ids[n - 1];
+                if (index === undefined) return null;
+                return (
+                  <label key={n}>
+                    <input
+                      type="checkbox"
+                      checked={choice.allowed.includes(n)}
+                      disabled={busy}
+                      onChange={(event) => permit(n, event.target.checked)}
+                      aria-label={"允许发送素材 " + (index + 1) + " 的正文"}
+                    />
+                    <span>
+                      [{index + 1}] {pieces[index].title}
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
           )}
           {!noSelection && (
             <details
@@ -197,7 +223,12 @@ export function ClaimPanel({ text, sources, snapshot, inspect, access, disabled 
               ) : (
                 <button
                   className="lm-outline"
-                  disabled={disabled || !access || sentence.length > 600}
+                  disabled={
+                    disabled ||
+                    !access ||
+                    sentence.length > 600 ||
+                    (!!choice && !choice.allowed.length)
+                  }
                   onClick={check}
                 >
                   {choosing ? "只发结论和标题" : choice ? "发送选段并核对" : "发送并核对"}
