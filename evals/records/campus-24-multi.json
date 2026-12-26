@@ -1,0 +1,537 @@
+{
+  "node": "v22.24.0",
+  "dataSHA256": "2843cd5192aaded0471eb3b966c0fc1e4bf9f559bf21a4bca00c45b5289bed03",
+  "manifestSHA256": "1c8f3e5b69cd4be93d0a19532eb1210f4666c4497817f937bb60e46862411d24",
+  "variants": [
+    {
+      "index": 0,
+      "primary": {
+        "pass": 24,
+        "total": 24,
+        "byKind": {
+          "single": {
+            "pass": 8,
+            "total": 8
+          },
+          "multi": {
+            "pass": 8,
+            "total": 8
+          },
+          "abstain": {
+            "pass": 8,
+            "total": 8
+          }
+        },
+        "errors": 0,
+        "answerable": {
+          "total": 16,
+          "allRequired": 16,
+          "anyForbidden": 0,
+          "empty": 0
+        },
+        "falseCitationOnAbstain": 0
+      },
+      "reversed": {
+        "pass": 24,
+        "total": 24,
+        "byKind": {
+          "single": {
+            "pass": 8,
+            "total": 8
+          },
+          "multi": {
+            "pass": 8,
+            "total": 8
+          },
+          "abstain": {
+            "pass": 8,
+            "total": 8
+          }
+        },
+        "errors": 0,
+        "answerable": {
+          "total": 16,
+          "allRequired": 16,
+          "anyForbidden": 0,
+          "empty": 0
+        },
+        "falseCitationOnAbstain": 0
+      },
+      "stability": {
+        "total": 24,
+        "bothPass": 24,
+        "sameSourceSet": 24,
+        "sameRanking": 24
+      },
+      "rows": [
+        {
+          "id": "A1",
+          "kind": "single",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "a2"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "a2"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "A2",
+          "kind": "single",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "a3"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "a3"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "A3",
+          "kind": "multi",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "a1",
+              "a2"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "a1",
+              "a2"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "A4",
+          "kind": "multi",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "a2",
+              "a3"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "a2",
+              "a3"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "A5",
+          "kind": "abstain",
+          "forward": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "A6",
+          "kind": "abstain",
+          "forward": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "B1",
+          "kind": "single",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "b1"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "b1"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "B2",
+          "kind": "single",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "b3"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "b3"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "B3",
+          "kind": "multi",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "b1",
+              "b2"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "b1",
+              "b2"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "B4",
+          "kind": "multi",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "b2",
+              "b3"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "b2",
+              "b3"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "B5",
+          "kind": "abstain",
+          "forward": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "B6",
+          "kind": "abstain",
+          "forward": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "C1",
+          "kind": "single",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "c1"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "c1"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "C2",
+          "kind": "single",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "c3"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "c3"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "C3",
+          "kind": "multi",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "c1",
+              "c2"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "c1",
+              "c2"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "C4",
+          "kind": "multi",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "c3",
+              "c1",
+              "c2"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "c3",
+              "c1",
+              "c2"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "C5",
+          "kind": "abstain",
+          "forward": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "C6",
+          "kind": "abstain",
+          "forward": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "D1",
+          "kind": "single",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "d2"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "d2"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "D2",
+          "kind": "single",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "d3"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "d3"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "D3",
+          "kind": "multi",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "d2",
+              "d1"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "d2",
+              "d1"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "D4",
+          "kind": "multi",
+          "forward": {
+            "pass": true,
+            "top3": [
+              "d1",
+              "d3"
+            ],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [
+              "d1",
+              "d3"
+            ],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "D5",
+          "kind": "abstain",
+          "forward": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          }
+        },
+        {
+          "id": "D6",
+          "kind": "abstain",
+          "forward": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          },
+          "reverse": {
+            "pass": true,
+            "top3": [],
+            "missing": [],
+            "forbidden": []
+          }
+        }
+      ]
+    }
+  ],
+  "pairedForward": []
+}

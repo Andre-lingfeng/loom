@@ -103,32 +103,109 @@ def editing(browser,width):
     print("PASS",width,"preview, remove, reset, keyboard, scope, empty result, deliberate choice, reload")
 
 
+def suite_inputs(browser, suite, reverse=False, width=1280):
+    titles={d["title"]: d["id"] for d in suite["docs"]}
+    docs=[(d["title"],d["text"]) for d in suite["docs"]]
+    return titles,setup(browser,docs[::-1] if reverse else docs,width)
+
+
+def captured(page, titles, sources, case, registered):
+    page.locator("dialog textarea").fill(case["question"])
+    status=page.locator(".lm-match-summary")
+    expect(status).to_contain_text(re.compile("找到 [0-9]+ 份相关素材|暂未找到匹配"))
+    shown=[titles[t.strip()] for t in status.locator("li span").all_text_contents()]
+    excerpts=status.locator("li blockquote").all_text_contents()
+    assert len(excerpts)==len(shown)<=3
+    assert shown==[s[0] for s in registered],(case["id"], shown, registered)
+    for excerpt, (key,start,end) in zip(excerpts,registered):
+        original=sources[key].encode("utf-16-le")[start*2:end*2].decode("utf-16-le")
+        assert excerpt==original and 0<end-start<=120,(case["id"],key,excerpt,original)
+    assert page.locator("dialog[open]").evaluate("d=> d.scrollWidth<=d.clientWidth+1")
+    clips=dict(zip(shown,excerpts))
+    selected=(set(case["must"])<=set(shown) and not set(case["forbid"]).intersection(shown))
+    hits=sum(text in clips.get(key,"") for key,text in case["must"].items())
+    return selected,hits,excerpts
+
+
+def preview_and_reload(page,button,suite,titles,sources,records,index):
+    case=suite["items"][index]
+    _,_,clips=captured(page,titles,sources,case,records[case["id"]]["spans"])
+    status=page.locator(".lm-match-summary")
+    assert len(clips)==len(case["must"])>=2
+    for i,excerpt in enumerate(clips):
+        item=status.locator("li").nth(i)
+        item.locator("summary").click()
+        expect(item.locator("blockquote")).to_be_visible()
+        expect(item.locator(".lm-match-clue")).to_be_visible()
+        assert item.locator("blockquote").text_content()==excerpt
+    button("开始研究").click()
+    page.locator("dialog[open]").wait_for(state="hidden")
+    for reload in (False,True):
+        if reload:
+            page.reload()
+            page.locator("main.lm-main[aria-busy=false]").wait_for()
+        expect(page.locator(".lm-personal-copy")).to_have_count(len(clips))
+        assert page.locator(".lm-personal-copy blockquote").all_text_contents()==clips
+        active=page.evaluate("""()=>{
+            const b=JSON.parse(localStorage['loom.study.v1']);
+            return b.studies.find(s=>s.id===b.active);
+        }""")
+        assert len(active["preview"])==len(clips)
+        assert not active.get("refs") and not active["history"]
+        assert all(t not in json.dumps(active,ensure_ascii=False) for t in clips)
+        assert not page.locator('.lm-cite [aria-pressed="true"]').count()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    button("引用 1").click()
+    expect(button("取消引用 1")).to_be_visible()
+    page.reload()
+    page.locator("main.lm-main[aria-busy=false]").wait_for()
+    expect(button("取消引用 1")).to_be_visible()
+    expect(button("引用 2")).to_be_visible()
+    assert page.locator(".lm-personal-copy blockquote").all_text_contents()==clips
+
+
 def release(browser,reverse):
     raw=(EVAL/"release-test/corpus.json").read_bytes()
     audit=json.loads((EVAL/"records/release-36.json").read_bytes())
     assert hashlib.sha256(raw).hexdigest()==audit['dataSHA256']
     suite=json.loads(raw)
-    titles={d["title"]:d["id"] for d in suite["docs"]}
-    docs=[(d["title"],d["text"]) for d in suite['docs']]
-    page,button,blocked=setup(browser,docs[::-1] if reverse else docs,1280)
-    output=audit["variants"][-1]["rows"]
-    assert len(output)==len(suite["items"])==36
-    status=page.locator(".lm-match-summary")
-    matched=passed=0
-    for row,case in zip(output,suite["items"]):
-        assert row['id']==case['id']
-        page.locator("dialog textarea").fill(case["question"])
-        expect(status).to_contain_text(re.compile("找到 [0-9]+ 份相关素材|暂未找到匹配"))
-        observed=[titles[t.strip()] for t in status.locator("li span").all_text_contents()[:3]]
-        key="reverse" if reverse else "forward"
-        matched+=int(observed==row[key]["top3"])
-        ok=(set(case["must"])<=set(observed) and not set(case["forbid"]).intersection(observed))
+    sources={d['id']:d['text'] for d in suite['docs']}
+    width=390 if reverse else 1280
+    titles,(page,button,blocked)=suite_inputs(browser,suite,reverse,width)
+    output=json.loads((EVAL/"multi/records/C.json").read_bytes())["sets"]["release"]
+    expected="reverse" if reverse else "spans"
+    passed=quotes=multi=0
+    for case in suite["items"]:
+        ok,hits,_=captured(page,titles,sources,case,output[case["id"]][expected])
         passed+=int(ok)
+        multi+=int(ok and case["kind"]=="multi")
+        quotes+=hits
+    # Judge against the original sealed labels, independently of the recorded offsets.
+    assert (passed,multi,quotes)==(36,12,41),(passed,multi,quotes)
+    preview_and_reload(page,button,suite,titles,sources,output,27 if reverse else 5)
     assert not blocked,blocked
     page.close()
-    print("new research","reverse" if reverse else "forward","identical to recorded top 3",matched,
-          "/36, full strict match to labels",passed,"/36")
-    assert matched==36 and passed==18
+    print("PASS",width,"reverse" if reverse else "forward","36/36, multi 12/12, quotes 41/41, original preview, reload, explicit citation")
+
+
+def fresh(browser):
+    records=json.loads((EVAL/"multi/records/C.json").read_bytes())["sets"]
+    passed=complete=multi=0
+    for i in range(1,6):
+        name="trial"+str(i)
+        suite=json.loads((EVAL/"multi/data/trial"/(name+".json")).read_bytes())
+        sources={d['id']:d['text'] for d in suite['docs']}
+        titles,(page,_,blocked)=suite_inputs(browser,suite,width=390 if i%2 else 1280)
+        for case in suite["items"]:
+            ok,hits,_=captured(page,titles,sources,case,records[name][case["id"]]["spans"])
+            passed+=int(ok)
+            multi+=int(ok and case["kind"]=="multi")
+            complete+=int(ok and case["kind"]=="multi" and hits==len(case["must"]))
+        assert not blocked,blocked
+        page.close()
+    # Check the frozen behavior, including misses. Do not reinterpret this as 80 passes.
+    assert (passed,multi,complete)==(48,30,29),(passed,multi,complete)
+    print("PASS new 80 browser selections and excerpts matched frozen output, strict 48/80, multi 30/40, full multi 29/40")
 
 
 if __name__=='__main__':
@@ -136,4 +213,5 @@ if __name__=='__main__':
         browser=pw.chromium.launch(executable_path=chrome)
         for w in [1280,390,320]:editing(browser,w)
         for rev in [False,True]:release(browser,rev)
+        fresh(browser)
         browser.close()

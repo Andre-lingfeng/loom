@@ -21,6 +21,12 @@ REVISIONS = [
     "a672a214e2524239636b60979567a7348e9ca10d",
 ]
 PLAN_REVISION = "4dba0146cd393abb63f87e1b137bb272d876c68f"
+MULTI = {
+    "baseline": "fa751e73812a04832a5e8214d94a2697bd7a4fa7",
+    "A": "897dc1745eb578eb56e766ea3c22de6bf8921a21",
+    "B": "8ee6af1896ee53e604bbed1146b6154cd652d1f5",
+    "C": "5612d4aa6a8e24eb9dd1820561f77cec02d95073",
+}
 SUITES = [
     ("campus-24", ["evals/holdout/run.mjs"], ["evals/holdout/audit.py"],
      [("initial", 3), ("retest", 4), ("final", 5)]),
@@ -77,12 +83,28 @@ def compare_history(paths):
         raw = run("node", *runner, ".")
         run(*COMMAND, *audit, data=raw)
         current = json.loads(raw)
-        expected = {**last, "node": current["node"], "pairedForward": [],
-                    "variants": [{**last["variants"][-1], "index": 0}]}
-        assert current == expected, suite
+        expected = json.loads((EVAL / "records" / (suite + "-multi.json")).read_bytes())
+        assert current == {**expected, "node": current["node"]}, suite
         score = current["variants"][0]["primary"]
         print("PASS ", suite, f'{score["pass"]}/{score["total"]} strict',
               "all current rankings match the record in both orders")
+
+
+def compare_multi(folder=None):
+    records = EVAL / "multi" / "records"
+    summary = run(*COMMAND, "evals/multi/audit.py", "--check")
+    print(summary.decode("utf8").splitlines()[-1])
+
+    def replay(name, source, label):
+        expected = json.loads((records / (name + ".json")).read_bytes())
+        actual = json.loads(run("node", "evals/multi/run.mjs", source))
+        assert actual == expected, label + ": retrieval output or implementation changed"
+        print("PASS ", label, "424 paired rankings, excerpts and perturbations")
+
+    replay("C", ".", "working tree")
+    if folder:
+        for name, rev in MULTI.items():
+            replay(name, archived_source(folder, rev), "Git " + name + " " + rev[:12])
 
 
 def main():
@@ -119,9 +141,11 @@ def main():
     if full:
         with TemporaryDirectory() as folder:
             compare_history([archived_source(Path(folder), rev) for rev in REVISIONS + [PLAN_REVISION]])
+            compare_multi(Path(folder))
     else:
         # GitHub source ZIPs contain no .git. Recheck archives and the current code only.
         compare_history([])
+        compare_multi()
     for line in run("node", "evals/excerpt-audit.mjs").splitlines():
         rec = json.loads(line)
         print("INFO ", rec["file"], "required-source pairs", rec["total"],
