@@ -165,14 +165,17 @@ export function forHeader(title: string) {
   return (text: string) => {
     const local = dimensions(text);
     const get = (key: Field) => (local[key].length ? local[key] : inherited[key]);
+    const agrees = (k: Field, value: string, wanted?: string) =>
+      value === wanted || (k === "month" && wanted === "年末" && value === "12月");
     return {
+      // A split-off clause may omit a field that the full statement has
+      // already overridden. A stale title must not supply that field again.
+      compatible: (slot: Slot) =>
+        keys(slot).every((k) => local[k].length !== 1 || agrees(k, local[k][0], slot[k])),
       matches: (slot: Slot) =>
         keys(slot).every((k) => {
           const values = get(k);
-          return (
-            values.length === 1 &&
-            (values[0] === slot[k] || (k === "month" && slot[k] === "年末" && values[0] === "12月"))
-          );
+          return values.length === 1 && agrees(k, values[0], slot[k]);
         }),
       site:
         get("place").length > 1 || get("zone").length > 1 || get("issuer").length > 1

@@ -15,10 +15,11 @@ export type Candidate = {
   doc: Document;
   title: string;
   body: string;
-  scope?: (text: string) => { index: number; site?: string }[];
+  scope?: (text: string) => { index: number; site?: string; unit?: string }[];
   /** Satisfied notice slots. A site key distinguishes repeated requests for several locations. */
   groups: Map<number, string | undefined>;
   jointQuote?: string;
+  pairedId?: string;
   nearby?: number;
   matched: Set<Term>;
   focus: Set<Term>;

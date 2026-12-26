@@ -1,4 +1,6 @@
-import { phraseHits } from "./proximity.ts";
+import { itemAmount } from "./measurements.ts";
+import { calendar, calendarEntries } from "./calendar.ts";
+import { phraseFeatures, phraseHits } from "./proximity.ts";
 import { normalize } from "../retrieval-terms.ts";
 import type { Candidate, Ranked } from "./types.ts";
 import type { QueryPlan } from "./query.ts";
@@ -6,7 +8,7 @@ export const citationWidth = 120;
 const quantitative = /\d+(?:\.\d+)?\s*(?:%|倍|分钟|小时|秒|人|位|个|件|元|天|万|亿)/;
 const outcome = /实测|观察到|实际|发现|结果|表明|导致|反而|结论|影响|证明/;
 // 在原文上切有重叠的窗口。NFKC 与空白折叠会改变下标，归一化后的下标不能用来截原文。
-function* sentences(text: string, width: number) {
+export function* sentences(text: string, width: number) {
   if (width < 2 || !Number.isInteger(width)) throw new RangeError("原文窗口至少需要两个字符");
   for (const match of text.matchAll(/[^。！？；\n]*[。！？；\n]|[^。！？；\n]+$/gu)) {
     const sentence = match[0];
@@ -57,6 +59,18 @@ export function* windows(text: string, width: number, adjacent = false) {
 function passage(row: Candidate, plan: QueryPlan, width: number): string {
   const { q: query, numeric, wants, phrases } = plan;
   const prose = !plan.scope && !plan.names.length && !plan.metrics && plan.subjects < 2;
+  const narrative = !plan.scope && !plan.names.length && plan.subjects === 0;
+  const clauses = query.split(/[,;。?]/u).filter(Boolean);
+  const detail = narrative && clauses.length > 1 ? phraseFeatures(clauses.at(-1)!) : [];
+  // An identifying detail occurring once in a short note breaks ties between
+  // repeated mentions of the topic. Bound the extra scans on long documents.
+  const rare =
+    narrative && !wants.length && !plan.item && row.body.length <= 4096
+      ? phrases.filter((term) => {
+          const at = row.body.indexOf(term);
+          return at >= 0 && !row.title.includes(term) && at === row.body.lastIndexOf(term);
+        })
+      : [];
   const bibliographic =
     /作者|谁写|谁提出|谁发表|哪年|几月|何时|时间线|发表|提交|年份|日期|发布|推出|哪天/.test(query);
   const combining = /平均|抵掉|抵消|相抵|加权|外推/.test(query) && /[%％]|实验|研究/.test(query);
@@ -88,6 +102,7 @@ function passage(row: Candidate, plan: QueryPlan, width: number): string {
       // 标题已说明对象，片段更应突出被问到的细节。
       const repeated = namesInTitle.has(t) && (numeric || row.matched.size > 1);
       score += t.weight * (hit[0] === t.raw ? 1 : 0.8) * (repeated ? 0.35 : 1);
+      if (narrative && t.kind === "metric" && hit[0] === t.raw) score += 3;
     }
     // A heading can match every term and still contain none of the answer.
     // Look for the explanation immediately following a heading or a question.
@@ -104,6 +119,11 @@ function passage(row: Candidate, plan: QueryPlan, width: number): string {
       if (quoteRequested && /[「“‘《].+[」”’》]/u.test(raw) && shared > 0) score += 2;
       if (reason && shared < 2) score *= 0.65;
     }
+    if (detail.length) score += Math.min(6, phraseHits(detail, s) * 0.8);
+    if (rare.length)
+      score += rare.reduce((m, t) => (s.includes(t) ? Math.max(m, 2 * (t.length - 1)) : m), 0);
+
+    if (plan.item && itemAmount(raw, plan.item)) score += 8;
     for (const expectation of wants) if (expectation.test(s)) score += 4;
     if (numeric && quantitative.test(s)) score += 1.2;
     if (outcome.test(s)) score += numeric ? 1.5 : 0.35;
@@ -146,12 +166,52 @@ function passage(row: Candidate, plan: QueryPlan, width: number): string {
       bestScore = score;
     }
   }
+  return extendQuote(row, plan, best, position, width, { prose, narrative, reason });
+}
+
+function extendQuote(
+  row: Candidate,
+  plan: QueryPlan,
+  best: string,
+  position: number,
+  width: number,
+  { prose, narrative, reason }: { prose: boolean; narrative: boolean; reason: boolean },
+) {
+  const { q: query, phrases, wants } = plan;
+  // A quantitative statement often depends on a count, duration or
+  // condition in the preceding sentence. Keep the original offsets, and
+  // never expand across a heading, unrelated paragraph or notice boundary.
+  if (narrative && position >= 0 && best.length < width) {
+    const left = Math.max(0, position + best.length - width);
+    const before = row.doc.text.slice(left, position);
+    const prior = before.match(/[^。！？；\n]+[。！？；][ \t]*$/u)?.[0];
+    if (prior && (before.length > prior.length || !left) && !/^\s*#/u.test(prior)) {
+      const prev = normalize(prior),
+        current = normalize(best);
+      const fills =
+        wants.some((test) => !test.test(current) && test.test(prev)) ||
+        [...row.focus].some((t) => !t.pattern.test(current) && t.pattern.test(prev));
+      if (fills || (plan.item && phraseHits(phrases, prev)) || /[「“‘][^」”’]*$/u.test(prior)) {
+        best = prior + best;
+        position -= prior.length;
+      }
+    }
+  }
   // Keep the contiguous example or qualification after the winning sentence
   // when it supplies a missing concept. Never splice unrelated text together.
-  if ((prose || row.scope) && position >= 0 && /[。！？；]$/u.test(best) && best.length < width) {
+  if (
+    (prose || narrative || row.scope) &&
+    position >= 0 &&
+    /[。！？；]$/u.test(best) &&
+    best.length < width
+  ) {
     const rest = row.doc.text.slice(position + best.length, position + width);
     const extra = rest.match(/^\s*[^。！？；\n]+[。！？；]/u)?.[0];
-    if (extra && !/^\s*(?:#{1,6}\s|[一二三四五六七八九十]+、)/u.test(extra)) {
+    if (
+      extra &&
+      !/^\s*\n\s*\n/u.test(extra) &&
+      !/^\s*(?:#{1,6}\s|[一二三四五六七八九十]+、)/u.test(extra)
+    ) {
       const a = normalize(best),
         b = normalize(extra);
       // Both sentences must still agree on every scoped field. Another
@@ -161,9 +221,13 @@ function passage(row: Candidate, plan: QueryPlan, width: number): string {
       const followUp =
         prose &&
         /用什么|怎样|如何|为什么/.test(query) &&
-        !/^\s*\n\s*\n/u.test(extra) &&
         (a.at(-2) === b[0] || /^(?:该|这|随后|然后|再|接着|此时|其中|还|并|它|其|因此)/.test(b));
-      if ((fillsGap || followUp) && (!row.scope || row.scope(quote).length)) return quote;
+      const related =
+        narrative &&
+        !/\n/u.test(extra) &&
+        (reason || phraseHits(phrases, b) > 0 || /[「“‘][^」”’]*$/u.test(best));
+      if ((fillsGap || followUp || related) && (!row.scope || row.scope(quote).length))
+        return quote;
     }
   }
   return best;
@@ -178,6 +242,13 @@ export function singleRecord(rows: Candidate[], count: number): Candidate[] {
     const sequence: { index: number; offset: number; end: number }[] = [];
     for (const span of sentences(row.doc.text, citationWidth)) {
       const matches = row.scope(span.value);
+      if (
+        matches.length === count &&
+        calendarEntries(calendar(span.value)).length === count &&
+        matches.every((m) => m.site === undefined) &&
+        new Set(matches.map((m) => m.index)).size === count
+      )
+        return [{ ...row, jointQuote: span.value }];
       const last = sequence.at(-1);
       if (
         last &&

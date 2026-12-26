@@ -49,3 +49,17 @@ export const periods = {
   schedule: /工作日|周末|节假日/g,
   session: /第[一二三四五六七八九\d]{1,2}[场轮期届批]/g,
 };
+
+// When a sentence enumerates different appointments, each value must be
+// justified by its own clause. Leave shared or ambiguous lists unsplit.
+export function calendarEntries(text: string) {
+  if (!text.includes(",") || /[。!?].+/.test(text)) return [text];
+  for (const field of [periods.session, periods.day, periods.month, periods.year]) {
+    const values = new Set(text.match(field));
+    if (values.size < 2) continue;
+    const entries = text.split(",").filter((part) => part.match(field));
+    if (entries.length === values.size && entries.every((part) => part.match(field)?.length === 1))
+      return entries;
+  }
+  return [text];
+}

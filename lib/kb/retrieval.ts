@@ -1,7 +1,8 @@
 // Keep the public API independent of the browser, state stores and model clients.
 import type { Source } from "./types.ts";
 import type { Document, Ranked } from "./search/types.ts";
-import { parseQuestion } from "./search/query.ts";
+import { canonicalUrl } from "./source-url.ts";
+import { parseQuestion, separateQuestions } from "./search/query.ts";
 import { candidates } from "./search/candidates.ts";
 import { selectSources } from "./search/selection.ts";
 import { result, citationWidth } from "./search/passages.ts";
@@ -13,6 +14,39 @@ export function rank(query: string, docs: Document[]): Ranked[] {
 }
 export function citationRows(query: string, sources: Source[]): Ranked[] {
   const plan = parseQuestion(query);
-  const rows = candidates(plan, sources, true);
-  return selectSources(plan, rows, sources).map((row) => result(row, plan, citationWidth));
+  const retrieve = (p: typeof plan) => selectSources(p, candidates(p, sources, true), sources);
+  const parts = separateQuestions(plan);
+  if (parts) {
+    const [first, second] = parts;
+    const a = retrieve(first);
+    const b = retrieve(second);
+    if (!a.length || !b.length) return [];
+    // Keep the same deduplication rules across both independent searches.
+    const urls = new Map(sources.map((s) => [s.id, s.url]));
+    const extra = b.filter((row) => {
+      // An unqualified follow-up can only draw on the same subject.
+      const connected = first.anchors.some(
+        (t) => !/^\d/.test(t.raw) && (t.pattern.test(row.title) || t.pattern.test(row.body)),
+      );
+      const url = canonicalUrl(urls.get(row.doc.id));
+      return (
+        connected &&
+        row.focus.size >= 2 &&
+        !a.some(
+          (prior) =>
+            prior.doc.id === row.doc.id ||
+            prior.body === row.body ||
+            (url && url === canonicalUrl(urls.get(prior.doc.id))),
+        )
+      );
+    });
+    if (!extra.length && !b.some((row) => a.some((prior) => prior.doc.id === row.doc.id)))
+      return [];
+    if (extra.length && a.length + extra.length <= 3)
+      return [
+        ...a.map((row) => result(row, first, citationWidth)),
+        ...extra.map((row) => result(row, second, citationWidth)),
+      ];
+  }
+  return retrieve(plan).map((row) => result(row, plan, citationWidth));
 }

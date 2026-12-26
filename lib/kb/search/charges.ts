@@ -7,7 +7,7 @@ const money =
 const category =
   /押金|保证金|定金|违约金|赔偿金|租金|学费|停车费|挂号费|报名费|门票|订阅费|收入|营业额/;
 const ask =
-  /多少[元钱]|几元|几块钱|金额|价格|价钱|报价|定价|月费|费用|收费|单价|资费|售价|月租|贵不贵/;
+  /多少(?:[元钱]|[\p{Script=Han}]{1,4}费)|几元|几块钱|金额|价格|价钱|报价|定价|月费|费用|收费|单价|资费|售价|月租|贵不贵/u;
 const basis = /每(?:小时|分钟|个月|公斤|千克|千米|公里|平方米|[年天月人件台米斤块张份辆套册])/;
 const action = /购入|购买|采购|借用|租用|租借|租赁|支付|买|租/g;
 const end =
@@ -46,7 +46,10 @@ function purchasedItems(q: string) {
 }
 
 export function priceChecks(q: string, anchors: Term[]) {
-  const kind = q.match(/的([\p{Script=Han}]{1,6}?(?:收入|营业额))/u)?.[1] ?? q.match(category)?.[0];
+  const kind =
+    q.match(/的([\p{Script=Han}]{1,6}?(?:收入|营业额))/u)?.[1] ??
+    q.match(category)?.[0] ??
+    q.match(/多少([\p{Script=Han}]{1,4}费)/u)?.[1];
   const unit = q.match(basis)?.[0];
   const amount = /多少|几元|几块钱|金额|价格|价钱|报价|收费标准|费用标准|定价|月费|单价/.test(q);
   const credit = received.test(q);

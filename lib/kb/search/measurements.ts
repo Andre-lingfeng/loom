@@ -1,10 +1,40 @@
 // Evidence for one unit cannot satisfy a request for another one. These
 // tests apply to each requested passage independently in a compound query.
+const number = String.raw`(?<![\d.])(?:\d{1,12}(?:\.\d{1,8})?|[零一二三四五六七八九十百千万两半]{1,12})\s*`;
+const duration = new RegExp(
+  "(?!(?:19|20)\\d{2}\\s*年)" + number + "(?:毫秒|秒|分钟|小时|天|周|个月|年)",
+);
+const physical = new RegExp(
+  number +
+    "(千克|公斤|毫克|克|毫升|升|毫米|厘米|千米|公里|米|度|吨|斤|kg|ml|mg|cm|km|mm|g\\b|l\\b|m\\b)",
+  "gu",
+);
+export function quantityUnit(text: string) {
+  const units = new Set(Array.from(text.matchAll(physical), (m) => m[1]));
+  return units.size === 1 ? [...units][0] : undefined;
+}
+// Resolve the noun next to a physical quantity. Only explicitly linked
+// substitutions can contribute a value for a different noun.
+export function itemAmount(text: string, item: string) {
+  if (!text.includes(item)) return;
+  for (const m of text.matchAll(physical)) {
+    const before = text.slice(0, m.index).trimEnd();
+    const after = text.slice(m.index + m[0].length).trimStart();
+    if (after.startsWith(item) || before.endsWith(item)) return { unit: m[1], substitution: false };
+    const clause = after.split(/[,，;；。]/u, 1)[0];
+    if (/替换|替代|代替/u.test(clause) && clause.includes(item))
+      return { unit: m[1], substitution: true };
+  }
+}
+export const classifier = new RegExp(
+  "^" + number + "[份张件辆台架袋套本册棵瓶箱封枚名位组批次段条篇个]$",
+);
 const headcount: [RegExp, RegExp] = [
   /多少人|几个?人|多少位|多少名|几位|几名|多少个?(?:参与者|开发者|成员)/,
   /\d+\s*(?:名|人|位)|[一二三四五六七八九十百千万两]+(?:人|名|位)/,
 ];
 const units: [RegExp, RegExp][] = [
+  [/多久|时长/, duration],
   [/多少克|几克/, /(?:\d+(?:\.\d+)?|[一二三四五六七八九十百两半]+)\s*(?:克|g\b)/],
   [/多少天|几天/, /(?:\d+|[一二三四五六七八九十百两半]+)\s*(?:个工作日|天)/],
   [/多少(?:个)?分钟|几分钟/, /(?:\d+(?:\.\d+)?|[一二三四五六七八九十百两半]+)\s*分钟/],
@@ -17,7 +47,7 @@ const units: [RegExp, RegExp][] = [
   headcount,
 ];
 const count = /(?:多少|几)([张份件辆台架袋套本册棵瓶箱封枚])/gu;
-const amount = "(?:\\d+|[一二三四五六七八九十百千万两]+)\\s*";
+const amount = number;
 export function measurements(q: string, notice = false) {
   const tests = units.filter(([request]) => request.test(q)).map(([, expectation]) => expectation);
   if (notice) for (const match of q.matchAll(count)) tests.push(new RegExp(amount + match[1], "u"));

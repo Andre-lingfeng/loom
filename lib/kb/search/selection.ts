@@ -39,6 +39,23 @@ export function selectSources(plan: QueryPlan, rows: Candidate[], sources: Sourc
       if (url) urls.add(url);
     }
   };
+  if (scope?.interval) {
+    // Pair only complete, comparable series. Do not assign one date per source.
+    const second = new Map<string, Candidate>();
+    for (const row of rows) {
+      const unit = row.groups.get(1);
+      if (unit && !second.has(unit)) second.set(unit, row);
+    }
+    for (const row of rows) {
+      const unit = row.groups.get(0);
+      const pair = unit && second.get(unit);
+      if (!pair) continue;
+      add(row);
+      add(pair);
+      break;
+    }
+    return selected.length === 2 ? selected : [];
+  }
   if (scope && scope.count > 1) {
     for (let group = 0; group < scope.count; group++) {
       const before = selected.length;
@@ -70,6 +87,11 @@ export function selectSources(plan: QueryPlan, rows: Candidate[], sources: Sourc
     return selected;
   }
   add(rows[0]);
+  if (rows[0].pairedId) {
+    const other = rows.find((r) => r.doc.id === rows[0].pairedId);
+    if (other) add(other);
+    return selected.length === 2 ? selected : [];
+  }
 
   // 比较问题让独立主题有机会进入前三；其余只保留有竞争力的候选。
   if (comparing) {

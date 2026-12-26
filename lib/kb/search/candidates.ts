@@ -1,5 +1,7 @@
 import { refine, onlySeriesLabel } from "./proximity.ts";
+import { classifier } from "./measurements.ts";
 import { scoreDocuments } from "./scoring.ts";
+import { attachInterval, measuredRows } from "./readings.ts";
 import { windows, citationWidth } from "./passages.ts";
 import type { QueryPlan } from "./query.ts";
 import type { Candidate, Document } from "./types.ts";
@@ -65,10 +67,15 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
   const repeated =
     answering && comparing && !plan.multiple && !topics.length && !named.length
       ? supported.filter(
-          (t) => t.kind === "word" && t.raw.length >= 2 && q.split(t.raw, 3).length >= 3,
+          (t) =>
+            t.kind === "word" &&
+            !classifier.test(t.raw) &&
+            t.raw.length >= 2 &&
+            q.split(t.raw, 3).length >= 3,
         )
       : [];
-  const pool = rows.filter((row) => {
+  const eligible = rows.filter((row) => {
+    if (plan.context.length >= 2 && !plan.context.some((t) => row.focus.has(t))) return false;
     if (repeated.length && !repeated.some((term) => row.focus.has(term))) return false;
     if (singleStudy && row !== primary[0]) return false;
     if (answering && approx && !(comparing && subjects > 1) && !row.body.includes(approx[0])) {
@@ -135,6 +142,12 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
       ![...row.focus][0].pattern.test(row.title)
     )
       return false;
+    const event = plan.requiredEvent;
+    if (event) {
+      // The event and any other constraints must hold in the same quote.
+      const prior = row.scope;
+      row.scope = (text) => (event(text) ? (prior ? prior(text) : [{ index: 0 }]) : []);
+    }
     if (row.scope) {
       if (
         answering &&
@@ -142,6 +155,7 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
         [...row.focus].every((t) => /^\d+$/.test(t.raw))
       )
         return false;
+      if (plan.scope?.interval) return attachInterval(row, plan.scope.interval);
       for (const chunk of windows(
         row.doc.text,
         answering ? citationWidth : 110,
@@ -154,13 +168,14 @@ export function candidates(plan: QueryPlan, docs: Document[], answering: boolean
     }
     return true;
   });
+  const pool = plan.item ? measuredRows(eligible, plan.item) : eligible;
   const classified = answering && category && pool.some(enumerates);
   const bestCoverage = pool.reduce((m, r) => Math.max(m, r.focus.size), 0);
   const ranked = pool.filter((row) => {
     if (classified && !enumerates(row)) return false;
     const coverage = row.focus.size / Math.max(1, supported.length);
     row.score *= 0.55 + 0.45 * coverage;
-    return comparing || row.focus.size >= Math.ceil(bestCoverage * 0.6);
+    return !!row.pairedId || comparing || row.focus.size >= Math.ceil(bestCoverage * 0.6);
   });
   if (answering) refine(ranked, plan);
   ranked.sort(

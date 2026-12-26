@@ -1,4 +1,4 @@
-import { measurements } from "./measurements.ts";
+import { classifier, measurements } from "./measurements.ts";
 import { phraseFeatures } from "./proximity.ts";
 import { calendar, scopeFor } from "../scope.ts";
 import { termsFor, type Term } from "../retrieval-terms.ts";
@@ -34,6 +34,22 @@ const facets: [RegExp, RegExp][] = [
   [/许可证|授权条款|版权条款/, /许可证|授权条款|版权条款|licen[cs]e\b/],
 ];
 
+function eventOnDate(q: string, anchors: Term[]) {
+  // In a dated event request, the date alone cannot identify the event.
+  const event = q.match(/(.+?)的?[是在为于](?=几月|哪年|何时|哪天)/u)?.[1];
+  const eventTerm = event && anchors.find((t) => event.endsWith(t.raw));
+  return eventTerm
+    ? (text: string) =>
+        text
+          .split(/[,，;；。]/u)
+          .some(
+            (part) =>
+              eventTerm.pattern.test(part) &&
+              /(?:19|20)\d\d年?|\d{1,2}月|\d{1,2}日/.test(calendar(part)),
+          )
+    : undefined;
+}
+
 export function parseQuestion(query: string, answering = true) {
   const q = calendar(query.slice(0, 512));
   // “公司把…接到…” describes an actor, not a request for business metrics.
@@ -41,6 +57,8 @@ export function parseQuestion(query: string, answering = true) {
   const terms = termsFor(search).filter(
     (t) =>
       t.raw !== "人的" &&
+      // An explicit duration asks for a unit, not a change in productivity.
+      !(answering && t.kind === "metric" && t.raw === "时长") &&
       !(/^(公司|企业)$/.test(t.raw) && /(?:公司|企业)(?:把|将|想把|需要把)/.test(q)),
   );
   const approx = q.match(/([一二两三四五六七八九])成(多|左右|上下)?(?!本|功|果|就|绩|员|立|熟)/);
@@ -55,7 +73,9 @@ export function parseQuestion(query: string, answering = true) {
   const scope = scopeFor(q, answering ? anchors : undefined);
   const phrases = phraseFeatures(q);
   const multiple =
-    /(?:什么|哪[个位种件家一天些])[^?。]{0,35}[,;].{0,35}(?:什么|哪[个位种件家一天些])/.test(q) ||
+    /(?:什么|怎么|如何|哪[个位种件家一天些])[^?。]{0,35}[,;].{0,35}(?:什么|怎么|如何|哪[个位种件家一天些])/.test(
+      q,
+    ) ||
     /哪(?:家|个|种|一项)[^？。]{1,28}哪(?:家|个|种|一项)|两(?:篇|份|条)(?:笔记|材料|记录|报告|文章)?|几篇|多(?:份|篇)材料|哪些(?:笔记|文章)/.test(
       q,
     );
@@ -70,8 +90,28 @@ export function parseQuestion(query: string, answering = true) {
     ...(scope ? [] : measurements(q)),
     ...facets.filter(([request]) => request.test(q)).map(([, expectation]) => expectation),
   ];
+  const requiredEvent = answering ? eventOnDate(q, anchors) : undefined;
+  // A duration asked after a comma still belongs to the subject introducing it.
+  const lead = q.split(/[,;。]/u, 1)[0].replace(/(?:以|之)[前后]$/u, "");
+  const context =
+    answering &&
+    !scope &&
+    !comparing &&
+    !names.length &&
+    wants.length &&
+    /多久|几天|多少天/.test(q) &&
+    lead !== q
+      ? anchors.filter((t) => lead.includes(t.raw) && !classifier.test(t.raw))
+      : [];
+  const item =
+    answering && !scope && !wants.length && !names.length && !subjects
+      ? q.match(/多少([\p{Script=Han}]{1,6})(?:[?。]|$)/u)?.[1]
+      : undefined;
   return {
     q,
+    item,
+    context,
+    requiredEvent,
     terms,
     anchors,
     names,
@@ -90,3 +130,17 @@ export function parseQuestion(query: string, answering = true) {
   };
 }
 export type QueryPlan = ReturnType<typeof parseQuestion>;
+
+// Only split two independently worded questions. A generic follow-up
+// with no subject inherits the original constraints.
+export function separateQuestions(plan: QueryPlan) {
+  if (plan.scope?.count !== 1 || !plan.q.includes("?")) return;
+  const parts = plan.q
+    .split("?")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length !== 2) return;
+  const [first, second] = parts.map((s) => parseQuestion(s));
+  if (first.scope?.count === 1 && !second.scope && second.anchors.length >= 2)
+    return [first, second];
+}
