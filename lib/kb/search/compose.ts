@@ -17,6 +17,7 @@ import {
 import { assignment, handback, identifiers, linked } from "./identity.ts";
 import { requests } from "./questions.ts";
 import { evidenceTests, supports } from "./fields.ts";
+import { factCheck } from "./facts.ts";
 import { chooseExcerpt } from "./excerpts.ts";
 
 type Evidence = { note: Note; needs: Need[]; bridges: string[]; score: number; snippet?: string };
@@ -86,6 +87,7 @@ function substantiated(need: Need, m: Match) {
   if (bridges.length && (need.required.length || local > 0 || support >= 2)) return true;
   if (independent >= 2 || (local >= 1.6 && support >= 2)) return true;
   const typed = need.required.length > 0;
+  if (typed && independent && support > 0 && local >= 1) return true;
   if (
     independent &&
     ((need.size <= 6 && (title || typed || support >= 2)) || (all >= 5 && support > 0))
@@ -144,11 +146,13 @@ function select(q: string, pool: Note[], ordinary: Ranked[]) {
     prior.snippet = undefined;
   }
   for (const need of needs) {
+    const check = factCheck(need.text);
     const prior = choices.at(-1);
     const ids = prior ? identifiers(excerpt(prior), prior.needs) : [];
     let top: Match | undefined;
     for (const target of whole) {
       const candidate = match(target, need, prior, ids);
+      if (candidate && check && !check(target.note.doc.text)) continue;
       if (
         candidate &&
         (!top ||
@@ -158,7 +162,7 @@ function select(q: string, pool: Note[], ordinary: Ranked[]) {
         top = candidate;
     }
     if (!top) {
-      if (need.required.length) return [];
+      if (need.required.length || check) return [];
       unmatched.push(need.text);
       continue;
     }

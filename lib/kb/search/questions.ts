@@ -11,7 +11,7 @@ export function boundaryText(query: string) {
 // Split on actual requests, not every comma. Keep context for short follow-ups.
 export type Request = { text: string; lead: string; separate: boolean };
 const asks =
-  /多少|(?<![这那好前后])几(?!乎|次都|个字)|哪|谁|什么|怎么|怎样|为啥|啥|多久|多长|如何|何时|何处|是否|[吗呢]$|能不能|要不要|可不可以|有没有|行不行|[请也](?:写|列|说|补|给|算|说明)/u;
+  /多少|(?<![这那好前后])几(?!乎|次都|个字)|哪|谁|什么|怎么|怎样|为啥|啥|多久|多长|如何|何时|何处|是否|[吗呢]$|能不能|要不要|可不可以|有没有|行不行|[请也](?:一并|同时|顺便|再)?(?:写|列|说|补|给|算|说明)/u;
 
 export function requests(q: string) {
   const parts: Request[] = [];
@@ -45,6 +45,14 @@ export function requests(q: string) {
   // A calculation needs both the observations and the convention. Do not
   // require a count sheet to repeat definitions from a separate methods note.
   const head = parts[0];
+  if (
+    /^(?:按|照|依据|根据).{1,36}(?:口径|公式|算法),/.test(head.text) &&
+    /率|比例|平均|合计|总数/.test(head.text)
+  ) {
+    const [method, ...request] = head.text.split(",");
+    head.text = request.join(",");
+    parts.unshift({ text: method, lead: "", separate: false });
+  }
   const at = head.text.search(/,(?=.{0,5}(?:按|依据|根据|用|照))/u);
   if (
     at > 0 &&
@@ -72,7 +80,7 @@ export function requests(q: string) {
 // N-grams recover specific phrases obscured by segmentation. Ignore question
 // scaffolding, but never join characters across a removed word or punctuation.
 const stop =
-  /什么时候|何时|何处|谁|为什么|怎么样|怎么回事|哪(?:一个|一位|几[个份条张]|些|个|里|儿|家|种|位)|有没有|能不能|是不是|要不要|多少|什么|怎么|如何|怎样|哪天|几[点个号次]|啥|还要|还有|需要|应该|我们|大家|自己|一下|这次|上次|那个|这个|那[一条个天段张把]|具体|分别|直接|准备|一共|最后|第一[次个]|已经|现在|之前|之后|时候|以后|原来|接下来|后来|问题|哪些|笔记|材料|根据|请问|以及|打算|顺便|东西|情况|一定|可以|出来|出去|回来|回去|起来|下来|过去|看到|发现|这样|一样|到了|一起|只记得/g;
+  /什么时候|何时|何处|谁|为什么|怎么样|怎么回事|哪(?:一个|一位|几[个份条张]|些|个|里|儿|家|种|位)|有没有|能不能|是不是|要不要|多少|什么|怎么|如何|怎样|注意|哪天|几[点个号次]|啥|还要|还有|需要|应该|我们|大家|自己|一下|这次|上次|那个|这个|那[一条个天段张把]|具体|分别|直接|准备|一共|最后|第一[次个]|已经|现在|之前|之后|时候|以后|原来|接下来|后来|问题|哪些|笔记|材料|根据|请问|以及|打算|顺便|东西|情况|一定|可以|出来|出去|回来|回去|起来|下来|过去|看到|发现|这样|一样|到了|一起|只记得/g;
 const grammar =
   /[的了是在我你他她它那这还和与被把给着就也又来得请想能会要让该都从到只好有吗呢谁哪几或]/;
 const common =

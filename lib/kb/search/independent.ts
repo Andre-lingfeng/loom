@@ -31,14 +31,18 @@ function direct(part: string, plan: QueryPlan, pool: Note[], terms: string[]) {
   for (const { n, weight } of candidates.slice(0, 6)) {
     if (weight < candidates[0].weight * 0.52) break;
     const scope = plan.scope?.forTitle(n.title);
+    if (verify && !verify(n.doc.text)) continue;
     function eligible(quote: string) {
       if (verify && !verify(quote)) return false;
       const body = normalize(quote);
+      if (plan.entities.some((t) => !t.pattern.test(n.title + " " + body))) return false;
       if (plan.requiredEvent && !plan.requiredEvent(body)) return false;
       if (plan.wants.some((w) => !w.test(body))) return false;
       if (needs.some((need) => !supports(need.text, n.title + " " + body, need.required)))
         return false;
-      return !scope || !!scope(quote).length;
+      if (!scope) return true;
+      const groups = new Set(scope(quote).map((t) => t.index));
+      return groups.size === plan.scope!.count && groups.size > 0;
     }
     const snippet = chooseExcerpt(n, keys, needs, [], undefined, eligible);
     if (!snippet) continue;
@@ -65,6 +69,17 @@ function weakMatch(keys: string[], text: string) {
   const matched = keys.filter((k) => text.includes(k));
   const letters = new Set(keys.join(""));
   const covered = new Set(matched.join(""));
+  // Two non-overlapping nouns can carry more information than several
+  // overlapping fragments of a long question. Allow modest paraphrase.
+  const specific = matched.some(
+    (k) =>
+      k.length >= 3 && matched.some((t) => t.length >= 2 && ![...t].some((c) => k.includes(c))),
+  );
+  if (specific && matched.length * 3 >= keys.length) return false;
+  const first = keys[0],
+    last = keys.at(-1)!;
+  if (first !== last && text.includes(first) && text.includes(last) && covered.size >= 4)
+    return false;
   return (
     letters.size >= 9 &&
     (covered.size * 2 < letters.size ||
@@ -118,7 +133,7 @@ export function independentRows(
     plan.scope?.interval ||
     plan.metrics ||
     plan.approx ||
-    plan.entities.length ||
+    plan.entities.some((t) => !/^[a-z][\w.-]*$/.test(t.raw)) ||
     !/\p{Script=Han}/u.test(query) ||
     query.length > 180
   )
@@ -127,9 +142,40 @@ export function independentRows(
     .split(/[?;]+/)
     .map((s) => s.trim())
     .filter(Boolean);
+  // A short code identifies a device but need not be the main subject.
+  // For a single detailed request, accept a complete passage only when it
+  // also contains several other concepts and the exact identifier.
+  if (
+    parts.length === 1 &&
+    plan.entities.length === 1 &&
+    !plan.scope?.interval &&
+    (plan.scope?.count ?? 0) <= 1 &&
+    !plan.multiple &&
+    /[谁哪几]|什么|是否/.test(parts[0]) &&
+    !/研究|实验|论文|对比|相比|差异|比较/.test(parts[0])
+  ) {
+    const terms = [...fragments(parts[0])]
+      .filter(([k, v]) => v >= 0.8 && /^\p{Script=Han}/u.test(k))
+      .map(([k]) => k);
+    if (terms.length >= 5) {
+      const row = direct(parts[0], plan, indexNotes(sources), terms);
+      const doc = row && sources.find((s) => s.id === row.sourceId);
+      if (
+        row &&
+        doc &&
+        !doc.disputesWith?.length &&
+        row.hits >= 4 &&
+        row.hits >= 0.45 * terms.length &&
+        plan.entities[0].pattern.test(normalize(row.snippet))
+      )
+        return [row];
+    }
+    return;
+  }
   if (parts.length < 2 || parts.length > 3 || !parts.every((p) => p.length >= 5)) return;
   if (
     parts.slice(1).some((p) => followUp.test(p)) ||
+    requests(parts[0])[0].lead ||
     (assignment.test(parts[0]) && handback.test(query))
   )
     return;
@@ -139,7 +185,16 @@ export function independentRows(
   );
   if (terms.some((k) => k.length < 2)) return;
   const plans = parts.map((part) => parseQuestion(part));
-  if (plans.some((p) => (p.scope?.count ?? 0) > 1 || p.metrics || p.approx)) return;
+  if (
+    plans.some(
+      (p) =>
+        ((p.scope?.count ?? 0) > 1 && !p.scope?.adjacent) ||
+        (p.scope?.count ?? 0) > 3 ||
+        p.metrics ||
+        p.approx,
+    )
+  )
+    return;
   const items = new Map(sources.map((s) => [s.id, s]));
   const pool = indexNotes(sources);
   const chosen: Ranked[] = [];
@@ -150,7 +205,13 @@ export function independentRows(
     const focus = direct(part, plans[i], pool, terms[i]) ?? knownPart(part, pool, terms[i]);
     const matches = focus ? [focus] : retrieve(part);
     if (!matches.length) {
-      if (plans[i].scope) return [];
+      const check = factCheck(part);
+      if (
+        plans[i].scope ||
+        plans[i].entities.length ||
+        (check && !pool.some((n) => check(n.doc.text)))
+      )
+        return [];
       return;
     }
     const good = matches.filter((row) => {
@@ -162,7 +223,11 @@ export function independentRows(
     const row = good[0];
     const doc = items.get(row.sourceId)!;
     if (doc.disputesWith?.length) return;
-    if (!row.unmatched?.length && weakMatch(keys[i], normalize(doc.title + " " + row.snippet))) {
+    if (
+      !row.unmatched?.length &&
+      !plans[i].scope &&
+      weakMatch(keys[i], normalize(doc.title + " " + row.snippet))
+    ) {
       unresolved.push(part);
       continue;
     }

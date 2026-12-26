@@ -8,10 +8,11 @@ const category =
   /押金|保证金|定金|违约金|赔偿金|租金|学费|停车费|挂号费|报名费|门票|订阅费|收入|营业额/;
 const ask =
   /多少(?:[元钱]|[\p{Script=Han}]{1,4}费)|几元|几块钱|金额|价格|价钱|报价|定价|月费|费用|收费|单价|资费|售价|月租|贵不贵/u;
-const basis = /每(?:小时|分钟|个月|公斤|千克|千米|公里|平方米|[年天月人件台米斤块张份辆套册])/;
+const basis =
+  /每(?:小时|分钟|个月|公斤|千克|千米|公里|平方米|[年天月人件台米斤块张份辆套册袋本箱瓶])/;
 const action = /购入|购买|采购|借用|租用|租借|租赁|支付|买|租(?!金)/g;
 const end =
-  /[?。;,的]|每|分别|实际|结算|单价|总价|报价|价钱|费用|花费|价格|支付|[两二三]笔|花了|多少|需要|用了|实付|一共|共计/;
+  /[?。;,的]|每|分别|实际|结算|单价|总价|报价|价钱|费用|花费|价格|支付|[两二三]笔|各(?:花|付|买|用)|花了|多少|需要|用了|实付|一共|共计/;
 const paid =
   /实付|已付|已[^。；,]{0,12}支付|实际(?:付款|支付|付|支出|花)|已支出|结算(?:了|为|金额|价)|花了|支付了/;
 const received = /到账|入账|拿到|收到|实收|领到/;
@@ -20,11 +21,13 @@ const negated = /(?:未|并未|尚未|无|没有)(?:实际)?(?:支付|付款|结
 // In account notes Chinese amounts are often colloquial. Require a
 // payment cue and a number boundary: "花了三百小时" is not a price.
 export const payment =
-  /(?:花了?|实付|支出|结算为?|买成|卖了|预算.{0,4}(?:是|为|定))\s*[一二三四五六七八九十百千万零两\d]{1,12}(?=[,。;!?]|$)|[零一二三四五六七八九十百千万两\d]{1,12}块(?:钱|[零一二三四五六七八九\d](?:毛|角)?(?=[,。;!?]|$)|(?=[,。;!?]|$))/u;
+  /(?:花了?|实付|支出|结算为?|买成|卖了|(?:挂牌|标价|挂价|挂|原价|开价|卖价|成交价|报价)(?:为|是|了)?|预算.{0,4}(?:是|为|定))\s*[一二三四五六七八九十百千万零两\d]{1,12}(?=[,。;!?]|$)|[零一二三四五六七八九十百千万两\d]{1,12}块(?:钱|[零一二三四五六七八九\d](?:毛|角)?(?=[,。;!?]|$)|(?=[,。;!?]|$))/u;
 export const monetary = (q: string) => {
   // A question about splitting a bill or a settlement ratio may have no price.
   if (
-    /费用(?:怎么|如何)(?:分|摊|算谁)|按售价的(?:多少|几成)/.test(q) &&
+    /费用(?:怎么|如何)(?:分|摊|算谁)|(?:售价|标价|总价|成本)的(?:多少|几成)|(?:单价|价格|每[份套袋件本])(?:贵|便宜|涨|降)了?多少/.test(
+      q,
+    ) &&
     !/多少钱|几元|多少元/.test(q)
   )
     return false;
@@ -105,6 +108,12 @@ export function priceChecks(q: string, anchors: Term[]) {
         const local = (name: string) => part.includes(name) || title.includes(name);
         if (kind && !local(kind)) return false;
         if (unit && !local(unit) && !part.includes("元/" + unit.slice(1))) return false;
+        if (
+          unit &&
+          !/差|贵|便宜|节省|优惠/.test(q) &&
+          /便宜|便宜了|省了|贵了?|优惠|降了/.test(part)
+        )
+          return false;
         const recordedTotal =
           operation === paid &&
           cash(part) &&
